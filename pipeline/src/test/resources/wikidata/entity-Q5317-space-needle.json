@@ -1,0 +1,98 @@
+{
+  "type": "item",
+  "id": "Q5317",
+  "labels": {
+    "en": {
+      "language": "en",
+      "value": "Space Needle"
+    },
+    "de": {
+      "language": "de",
+      "value": "Space Needle"
+    },
+    "ja": {
+      "language": "ja",
+      "value": "スペースニードル"
+    },
+    "pt": {
+      "language": "pt",
+      "value": "Obelisco Espacial"
+    }
+  },
+  "descriptions": {
+    "en": {
+      "language": "en",
+      "value": "observation tower in Seattle, Washington, United States"
+    },
+    "de": {
+      "language": "de",
+      "value": "Aussichts- und Restaurantturm in Seattle"
+    },
+    "pt": {
+      "language": "pt",
+      "value": "torre de 184 metros, edificada em Seattle"
+    },
+    "ja": {
+      "language": "ja",
+      "value": "シアトルの展望塔"
+    }
+  },
+  "claims": {
+    "P31": [
+      {
+        "mainsnak": {
+          "snaktype": "value",
+          "property": "P31",
+          "hash": "f30ea05d1e9151b44333039f09d876f36db516e2",
+          "datavalue": {
+            "value": {
+              "entity-type": "item",
+              "numeric-id": 1440300,
+              "id": "Q1440300"
+            },
+            "type": "wikibase-entityid"
+          },
+          "datatype": "wikibase-item"
+        },
+        "type": "statement",
+        "id": "Q5317$c97310cd-498f-4fcf-6609-d2c3a494c685",
+        "rank": "normal"
+      }
+    ],
+    "P625": [
+      {
+        "mainsnak": {
+          "snaktype": "value",
+          "property": "P625",
+          "hash": "26ab9e5d2cea1cc560abb88b0a974507f1c85403",
+          "datavalue": {
+            "value": {
+              "latitude": 47.6204,
+              "longitude": -122.3491,
+              "altitude": null,
+              "precision": null,
+              "globe": "http://www.wikidata.org/entity/Q2"
+            },
+            "type": "globecoordinate"
+          },
+          "datatype": "globe-coordinate"
+        },
+        "type": "statement",
+        "id": "q5317$C935CC20-D5CE-4FED-9A23-4E6E0D12FCA4",
+        "rank": "normal"
+      }
+    ]
+  },
+  "sitelinks": {
+    "enwiki": {
+      "site": "enwiki",
+      "title": "Space Needle",
+      "badges": []
+    },
+    "jawiki": {
+      "site": "jawiki",
+      "title": "スペースニードル",
+      "badges": []
+    }
+  }
+}
