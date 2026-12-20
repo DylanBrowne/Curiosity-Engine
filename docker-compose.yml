@@ -1,0 +1,19 @@
+# Local development database. Tests do NOT use this; they start their own throwaway container.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${CURIOSITY_DB_NAME:-curiosity}
+      POSTGRES_USER: ${CURIOSITY_DB_USER:-curiosity}
+      POSTGRES_PASSWORD: ${CURIOSITY_DB_PASSWORD:-curiosity}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${CURIOSITY_DB_USER:-curiosity}"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:

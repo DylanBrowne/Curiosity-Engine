@@ -1,0 +1,17 @@
+# Build output
+.gradle/
+build/
+out/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Local secrets and config
+.env
+application-local.yml
+
+# Agent scratch space
+.superpowers/
+.claude/settings.local.json
