@@ -104,4 +104,15 @@ class WikidataClientTest {
         var request = server.requestsTo("/w/api.php").getFirst();
         assertThat(request.query()).containsEntry("action", "wbgetentities").containsEntry("ids", "Q1|Q2|Q3");
     }
+
+    @Test
+    void fetchAsksForRevisionInfo() {
+        // "info" adds lastrevid/modified to each payload, so a revert (a new revision with old
+        // content) still hashes differently and gets its own raw row.
+        server.on("/w/api.php", r -> Response.ok("{\"entities\":{},\"success\":1}"));
+
+        client.fetchBatch(List.of("Q1"));
+
+        assertThat(server.requestsTo("/w/api.php").getFirst().query().get("props").split("\\|")).contains("info");
+    }
 }

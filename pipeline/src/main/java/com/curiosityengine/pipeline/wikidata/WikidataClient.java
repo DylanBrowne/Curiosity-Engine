@@ -84,7 +84,7 @@ public class WikidataClient {
                 "action", "wbgetentities",
                 "format", "json",
                 "ids", ids,
-                "props", "labels|descriptions|claims|sitelinks")));
+                "props", "info|labels|descriptions|claims|sitelinks")));
         JsonNode root = mapper.readTree(http.get(uri));
         // The API reports some failures as HTTP 200 with an "error" object. Treating that as
         // "every QID skipped" would let a broken batch pass as a successful run.

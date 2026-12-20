@@ -41,6 +41,18 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
     }
 
     @Test
+    void nullToValueIsAChange() {
+        // Guards "is distinct from": with "<>", null <> 'x' is null (not true), so this update would be skipped.
+        StagedPlace withoutDescription = new StagedPlace(qid, "Lake", "en", null, 47.6, -122.3, List.of(), null, null);
+        StagedPlace withDescription = new StagedPlace(qid, "Lake", "en", "a lake", 47.6, -122.3, List.of(), null, null);
+        staged.upsert(withoutDescription, "test-region", runId);
+
+        assertThat(staged.upsert(withDescription, "test-region", runId)).isTrue();
+        assertThat(jdbc.sql("select description from staging.place where qid = :q").param("q", qid)
+                .query(String.class).single()).isEqualTo("a lake");
+    }
+
+    @Test
     void unchangedUpsertKeepsOriginalRunId() {
         staged.upsert(place(qid, "Stable"), "test-region", runId);
         long secondRun = runs.start("test", "test-region");

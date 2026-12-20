@@ -48,7 +48,7 @@ Inspect the results:
 
 ```sql
 -- latest runs
-select id, region_code, status, raw_inserted, staged_upserted, rejected, skipped,
+select id, region_code, status, discovered, raw_inserted, staged_upserted, rejected, skipped,
        finished_at - started_at as duration, error_message
 from ops.pipeline_runs order by id desc limit 5;
 
@@ -66,7 +66,19 @@ select reason, count(*) from ops.rejected_record group by reason;
    the Wikidata Query Service for items with coordinates there.
 2. **Fetch**: full item data comes from the Wikidata entity API, 50 items per request, with a
    politeness delay between requests and retries on rate limits.
-3. **Raw**: each item is stored exactly as received, with source URL, fetch time, license, and run id.
-   Identical payloads are never stored twice; changed ones add a new row, keeping history.
+3. **Raw**: each item is stored as fetched (including its Wikidata revision id), with source URL,
+   fetch time, license, and run id. Identical payloads are never stored twice; every new revision,
+   even a revert to older content, adds a new row, keeping history.
 4. **Staging**: a pure parser turns raw JSON into typed place rows (label, coordinates, types,
-   Wikipedia title). Items that break the rules are recorded in `ops.rejected_record` with a reason.
+   Wikipedia title). Items that break the rules (no label, no coordinates, coordinates that are
+   invalid or not on Earth) are recorded in `ops.rejected_record` with a reason.
+
+## Known limitations (M1)
+
+- **Staging never removes items.** An item deleted, merged, moved out of the region, or stripped of
+  its coordinates on Wikidata keeps its old staging row. Planned for M2 (track the last run that saw
+  each item and retire the rest).
+- **Every run re-fetches every item.** Skipping unchanged items by revision id comes with M2.
+- **A run killed mid-way stays `RUNNING`** in `ops.pipeline_runs`; nothing closes it yet.
+- **A Wikidata query timeout fails the run** (HTTP 500 is not retried). Use a smaller `tile-degrees`.
+- **Skipped items are counted, not listed.** Only rejections get a row with a reason.

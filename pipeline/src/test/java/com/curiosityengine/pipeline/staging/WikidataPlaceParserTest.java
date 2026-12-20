@@ -109,6 +109,62 @@ class WikidataPlaceParserTest {
         assertThat(((Parsed) parser.parse(json)).place().label()).isEqualTo("dᶻidᶻəlal̓ič");
     }
 
+    @Test
+    void firstNormalCoordinateWinsAmongSeveral() {
+        String json = entity("Q20", """
+                {"en":{"language":"en","value":"Twice listed"}}""",
+                coord("normal", 1.0, 1.0) + "," + coord("normal", 2.0, 2.0), "");
+
+        assertThat(((Parsed) parser.parse(json)).place().latitude()).isEqualTo(1.0);
+    }
+
+    @Test
+    void rejectsCoordinateOnAnotherGlobe() {
+        String json = entity("Q21", """
+                {"en":{"language":"en","value":"Olympus Mons"}}""", coord("normal", 18.65, 226.2, MARS), "");
+
+        assertThat(parser.parse(json)).isEqualTo(new Rejected("Q21", "invalid coordinates"));
+    }
+
+    @Test
+    void skipsOffEarthPreferredCoordinateForEarthNormalOne() {
+        // The review's scenario: a preferred Mars coordinate with longitude > 180 used to reach the
+        // database check constraint and fail the whole run.
+        String json = entity("Q22", """
+                {"en":{"language":"en","value":"Namesake"}}""",
+                coord("normal", 47.5, -122.2) + "," + coord("preferred", 18.65, 226.2, MARS), "");
+
+        StagedPlace place = ((Parsed) parser.parse(json)).place();
+        assertThat(place.latitude()).isEqualTo(47.5);
+        assertThat(place.longitude()).isEqualTo(-122.2);
+    }
+
+    @Test
+    void rejectsCoordinateWithoutLatitude() {
+        String json = entity("Q23", """
+                {"en":{"language":"en","value":"Half known"}}""", """
+                {"mainsnak":{"snaktype":"value","property":"P625","datavalue":{"value":{"longitude":-122.0,"globe":"http://www.wikidata.org/entity/Q2"},"type":"globecoordinate"}},"rank":"normal"}""", "");
+
+        assertThat(parser.parse(json)).isEqualTo(new Rejected("Q23", "invalid coordinates"));
+    }
+
+    @Test
+    void rejectsOutOfRangeCoordinate() {
+        String json = entity("Q24", """
+                {"en":{"language":"en","value":"Beyond the pole"}}""", coord("normal", 95.0, -122.0), "");
+
+        assertThat(parser.parse(json)).isEqualTo(new Rejected("Q24", "invalid coordinates"));
+    }
+
+    @Test
+    void fallbackLabelLanguageIsAlphabeticalNotJsonOrder() {
+        String json = entity("Q25", """
+                {"fr":{"language":"fr","value":"Tour"},"de":{"language":"de","value":"Turm"}}""",
+                coord("normal", 47.0, -122.0), "");
+
+        assertThat(((Parsed) parser.parse(json)).place().labelLang()).isEqualTo("de");
+    }
+
     /** Builds a minimal entity: labels object, P625 statements (comma-joined), extra claims fragment. */
     static String entity(String qid, String labels, String p625Statements, String extraClaims) {
         String p625 = p625Statements.isEmpty() ? "" : "\"P625\":[" + p625Statements + "]";
@@ -118,9 +174,16 @@ class WikidataPlaceParserTest {
                 .formatted(qid, labels, claims);
     }
 
+    static final String EARTH = "http://www.wikidata.org/entity/Q2";
+    static final String MARS = "http://www.wikidata.org/entity/Q111";
+
     static String coord(String rank, double lat, double lon) {
+        return coord(rank, lat, lon, EARTH);
+    }
+
+    static String coord(String rank, double lat, double lon, String globe) {
         return """
-                {"mainsnak":{"snaktype":"value","property":"P625","datavalue":{"value":{"latitude":%s,"longitude":%s,"globe":"http://www.wikidata.org/entity/Q2"},"type":"globecoordinate"}},"rank":"%s"}"""
-                .formatted(lat, lon, rank);
+                {"mainsnak":{"snaktype":"value","property":"P625","datavalue":{"value":{"latitude":%s,"longitude":%s,"globe":"%s"},"type":"globecoordinate"}},"rank":"%s"}"""
+                .formatted(lat, lon, globe, rank);
     }
 }

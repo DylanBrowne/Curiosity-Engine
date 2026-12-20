@@ -44,7 +44,11 @@ public class RawEntityRepository {
         return inserted == 1;
     }
 
-    /** Hash of the exact text received; jsonb reorders keys, so hashing the stored value would not be stable. */
+    /**
+     * Hash of the entity JSON as serialised by the client (not the stored jsonb, which reorders keys).
+     * The payload includes {@code lastrevid}, so every new Wikidata revision, including a revert to
+     * old content, hashes differently and gets its own row.
+     */
     static String sha256(String text) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));

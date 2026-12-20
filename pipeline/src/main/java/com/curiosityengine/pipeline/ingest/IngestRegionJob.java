@@ -63,6 +63,7 @@ public class IngestRegionJob {
         Counter counter = new Counter();
         try {
             List<String> qids = new ArrayList<>(wikidata.discoverQids(region.bounds().tiles(region.tileDegrees())));
+            counter.discovered = qids.size();
             log.info("Run {}: discovered {} items in {}", runId, qids.size(), region.displayName());
 
             for (int from = 0; from < qids.size(); from += WikidataClient.MAX_BATCH) {
@@ -79,7 +80,12 @@ public class IngestRegionJob {
             log.info("Run {} succeeded: {}", runId, counts);
             return counts;
         } catch (RuntimeException e) {
-            runs.fail(runId, counter.snapshot(), e.toString());
+            try {
+                runs.fail(runId, counter.snapshot(), e.toString());
+            } catch (RuntimeException recordingFailed) {
+                // Often the same outage (database down). Keep the real cause on top.
+                e.addSuppressed(recordingFailed);
+            }
             log.error("Run {} failed after {}", runId, counter.snapshot(), e);
             throw e;
         }
@@ -104,13 +110,14 @@ public class IngestRegionJob {
 
     /** Mutable tally for one run; snapshots are immutable {@link RunCounts}. */
     private static final class Counter {
+        int discovered;
         int rawInserted;
         int stagedUpserted;
         int rejected;
         int skipped;
 
         RunCounts snapshot() {
-            return new RunCounts(rawInserted, stagedUpserted, rejected, skipped);
+            return new RunCounts(discovered, rawInserted, stagedUpserted, rejected, skipped);
         }
     }
 }

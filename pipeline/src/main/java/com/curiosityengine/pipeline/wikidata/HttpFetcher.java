@@ -30,7 +30,9 @@ public class HttpFetcher {
     private static final Logger log = LoggerFactory.getLogger(HttpFetcher.class);
     private static final Set<Integer> RETRYABLE = Set.of(429, 503);
     static final long MAX_RETRY_AFTER_SECONDS = 60;
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
+    // Above WDQS's own ~60 s query limit, so a hopeless query ends with the server's 500 (not
+    // retried) rather than a client timeout (retried as I/O), which would re-send a heavy query.
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(75);
 
     private final HttpProperties properties;
     private final HttpClient client;

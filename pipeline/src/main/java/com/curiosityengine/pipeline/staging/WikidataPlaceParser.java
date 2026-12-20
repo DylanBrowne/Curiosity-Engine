@@ -3,6 +3,8 @@ package com.curiosityengine.pipeline.staging;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.function.Predicate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -12,9 +14,12 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>Rules:
  * <ul>
- *   <li>Label: English, else the language-neutral {@code mul} label, else the first available. None: rejected.
+ *   <li>Label: English, else the language-neutral {@code mul} label, else the alphabetically first
+ *       language (not JSON order, which could change between fetches). None: rejected.
  *   <li>Coordinates (P625): the statement ranked {@code preferred}, else the first {@code normal}
- *       one. {@code deprecated} statements and statements without a concrete value are ignored. None: rejected.
+ *       one. {@code deprecated} statements and statements without a concrete value are ignored.
+ *       Only valid Earth coordinates count: numeric latitude/longitude in range, globe Earth (Q2)
+ *       or unstated. None at all: "no coordinates"; only invalid ones: "invalid coordinates".
  *   <li>Types (P31), English Wikipedia title, and OSM relation (P402) are optional.
  * </ul>
  */
@@ -22,6 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 public class WikidataPlaceParser {
 
     private static final List<String> LABEL_PREFERENCE = List.of("en", "mul");
+    private static final String EARTH = "http://www.wikidata.org/entity/Q2";
 
     private final ObjectMapper mapper;
 
@@ -37,9 +43,11 @@ public class WikidataPlaceParser {
         if (label.isEmpty()) {
             return new ParseResult.Rejected(qid, "no label");
         }
-        Optional<JsonNode> coordinate = bestStatement(entity.path("claims").path("P625"));
+        JsonNode p625 = entity.path("claims").path("P625");
+        Optional<JsonNode> coordinate = bestStatement(p625, WikidataPlaceParser::isValidEarthCoordinate);
         if (coordinate.isEmpty()) {
-            return new ParseResult.Rejected(qid, "no coordinates");
+            boolean anyCoordinate = bestStatement(p625, s -> true).isPresent();
+            return new ParseResult.Rejected(qid, anyCoordinate ? "invalid coordinates" : "no coordinates");
         }
         JsonNode coord = coordinate.get().path("mainsnak").path("datavalue").path("value");
 
@@ -52,7 +60,7 @@ public class WikidataPlaceParser {
                 coord.path("longitude").asDouble(),
                 itemIds(entity.path("claims").path("P31")),
                 textOrNull(entity.path("sitelinks").path("enwiki").path("title")),
-                bestStatement(entity.path("claims").path("P402"))
+                bestStatement(entity.path("claims").path("P402"), s -> true)
                         .map(s -> s.path("mainsnak").path("datavalue").path("value").asString())
                         .orElse(null)));
     }
@@ -64,23 +72,33 @@ public class WikidataPlaceParser {
                 return Optional.of(node);
             }
         }
-        for (JsonNode node : byLanguage) {
-            if (hasValue(node)) {
-                return Optional.of(node);
-            }
-        }
-        return Optional.empty();
+        TreeMap<String, JsonNode> sorted = new TreeMap<>();
+        byLanguage.properties().forEach(e -> sorted.put(e.getKey(), e.getValue()));
+        return sorted.values().stream().filter(WikidataPlaceParser::hasValue).findFirst();
     }
 
     private static boolean hasValue(JsonNode labelNode) {
         return labelNode.isObject() && !labelNode.path("value").asString().isBlank();
     }
 
-    /** Preferred-rank statement if any, else the first normal-rank one; only statements with a concrete value. */
-    private static Optional<JsonNode> bestStatement(JsonNode statements) {
+    private static boolean isValidEarthCoordinate(JsonNode statement) {
+        JsonNode value = statement.path("mainsnak").path("datavalue").path("value");
+        JsonNode lat = value.path("latitude");
+        JsonNode lon = value.path("longitude");
+        String globe = value.path("globe").asString("");
+        return lat.isNumber() && lon.isNumber()
+                && Math.abs(lat.asDouble()) <= 90 && Math.abs(lon.asDouble()) <= 180
+                && (globe.isEmpty() || globe.equals(EARTH));
+    }
+
+    /**
+     * Preferred-rank statement if any, else the first normal-rank one; only statements with a
+     * concrete value that pass {@code usable}.
+     */
+    private static Optional<JsonNode> bestStatement(JsonNode statements, Predicate<JsonNode> usable) {
         JsonNode firstNormal = null;
         for (JsonNode statement : statements) {
-            if (!"value".equals(statement.path("mainsnak").path("snaktype").asString())) {
+            if (!"value".equals(statement.path("mainsnak").path("snaktype").asString()) || !usable.test(statement)) {
                 continue;
             }
             String rank = statement.path("rank").asString();

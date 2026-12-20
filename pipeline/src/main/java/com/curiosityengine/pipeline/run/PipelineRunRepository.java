@@ -54,10 +54,11 @@ public class PipelineRunRepository {
         int updated = jdbc.sql("""
                 update ops.pipeline_runs
                 set status = :status, finished_at = now(),
-                    raw_inserted = :raw, staged_upserted = :staged, rejected = :rejected, skipped = :skipped,
+                    discovered = :discovered, raw_inserted = :raw, staged_upserted = :staged, rejected = :rejected, skipped = :skipped,
                     error_message = :error
                 where id = :id and status = 'RUNNING'""")
                 .param("status", status.name())
+                .param("discovered", counts.discovered())
                 .param("raw", counts.rawInserted())
                 .param("staged", counts.stagedUpserted())
                 .param("rejected", counts.rejected())
@@ -75,7 +76,7 @@ public class PipelineRunRepository {
         Integer raw = (Integer) rs.getObject("raw_inserted");
         RunCounts counts = raw == null
                 ? null
-                : new RunCounts(raw, rs.getInt("staged_upserted"), rs.getInt("rejected"), rs.getInt("skipped"));
+                : new RunCounts(rs.getInt("discovered"), raw, rs.getInt("staged_upserted"), rs.getInt("rejected"), rs.getInt("skipped"));
         return new PipelineRun(
                 rs.getLong("id"),
                 rs.getString("job_name"),

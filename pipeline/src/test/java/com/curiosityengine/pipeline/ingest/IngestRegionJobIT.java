@@ -40,7 +40,7 @@ class IngestRegionJobIT extends PostgresTestBase {
         registry.add("curiosity.wikidata.sparql-url", () -> WIKIDATA.uri("/sparql").toString());
         registry.add("curiosity.wikidata.api-url", () -> WIKIDATA.uri("/w/api.php").toString());
         registry.add("curiosity.http.min-delay-ms", () -> "0");
-        for (String code : List.of("it-first", "it-rerun", "it-fail", "it-batch")) {
+        for (String code : List.of("it-first", "it-rerun", "it-fail", "it-batch", "it-bad")) {
             // One tile per region: a 1-degree box with 1-degree tiles.
             registry.add("curiosity.regions." + code + ".display-name", () -> code);
             registry.add("curiosity.regions." + code + ".bounds.south", () -> "10");
@@ -70,8 +70,9 @@ class IngestRegionJobIT extends PostgresTestBase {
 
         RunCounts counts = job.run("it-first");
 
-        assertThat(counts).isEqualTo(new RunCounts(3, 2, 1, 1));
-        assertThat(latestRun("it-first")).containsEntry("status", "SUCCEEDED").containsEntry("raw_inserted", 3);
+        assertThat(counts).isEqualTo(new RunCounts(4, 3, 2, 1, 1));
+        assertThat(latestRun("it-first")).containsEntry("status", "SUCCEEDED").containsEntry("raw_inserted", 3)
+                .containsEntry("discovered", 4);
         assertThat(count("select count(*) from staging.place where region_code = 'it-first'")).isEqualTo(2);
         assertThat(jdbc.sql("select label from staging.place where qid = 'Q1002'").query(String.class).single())
                 .isEqualTo("dᶻidᶻəlal̓ič");
@@ -119,9 +120,26 @@ class IngestRegionJobIT extends PostgresTestBase {
         RunCounts recovered = job.run("it-fail");
 
         assertThat(recovered.rawInserted()).isEqualTo(10);
+        assertThat(recovered.stagedUpserted()).isEqualTo(10);
+        assertThat(count("select count(*) from staging.place where region_code = 'it-fail'")).isEqualTo(60);
         assertThat(latestRun("it-fail")).containsEntry("status", "SUCCEEDED");
         assertThat(count("select count(*) from raw.wikidata_entity where region_code = 'it-fail'")).isEqualTo(60);
         assertThat(count("select count(distinct qid) from raw.wikidata_entity where region_code = 'it-fail'")).isEqualTo(60);
+    }
+
+    @Test
+    void badItemIsRejectedWithoutFailingTheRun() {
+        // Q5002's only coordinate has no latitude. Before validation it was staged at (0, 0) or
+        // broke the run; either way every re-run would repeat it.
+        String noLatitude = place("Q5002", "Half known", true).replace("\"latitude\":10.5,", "");
+        serve(List.of("Q5001", "Q5002"), Map.of("Q5001", place("Q5001", "Good place", true), "Q5002", noLatitude));
+
+        RunCounts counts = job.run("it-bad");
+
+        assertThat(counts).isEqualTo(new RunCounts(2, 2, 1, 1, 0));
+        assertThat(latestRun("it-bad")).containsEntry("status", "SUCCEEDED");
+        assertThat(jdbc.sql("select reason from ops.rejected_record where qid = 'Q5002'").query(String.class).list())
+                .containsExactly("invalid coordinates");
     }
 
     @Test
