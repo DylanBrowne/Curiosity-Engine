@@ -9,6 +9,8 @@ spring:
     password: ${CURIOSITY_DB_PASSWORD:curiosity}
 
 curiosity:
+  cli:
+    enabled: true
   # Regions the pipeline can ingest. Bounds are decimal degrees (WGS84).
   regions:
     puget-sound:
