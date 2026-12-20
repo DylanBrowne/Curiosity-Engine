@@ -1,0 +1,133 @@
+package com.curiosityengine.pipeline.wikidata;
+
+import com.curiosityengine.pipeline.region.BoundingBox;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * Reads from Wikidata in two steps:
+ *
+ * <ol>
+ *   <li><b>Discover</b>: one SPARQL query per tile returns the IDs (QIDs) of items with coordinates
+ *       (P625) inside it. Tiling keeps each query well under the Query Service's ~60 s limit.
+ *   <li><b>Fetch</b>: {@code wbgetentities} returns full entity JSON for up to {@value #MAX_BATCH}
+ *       IDs per call. The entity API is cheaper and more complete than asking SPARQL for every field.
+ * </ol>
+ */
+@Component
+public class WikidataClient {
+
+    /** Wikidata's per-request limit for {@code wbgetentities} for normal (non-bot) clients. */
+    public static final int MAX_BATCH = 50;
+
+    private static final String ENTITY_URI_PREFIX = "http://www.wikidata.org/entity/";
+    private static final String TILE_QUERY = """
+            SELECT DISTINCT ?item WHERE {
+              SERVICE wikibase:box {
+                ?item wdt:P625 ?coord .
+                bd:serviceParam wikibase:cornerSouthWest "Point(%s %s)"^^geo:wktLiteral .
+                bd:serviceParam wikibase:cornerNorthEast "Point(%s %s)"^^geo:wktLiteral .
+              }
+            }""";
+
+    private final HttpFetcher http;
+    private final WikidataProperties properties;
+    private final ObjectMapper mapper;
+
+    public WikidataClient(HttpFetcher http, WikidataProperties properties, ObjectMapper mapper) {
+        this.http = http;
+        this.properties = properties;
+        this.mapper = mapper;
+    }
+
+    /** Returns the QIDs of all items with coordinates in the tiles, deduplicated and sorted. */
+    public Set<String> discoverQids(List<BoundingBox> tiles) {
+        Set<String> qids = new TreeSet<>(WikidataClient::compareQids);
+        for (BoundingBox tile : tiles) {
+            String query = TILE_QUERY.formatted(
+                    plain(tile.west()), plain(tile.south()), plain(tile.east()), plain(tile.north()));
+            URI uri = URI.create(properties.sparqlUrl() + "?" + form(Map.of("format", "json", "query", query)));
+            JsonNode bindings = mapper.readTree(http.get(uri, "application/sparql-results+json"))
+                    .path("results").path("bindings");
+            for (JsonNode binding : bindings) {
+                String value = binding.path("item").path("value").asString();
+                if (value.startsWith(ENTITY_URI_PREFIX)) {
+                    qids.add(value.substring(ENTITY_URI_PREFIX.length()));
+                }
+            }
+        }
+        return qids;
+    }
+
+    /**
+     * Fetches full entity JSON for 1 to {@value #MAX_BATCH} QIDs in a single request. Deleted,
+     * redirected, and absent QIDs are reported in {@link FetchResult#skippedQids()}.
+     */
+    public FetchResult fetchBatch(List<String> qids) {
+        if (qids.isEmpty() || qids.size() > MAX_BATCH) {
+            throw new IllegalArgumentException("Batch must hold 1-%d QIDs, got %d".formatted(MAX_BATCH, qids.size()));
+        }
+        String ids = String.join("|", qids);
+        URI uri = URI.create(properties.apiUrl() + "?" + form(Map.of(
+                "action", "wbgetentities",
+                "format", "json",
+                "ids", ids,
+                "props", "labels|descriptions|claims|sitelinks")));
+        JsonNode root = mapper.readTree(http.get(uri));
+        // The API reports some failures as HTTP 200 with an "error" object. Treating that as
+        // "every QID skipped" would let a broken batch pass as a successful run.
+        if (root.has("error") || !root.path("entities").isObject()) {
+            JsonNode error = root.path("error");
+            throw new UpstreamException(uri, 200, "API error %s: %s".formatted(
+                    error.path("code").asString("no entities in response"), error.path("info").asString("")), null);
+        }
+        JsonNode entities = root.path("entities");
+        Instant fetchedAt = Instant.now();
+
+        List<FetchedEntity> found = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        for (String qid : qids) {
+            JsonNode entity = entities.path(qid);
+            boolean usable = entity.isObject()
+                    && !entity.has("missing")
+                    && qid.equals(entity.path("id").asString());
+            if (usable) {
+                found.add(new FetchedEntity(qid, uri.toString(), mapper.writeValueAsString(entity), fetchedAt));
+            } else {
+                skipped.add(qid);
+            }
+        }
+        return new FetchResult(found, skipped);
+    }
+
+    /** Orders Q2 before Q10 (numeric), so batches and logs are stable and readable. */
+    private static int compareQids(String a, String b) {
+        int byLength = Integer.compare(a.length(), b.length());
+        return byLength != 0 ? byLength : a.compareTo(b);
+    }
+
+    /** Plain decimal notation: Double.toString would give "1.0E-4", which is invalid WKT. */
+    private static String plain(double degrees) {
+        return BigDecimal.valueOf(degrees).toPlainString();
+    }
+
+    private static String form(Map<String, String> params) {
+        return params.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(e -> URLEncoder.encode(e.getKey(), StandardCharsets.UTF_8) + "="
+                        + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8))
+                .collect(Collectors.joining("&"));
+    }
+}
