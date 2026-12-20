@@ -1,0 +1,15 @@
+package com.curiosityengine.pipeline.region;
+
+import java.util.Map;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/** Binds {@code curiosity.regions.<code>} entries from application.yml. */
+@ConfigurationProperties("curiosity")
+public record RegionProperties(Map<String, RegionConfig> regions) {
+
+    public RegionProperties {
+        regions = regions == null ? Map.of() : Map.copyOf(regions);
+    }
+
+    public record RegionConfig(String displayName, BoundingBox bounds, double tileDegrees) {}
+}

@@ -7,3 +7,15 @@ spring:
     url: ${CURIOSITY_DB_URL:jdbc:postgresql://localhost:5432/curiosity}
     username: ${CURIOSITY_DB_USER:curiosity}
     password: ${CURIOSITY_DB_PASSWORD:curiosity}
+
+curiosity:
+  # Regions the pipeline can ingest. Bounds are decimal degrees (WGS84).
+  regions:
+    puget-sound:
+      display-name: "Puget Sound, WA"
+      bounds:
+        south: 46.90
+        west: -123.30
+        north: 48.45
+        east: -121.80
+      tile-degrees: 0.25

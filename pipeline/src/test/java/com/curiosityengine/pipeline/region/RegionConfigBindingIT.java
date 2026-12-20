@@ -1,0 +1,24 @@
+package com.curiosityengine.pipeline.region;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.curiosityengine.pipeline.support.PostgresTestBase;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+/** Proves the real application.yml binds into a usable region (catches YAML / record-binding mistakes). */
+class RegionConfigBindingIT extends PostgresTestBase {
+
+    @Autowired
+    RegionCatalog catalog;
+
+    @Test
+    void pugetSoundBindsFromApplicationYml() {
+        Region region = catalog.get("puget-sound");
+
+        assertThat(region.displayName()).isEqualTo("Puget Sound, WA");
+        assertThat(region.bounds()).isEqualTo(new BoundingBox(46.90, -123.30, 48.45, -121.80));
+        assertThat(region.tileDegrees()).isEqualTo(0.25);
+        assertThat(region.bounds().tiles(region.tileDegrees())).hasSize(7 * 6);
+    }
+}
