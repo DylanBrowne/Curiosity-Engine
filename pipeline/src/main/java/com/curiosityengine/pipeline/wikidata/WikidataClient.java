@@ -7,6 +7,8 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
@@ -17,7 +19,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Reads from Wikidata in two steps:
+ * Reads from Wikidata in these steps:
  *
  * <ol>
  *   <li><b>Discover</b>: one SPARQL query per tile returns the IDs (QIDs) of items with coordinates
@@ -25,6 +27,8 @@ import tools.jackson.databind.ObjectMapper;
  *       Query Service's ~60 s limit.
  *   <li><b>Fetch</b>: {@code wbgetentities} returns full entity JSON for up to {@value #MAX_BATCH}
  *       IDs per call. The entity API is cheaper and more complete than asking SPARQL for every field.
+ *   <li><b>Revisions</b>: for items already known by QID (link targets), a {@code VALUES} query
+ *       returns just their current revisions, so unchanged ones need no entity call.
  * </ol>
  */
 @Component
@@ -32,6 +36,9 @@ public class WikidataClient {
 
     /** Wikidata's per-request limit for {@code wbgetentities} for normal (non-bot) clients. */
     public static final int MAX_BATCH = 50;
+
+    /** How many QIDs one revision query carries; keeps the GET URL well under typical length limits. */
+    public static final int MAX_REVISION_BATCH = 200;
 
     private static final String ENTITY_URI_PREFIX = "http://www.wikidata.org/entity/";
     private static final String TILE_QUERY = """
@@ -42,6 +49,12 @@ public class WikidataClient {
                 bd:serviceParam wikibase:cornerNorthEast "Point(%s %s)"^^geo:wktLiteral .
               }
               OPTIONAL { ?item schema:version ?rev }
+            }""";
+
+    private static final String REVISION_QUERY = """
+            SELECT ?item ?rev WHERE {
+              VALUES ?item { %s }
+              ?item schema:version ?rev
             }""";
 
     private final HttpFetcher http;
@@ -80,6 +93,34 @@ public class WikidataClient {
             }
         }
         return items;
+    }
+
+    /**
+     * Returns the current revision of each given item, {@value #MAX_REVISION_BATCH} QIDs per request.
+     * An item the Query Service does not return, or returns with a non-numeric revision, is absent
+     * from the map; callers treat that as "unknown, fetch it".
+     *
+     * @throws UpstreamException if any request fails, so a partial answer is never returned
+     */
+    public Map<String, Long> fetchRevisions(Collection<String> qids) {
+        Map<String, Long> revisions = new HashMap<>();
+        List<String> all = List.copyOf(qids);
+        for (int from = 0; from < all.size(); from += MAX_REVISION_BATCH) {
+            List<String> batch = all.subList(from, Math.min(from + MAX_REVISION_BATCH, all.size()));
+            String values = batch.stream().map(q -> "wd:" + q).collect(Collectors.joining(" "));
+            URI uri = URI.create(properties.sparqlUrl() + "?"
+                    + form(Map.of("format", "json", "query", REVISION_QUERY.formatted(values))));
+            JsonNode bindings = mapper.readTree(http.get(uri, "application/sparql-results+json"))
+                    .path("results").path("bindings");
+            for (JsonNode binding : bindings) {
+                String value = binding.path("item").path("value").asString();
+                Long revision = revision(binding);
+                if (value.startsWith(ENTITY_URI_PREFIX) && revision != null) {
+                    revisions.merge(value.substring(ENTITY_URI_PREFIX.length()), revision, Math::max);
+                }
+            }
+        }
+        return revisions;
     }
 
     /** The binding's revision, or null if absent or not a number. */

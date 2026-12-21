@@ -40,7 +40,8 @@ class IngestRegionJobTest {
         doThrow(dbDown).when(runs).fail(anyLong(), any(), anyString());
 
         IngestRegionJob job = new IngestRegionJob(regions, wikidata, mock(RawEntityRepository.class),
-                mock(WikidataPlaceParser.class), mock(StagedPlaceRepository.class), runs);
+                mock(WikidataPlaceParser.class), mock(StagedPlaceRepository.class), runs,
+                mock(RawFetcher.class), mock(NeighborIngestStep.class));
 
         assertThatThrownBy(() -> job.run("r")).isSameAs(upstream).satisfies(e -> org.assertj.core.api.Assertions
                 .assertThat(e.getSuppressed()).containsExactly(dbDown));

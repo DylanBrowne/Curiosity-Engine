@@ -87,6 +87,34 @@ class WikidataClientTest {
     }
 
     @Test
+    void fetchRevisionsParsesVersions() {
+        server.on("/sparql", r -> Response.ok(sparqlRows(row("Q1", "5"), row("Q2", "9"), row("Q3", "x"))));
+
+        Map<String, Long> revisions = client.fetchRevisions(List.of("Q1", "Q2", "Q3", "Q4"));
+
+        // Q3 has a non-numeric revision and Q4 was not returned: both are absent, i.e. unknown.
+        assertThat(revisions).containsOnly(entry("Q1", 5L), entry("Q2", 9L));
+        String query = server.requestsTo("/sparql").getFirst().query().get("query");
+        assertThat(query).contains("VALUES ?item { wd:Q1 wd:Q2 wd:Q3 wd:Q4 }").contains("?item schema:version ?rev");
+    }
+
+    @Test
+    void fetchRevisionsBatchesBy200() {
+        server.on("/sparql", r -> Response.ok(sparqlRows()));
+        List<String> qids = IntStream.rangeClosed(1, 450).mapToObj(i -> "Q" + i).toList();
+
+        client.fetchRevisions(qids);
+
+        assertThat(server.requestsTo("/sparql")).hasSize(3);
+    }
+
+    @Test
+    void fetchRevisionsWithNoQidsMakesNoRequest() {
+        assertThat(client.fetchRevisions(List.of())).isEmpty();
+        assertThat(server.requestsTo("/sparql")).isEmpty();
+    }
+
+    @Test
     void discoverQueryUsesTileCornersAndAsksForJson() {
         server.on("/sparql", r -> Response.ok(fixture("sparql-tile-b.json")));
 

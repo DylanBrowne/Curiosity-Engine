@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
+import com.curiosityengine.pipeline.wikidata.FakeSparql;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer.Response;
 import com.curiosityengine.pipeline.wikidata.UpstreamException;
@@ -101,7 +102,7 @@ class IngestRegionJobIT extends PostgresTestBase {
         List<String> qids = qidRange(3001, 60); // two batches: 50 + 10
         Map<String, String> entities = qids.stream().collect(Collectors.toMap(q -> q, q -> place(q, "Place " + q, true)));
         AtomicBoolean secondBatchBroken = new AtomicBoolean(true);
-        WIKIDATA.on("/sparql", r -> Response.ok(sparql(qids)));
+        WIKIDATA.on("/sparql", FakeSparql.handler(() -> sparql(qids)));
         WIKIDATA.on("/w/api.php", r -> secondBatchBroken.get() && r.query().get("ids").startsWith("Q3051")
                 ? Response.status(503)
                 : Response.ok(entitiesResponse(r.query().get("ids"), entities)));
@@ -161,7 +162,7 @@ class IngestRegionJobIT extends PostgresTestBase {
         Map<String, Long> revisions = Map.of("Q6001", 10L, "Q6002", 20L, "Q6003", 30L);
         Map<String, String> entities = qids.stream()
                 .collect(Collectors.toMap(q -> q, q -> place(q, "Place " + q, true, revisions.get(q))));
-        WIKIDATA.on("/sparql", r -> Response.ok(sparql(qids, revisions)));
+        WIKIDATA.on("/sparql", FakeSparql.handler(() -> sparql(qids, revisions)));
         WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"), entities)));
 
         RunCounts first = job.run("it-unchanged");
@@ -183,7 +184,7 @@ class IngestRegionJobIT extends PostgresTestBase {
         Map<String, Long> after = Map.of("Q7001", 10L, "Q7002", 21L, "Q7003", 30L);
         AtomicReference<Map<String, Long>> current = new AtomicReference<>(before);
         AtomicReference<String> label = new AtomicReference<>("Old name");
-        WIKIDATA.on("/sparql", r -> Response.ok(sparql(qids, current.get())));
+        WIKIDATA.on("/sparql", FakeSparql.handler(() -> sparql(qids, current.get())));
         WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"), qids.stream()
                 .collect(Collectors.toMap(q -> q, q -> place(q, q.equals("Q7002") ? label.get() : "Place " + q, true,
                         current.get().get(q)))))));
@@ -226,7 +227,7 @@ class IngestRegionJobIT extends PostgresTestBase {
         List<String> qids = qidRange(8101, 1);
         AtomicReference<Map<String, Long>> revisions = new AtomicReference<>(Map.of("Q8101", 10L));
         AtomicBoolean hasCoordinates = new AtomicBoolean(true);
-        WIKIDATA.on("/sparql", r -> Response.ok(sparql(qids, revisions.get())));
+        WIKIDATA.on("/sparql", FakeSparql.handler(() -> sparql(qids, revisions.get())));
         WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"),
                 Map.of("Q8101", place("Q8101", "Fading place", hasCoordinates.get(), revisions.get().get("Q8101"))))));
         job.run("it-reject");
@@ -261,7 +262,7 @@ class IngestRegionJobIT extends PostgresTestBase {
         AtomicReference<Map<String, Long>> revisions = new AtomicReference<>(Map.of("Q8301", 10L));
         Map<String, String> entities = new java.util.concurrent.ConcurrentHashMap<>(
                 Map.of("Q8301", place("Q8301", "Soon deleted", true, 10L)));
-        WIKIDATA.on("/sparql", r -> Response.ok(sparql(qids, revisions.get())));
+        WIKIDATA.on("/sparql", FakeSparql.handler(() -> sparql(qids, revisions.get())));
         WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"), entities)));
         job.run("it-skipped");
         assertThat(count("select count(*) from staging.place where qid = 'Q8301'")).isEqualTo(1);
@@ -326,7 +327,7 @@ class IngestRegionJobIT extends PostgresTestBase {
         AtomicReference<List<String>> discovered = new AtomicReference<>(both);
         AtomicReference<Long> revisionOfA = new AtomicReference<>(10L);
         AtomicBoolean broken = new AtomicBoolean(false);
-        WIKIDATA.on("/sparql", r -> Response.ok(sparql(discovered.get(),
+        WIKIDATA.on("/sparql", FakeSparql.handler(() -> sparql(discovered.get(),
                 Map.of("Q9201", revisionOfA.get(), "Q9202", 10L))));
         WIKIDATA.on("/w/api.php", r -> broken.get()
                 ? Response.status(500)
@@ -367,7 +368,7 @@ class IngestRegionJobIT extends PostgresTestBase {
     private void serveDiscovered(List<String> all, AtomicReference<List<String>> discovered) {
         Map<String, Long> revisions = all.stream().collect(Collectors.toMap(q -> q, q -> 10L));
         Map<String, String> entities = all.stream().collect(Collectors.toMap(q -> q, q -> place(q, "Place " + q, true, 10L)));
-        WIKIDATA.on("/sparql", r -> Response.ok(sparql(discovered.get(), revisions)));
+        WIKIDATA.on("/sparql", FakeSparql.handler(() -> sparql(discovered.get(), revisions)));
         WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"), entities)));
     }
 
@@ -377,7 +378,7 @@ class IngestRegionJobIT extends PostgresTestBase {
     }
 
     private void serve(List<String> discovered, Map<String, String> entities) {
-        WIKIDATA.on("/sparql", r -> Response.ok(sparql(discovered)));
+        WIKIDATA.on("/sparql", FakeSparql.handler(() -> sparql(discovered)));
         WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"), entities)));
     }
 
@@ -385,7 +386,7 @@ class IngestRegionJobIT extends PostgresTestBase {
     private void serveRevisions(List<String> qids, Map<String, Long> revisions,
             java.util.function.Function<String, String> entityFor) {
         Map<String, String> entities = qids.stream().collect(Collectors.toMap(q -> q, entityFor));
-        WIKIDATA.on("/sparql", r -> Response.ok(sparql(qids, revisions)));
+        WIKIDATA.on("/sparql", FakeSparql.handler(() -> sparql(qids, revisions)));
         WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"), entities)));
     }
 
@@ -400,15 +401,7 @@ class IngestRegionJobIT extends PostgresTestBase {
 
     /** Discovery response; QIDs missing from {@code revisions} come back without a {@code rev} binding. */
     private static String sparql(List<String> qids, Map<String, Long> revisions) {
-        String bindings = qids.stream()
-                .map(q -> "{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/" + q + "\"}"
-                        + (revisions.containsKey(q)
-                                ? ",\"rev\":{\"type\":\"literal\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\","
-                                        + "\"value\":\"" + revisions.get(q) + "\"}"
-                                : "")
-                        + "}")
-                .collect(Collectors.joining(","));
-        return "{\"head\":{\"vars\":[\"item\",\"rev\"]},\"results\":{\"bindings\":[" + bindings + "]}}";
+        return FakeSparql.bindings(qids, revisions);
     }
 
     /** Mimics wbgetentities: known QIDs return their entity, unknown ones come back as "missing". */

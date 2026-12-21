@@ -1,6 +1,8 @@
 package com.curiosityengine.pipeline.staging;
 
 import java.util.Collection;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -97,6 +99,24 @@ public class StagedPlaceRepository {
                 .param("region", regionCode)
                 .param("runId", runId)
                 .update();
+    }
+
+    /**
+     * The items this run's places link to that are not places themselves: distinct link targets of
+     * the region's places seen in the run, minus any QID that is a current place (in any region).
+     * A target that is a retired place still counts, because it is no longer in the graph as a place.
+     */
+    public SortedSet<String> neighborTargets(String regionCode, long runId) {
+        return new TreeSet<>(jdbc.sql("""
+                select distinct l.dst_qid
+                from staging.place_link l
+                join staging.place p on p.qid = l.src_qid
+                where p.region_code = :region and p.last_seen_run_id = :runId
+                  and not exists (select 1 from staging.place t where t.qid = l.dst_qid and t.retired_at is null)""")
+                .param("region", regionCode)
+                .param("runId", runId)
+                .query(String.class)
+                .list());
     }
 
     private boolean replaceLinks(StagedPlace p) {

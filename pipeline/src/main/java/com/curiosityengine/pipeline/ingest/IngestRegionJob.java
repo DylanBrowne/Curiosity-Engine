@@ -9,11 +9,8 @@ import com.curiosityengine.pipeline.staging.ParseResult;
 import com.curiosityengine.pipeline.staging.StagedPlace;
 import com.curiosityengine.pipeline.staging.StagedPlaceRepository;
 import com.curiosityengine.pipeline.staging.WikidataPlaceParser;
-import com.curiosityengine.pipeline.wikidata.FetchResult;
-import com.curiosityengine.pipeline.wikidata.FetchedEntity;
 import com.curiosityengine.pipeline.wikidata.WikidataClient;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -29,8 +26,11 @@ import org.springframework.stereotype.Component;
  * new or whose revision is newer than the stored one; fetch those entities in batches and store
  * each in raw; then re-derive staging from the latest raw payload of <em>every</em> discovered item
  * (fetched or not): parse it and upsert it, or delete it from staging and record why it was
- * rejected; mark them seen; retire the region's places that were not seen; record success.
- * Retirement happens last, only on the success path, so a failed run retires nothing.
+ * rejected; mark them seen; run the {@link NeighborIngestStep} (fetch and stage the items those
+ * places link to); retire the region's places that were not seen; record success. Retirement
+ * happens last, only on the success path, so a failed run retires nothing. In the result,
+ * {@code fetched}, {@code rawInserted}, {@code rejected} and {@code skipped} are totals over places
+ * and neighbors; {@code topicsStaged} comes from the neighbor step.
  *
  * <p><b>Failure and re-runs.</b> There is deliberately no job-wide transaction: each write commits on
  * its own, so a failure halfway keeps the work already done, and the run is marked FAILED with the
@@ -52,15 +52,20 @@ public class IngestRegionJob {
     private final WikidataPlaceParser parser;
     private final StagedPlaceRepository staging;
     private final PipelineRunRepository runs;
+    private final RawFetcher fetcher;
+    private final NeighborIngestStep neighbors;
 
     public IngestRegionJob(RegionCatalog regions, WikidataClient wikidata, RawEntityRepository raw,
-            WikidataPlaceParser parser, StagedPlaceRepository staging, PipelineRunRepository runs) {
+            WikidataPlaceParser parser, StagedPlaceRepository staging, PipelineRunRepository runs,
+            RawFetcher fetcher, NeighborIngestStep neighbors) {
         this.regions = regions;
         this.wikidata = wikidata;
         this.raw = raw;
         this.parser = parser;
         this.staging = staging;
         this.runs = runs;
+        this.fetcher = fetcher;
+        this.neighbors = neighbors;
     }
 
     /**
@@ -89,9 +94,10 @@ public class IngestRegionJob {
                     .toList();
             log.info("Run {}: {} of {} items are new or changed", runId, toFetch.size(), discovered.size());
 
-            Set<String> skipped = fetchIntoRaw(toFetch, region.code(), runId, counter);
+            Set<String> skipped = fetcher.fetchAndStore(toFetch, region.code(), runId, counter::add).skipped();
             deriveStaging(discovered.keySet(), skipped, region, runId, counter);
             staging.markSeen(discovered.keySet().stream().filter(q -> !skipped.contains(q)).toList(), runId);
+            counter.add(neighbors.run(region.code(), runId));
             counter.retired = staging.retireUnseen(region.code(), runId);
             RunCounts counts = counter.snapshot();
             runs.succeed(runId, counts);
@@ -117,25 +123,6 @@ public class IngestRegionJob {
      */
     static boolean needsFetch(Long discoveredRevision, Long storedRevision) {
         return discoveredRevision == null || storedRevision == null || discoveredRevision > storedRevision;
-    }
-
-    /** Fetches the given QIDs in batches and stores them in raw. Returns the QIDs that were missing or redirected. */
-    private Set<String> fetchIntoRaw(List<String> qids, String regionCode, long runId, Counter counter) {
-        Set<String> skipped = new HashSet<>();
-        for (int from = 0; from < qids.size(); from += WikidataClient.MAX_BATCH) {
-            List<String> batch = qids.subList(from, Math.min(from + WikidataClient.MAX_BATCH, qids.size()));
-            FetchResult result = wikidata.fetchBatch(batch);
-            counter.fetched += batch.size();
-            counter.skipped += result.skippedQids().size();
-            skipped.addAll(result.skippedQids());
-            for (FetchedEntity entity : result.entities()) {
-                if (raw.insertIfNew(entity, regionCode, runId)) {
-                    counter.rawInserted++;
-                }
-            }
-            log.info("Run {}: fetched {}/{}", runId, from + batch.size(), qids.size());
-        }
-        return skipped;
     }
 
     /**
@@ -191,9 +178,25 @@ public class IngestRegionJob {
         int rejected;
         int skipped;
         int retired;
+        int topicsStaged;
+
+        void add(NeighborResult neighbor) {
+            fetched += neighbor.fetched();
+            rawInserted += neighbor.rawInserted();
+            rejected += neighbor.rejected();
+            skipped += neighbor.skipped();
+            topicsStaged += neighbor.topicsStaged();
+        }
+
+        void add(FetchOutcome batch) {
+            fetched += batch.fetched();
+            rawInserted += batch.rawInserted();
+            skipped += batch.skipped().size();
+        }
 
         RunCounts snapshot() {
-            return new RunCounts(discovered, fetched, rawInserted, stagedUpserted, rejected, skipped, retired, 0);
+            return new RunCounts(discovered, fetched, rawInserted, stagedUpserted, rejected, skipped, retired,
+                    topicsStaged);
         }
     }
 }
