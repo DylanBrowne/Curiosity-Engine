@@ -23,6 +23,11 @@ public record BoundingBox(double south, double west, double north, double east) 
         }
     }
 
+    /** Whether the point lies inside the box; points exactly on an edge count as inside. */
+    public boolean contains(double latitude, double longitude) {
+        return latitude >= south && latitude <= north && longitude >= west && longitude <= east;
+    }
+
     /**
      * Splits the box into a grid of tiles of {@code tileDegrees} on each side, row by row from the
      * south-west corner. Tiles on the north and east edges are clipped to the box, so the tiles

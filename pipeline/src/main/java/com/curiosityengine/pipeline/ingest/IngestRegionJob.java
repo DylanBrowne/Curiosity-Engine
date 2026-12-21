@@ -6,13 +6,17 @@ import com.curiosityengine.pipeline.region.RegionCatalog;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.staging.ParseResult;
+import com.curiosityengine.pipeline.staging.StagedPlace;
 import com.curiosityengine.pipeline.staging.StagedPlaceRepository;
 import com.curiosityengine.pipeline.staging.WikidataPlaceParser;
 import com.curiosityengine.pipeline.wikidata.FetchResult;
 import com.curiosityengine.pipeline.wikidata.FetchedEntity;
 import com.curiosityengine.pipeline.wikidata.WikidataClient;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,19 +26,23 @@ import org.springframework.stereotype.Component;
  * Ingests one region from Wikidata into raw and staging.
  *
  * <p>Flow: record run start; discover QIDs and their revisions tile by tile; keep only items that are
- * new or whose revision is newer than the stored one; then, batch by batch, fetch those entities,
- * store each in raw, parse it, and upsert it into staging (or record why it was rejected); record
- * success. Unchanged items are not touched.
+ * new or whose revision is newer than the stored one; fetch those entities in batches and store
+ * each in raw; then re-derive staging from the latest raw payload of <em>every</em> discovered item
+ * (fetched or not): parse it and upsert it, or delete it from staging and record why it was
+ * rejected; record success.
  *
  * <p><b>Failure and re-runs.</b> There is deliberately no job-wide transaction: each write commits on
  * its own, so a failure halfway keeps the work already done, and the run is marked FAILED with the
  * counts so far. Re-running is always safe: raw inserts skip identical payloads and staging upserts
- * skip unchanged rows, so a re-run only does the work that is still missing.
+ * skip unchanged rows. The network fetch is incremental (only changed revisions), but staging is
+ * always re-derived from raw, so a crash between a raw insert and its staging write, or a new parser
+ * rule, is repaired by the next run without refetching anything.
  */
 @Component
 public class IngestRegionJob {
 
     static final String JOB_NAME = "ingest-region";
+    private static final int DERIVE_CHUNK = 500;
     private static final Logger log = LoggerFactory.getLogger(IngestRegionJob.class);
 
     private final RegionCatalog regions;
@@ -76,16 +84,8 @@ public class IngestRegionJob {
                     .toList();
             log.info("Run {}: {} of {} items are new or changed", runId, toFetch.size(), discovered.size());
 
-            for (int from = 0; from < toFetch.size(); from += WikidataClient.MAX_BATCH) {
-                List<String> batch = toFetch.subList(from, Math.min(from + WikidataClient.MAX_BATCH, toFetch.size()));
-                FetchResult result = wikidata.fetchBatch(batch);
-                counter.fetched += batch.size();
-                counter.skipped += result.skippedQids().size();
-                for (FetchedEntity entity : result.entities()) {
-                    process(entity, region.code(), runId, counter);
-                }
-                log.info("Run {}: processed {}/{}", runId, from + batch.size(), toFetch.size());
-            }
+            Set<String> skipped = fetchIntoRaw(toFetch, region.code(), runId, counter);
+            deriveStaging(discovered.keySet(), skipped, region, runId, counter);
             RunCounts counts = counter.snapshot();
             runs.succeed(runId, counts);
             log.info("Run {} succeeded: {}", runId, counts);
@@ -112,21 +112,67 @@ public class IngestRegionJob {
         return discoveredRevision == null || storedRevision == null || discoveredRevision > storedRevision;
     }
 
-    private void process(FetchedEntity entity, String regionCode, long runId, Counter counter) {
-        if (raw.insertIfNew(entity, regionCode, runId)) {
-            counter.rawInserted++;
-        }
-        switch (parser.parse(entity.json())) {
-            case ParseResult.Parsed parsed -> {
-                if (staging.upsert(parsed.place(), regionCode, runId)) {
-                    counter.stagedUpserted++;
+    /** Fetches the given QIDs in batches and stores them in raw. Returns the QIDs that were missing or redirected. */
+    private Set<String> fetchIntoRaw(List<String> qids, String regionCode, long runId, Counter counter) {
+        Set<String> skipped = new HashSet<>();
+        for (int from = 0; from < qids.size(); from += WikidataClient.MAX_BATCH) {
+            List<String> batch = qids.subList(from, Math.min(from + WikidataClient.MAX_BATCH, qids.size()));
+            FetchResult result = wikidata.fetchBatch(batch);
+            counter.fetched += batch.size();
+            counter.skipped += result.skippedQids().size();
+            skipped.addAll(result.skippedQids());
+            for (FetchedEntity entity : result.entities()) {
+                if (raw.insertIfNew(entity, regionCode, runId)) {
+                    counter.rawInserted++;
                 }
             }
-            case ParseResult.Rejected rejected -> {
-                staging.recordRejection(runId, rejected.qid(), rejected.reason());
-                counter.rejected++;
-            }
+            log.info("Run {}: fetched {}/{}", runId, from + batch.size(), qids.size());
         }
+        return skipped;
+    }
+
+    /**
+     * Makes staging match raw for every discovered item. Items this run found missing or redirected
+     * are removed from staging; the rest are parsed from their latest raw payload.
+     */
+    private void deriveStaging(Collection<String> discovered, Set<String> skipped, Region region, long runId,
+            Counter counter) {
+        skipped.forEach(staging::delete);
+        List<String> qids = discovered.stream().filter(q -> !skipped.contains(q)).toList();
+        for (int from = 0; from < qids.size(); from += DERIVE_CHUNK) {
+            List<String> chunk = qids.subList(from, Math.min(from + DERIVE_CHUNK, qids.size()));
+            Map<String, String> payloads = raw.latestPayloads(chunk);
+            for (String qid : chunk) {
+                String payload = payloads.get(qid);
+                if (payload != null) { // no raw row at all means nothing to stage: no row, no rejection
+                    derive(payload, region, runId, counter);
+                }
+            }
+            log.info("Run {}: staged {}/{}", runId, from + chunk.size(), qids.size());
+        }
+    }
+
+    private void derive(String payload, Region region, long runId, Counter counter) {
+        switch (parser.parse(payload)) {
+            case ParseResult.Parsed parsed -> {
+                StagedPlace place = parsed.place();
+                if (region.bounds().contains(place.latitude(), place.longitude())) {
+                    if (staging.upsert(place, region.code(), runId)) {
+                        counter.stagedUpserted++;
+                    }
+                } else {
+                    reject(place.qid(), "outside region", runId, counter);
+                }
+            }
+            case ParseResult.Rejected rejected -> reject(rejected.qid(), rejected.reason(), runId, counter);
+        }
+    }
+
+    /** A rejected item's latest revision is invalid, so it must not linger in staging from an earlier run. */
+    private void reject(String qid, String reason, long runId, Counter counter) {
+        staging.delete(qid);
+        staging.recordRejection(runId, qid, reason);
+        counter.rejected++;
     }
 
     /** Mutable tally for one run; snapshots are immutable {@link RunCounts}. */

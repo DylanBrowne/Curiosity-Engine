@@ -43,8 +43,8 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
     @Test
     void nullToValueIsAChange() {
         // Guards "is distinct from": with "<>", null <> 'x' is null (not true), so this update would be skipped.
-        StagedPlace withoutDescription = new StagedPlace(qid, "Lake", "en", null, 47.6, -122.3, List.of(), null, null);
-        StagedPlace withDescription = new StagedPlace(qid, "Lake", "en", "a lake", 47.6, -122.3, List.of(), null, null);
+        StagedPlace withoutDescription = new StagedPlace(qid, "Lake", "en", null, 47.6, -122.3, List.of(), null, null, List.of());
+        StagedPlace withDescription = new StagedPlace(qid, "Lake", "en", "a lake", 47.6, -122.3, List.of(), null, null, List.of());
         staged.upsert(withoutDescription, "test-region", runId);
 
         assertThat(staged.upsert(withDescription, "test-region", runId)).isTrue();
@@ -66,7 +66,7 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
 
     @Test
     void storesArraysAndNullables() {
-        staged.upsert(new StagedPlace(qid, "宇宙針", "ja", null, 47.6, -122.3, List.of("Q1440300", "Q570116"), null, null),
+        staged.upsert(new StagedPlace(qid, "宇宙針", "ja", null, 47.6, -122.3, List.of("Q1440300", "Q570116"), null, null, List.of()),
                 "test-region", runId);
 
         var row = jdbc.sql("select label, description, wikipedia_en_title, array_length(instance_of, 1) as n "
@@ -87,8 +87,47 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
         assertThat(n).isEqualTo(1);
     }
 
+    @Test
+    void upsertReplacesLinks() {
+        staged.upsert(withLinks(qid, "A", "B"), "test-region", runId);
+
+        assertThat(staged.upsert(withLinks(qid, "B", "C"), "test-region", runId)).isTrue();
+
+        assertThat(linkTargets()).containsExactlyInAnyOrder("B", "C");
+    }
+
+    @Test
+    void upsertWithSameLinksIsNoOp() {
+        staged.upsert(withLinks(qid, "A", "B"), "test-region", runId);
+
+        assertThat(staged.upsert(withLinks(qid, "A", "B"), "test-region", runId)).isFalse();
+        assertThat(linkTargets()).containsExactlyInAnyOrder("A", "B");
+    }
+
+    @Test
+    void deleteRemovesPlaceAndLinks() {
+        staged.upsert(withLinks(qid, "A"), "test-region", runId);
+
+        assertThat(staged.delete(qid)).isTrue();
+        assertThat(staged.delete(qid)).isFalse();
+
+        assertThat(jdbc.sql("select count(*) from staging.place where qid = :q").param("q", qid)
+                .query(Integer.class).single()).isZero();
+        assertThat(linkTargets()).isEmpty();
+    }
+
+    private List<String> linkTargets() {
+        return jdbc.sql("select dst_qid from staging.place_link where src_qid = :q").param("q", qid)
+                .query(String.class).list();
+    }
+
+    private static StagedPlace withLinks(String qid, String... targets) {
+        List<PlaceLink> links = java.util.Arrays.stream(targets).map(t -> new PlaceLink("P84", t)).toList();
+        return new StagedPlace(qid, "Linked", "en", null, 47.6, -122.3, List.of(), null, null, links);
+    }
+
     private static StagedPlace place(String qid, String label) {
         return new StagedPlace(qid, label, "en", "observation tower", 47.6204, -122.3491,
-                List.of("Q1440300"), "Space Needle", null);
+                List.of("Q1440300"), "Space Needle", null, List.of());
     }
 }

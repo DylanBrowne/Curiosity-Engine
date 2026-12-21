@@ -165,6 +165,57 @@ class WikidataPlaceParserTest {
         assertThat(((Parsed) parser.parse(json)).place().labelLang()).isEqualTo("de");
     }
 
+    @Test
+    void extractsWhitelistedLinksWithTruthyRanks() {
+        String claims = ",\"P84\":[" + item("P84", "Q2", "normal") + "," + item("P84", "Q1", "preferred") + "],"
+                + "\"P149\":[" + item("P149", "Q3", "deprecated") + "],"
+                + "\"P131\":[" + item("P131", "Q4", "normal") + "]";
+
+        StagedPlace place = parsePlace(claims);
+
+        assertThat(place.links()).containsExactly(new PlaceLink("P84", "Q1"));
+    }
+
+    @Test
+    void usesNormalRankLinksWhenNoPreferredExists() {
+        String claims = ",\"P84\":[" + item("P84", "Q2", "normal") + "," + item("P84", "Q2", "normal") + ","
+                + item("P84", "Q3", "normal") + "]";
+
+        assertThat(parsePlace(claims).links()).containsExactly(new PlaceLink("P84", "Q2"), new PlaceLink("P84", "Q3"));
+    }
+
+    @Test
+    void ignoresSelfLinks() {
+        String claims = ",\"P361\":[" + item("P361", "Q9", "normal") + "," + item("P361", "Q10", "normal") + "]";
+
+        assertThat(parsePlace(claims).links()).containsExactly(new PlaceLink("P361", "Q10"));
+    }
+
+    @Test
+    void ignoresSomevalueLinks() {
+        String somevalue = "{\"mainsnak\":{\"snaktype\":\"somevalue\",\"property\":\"P84\"},\"rank\":\"normal\"}";
+
+        assertThat(parsePlace(",\"P84\":[" + somevalue + "]").links()).isEmpty();
+    }
+
+    @Test
+    void noLinksWhenNoWhitelistedClaims() {
+        assertThat(parsePlace("").links()).isEmpty();
+    }
+
+    /** Parses a place with id Q9 and a valid coordinate plus the given extra claims fragment. */
+    private StagedPlace parsePlace(String extraClaims) {
+        String json = entity("Q9", "{\"en\":{\"language\":\"en\",\"value\":\"Place\"}}",
+                coord("normal", 10.5, 10.5), extraClaims);
+        return ((Parsed) parser.parse(json)).place();
+    }
+
+    private static String item(String property, String target, String rank) {
+        return """
+                {"mainsnak":{"snaktype":"value","property":"%s","datavalue":{"value":{"entity-type":"item","id":"%s"},"type":"wikibase-entityid"}},"rank":"%s"}"""
+                .formatted(property, target, rank);
+    }
+
     /** Builds a minimal entity: labels object, P625 statements (comma-joined), extra claims fragment. */
     static String entity(String qid, String labels, String p625Statements, String extraClaims) {
         String p625 = p625Statements.isEmpty() ? "" : "\"P625\":[" + p625Statements + "]";

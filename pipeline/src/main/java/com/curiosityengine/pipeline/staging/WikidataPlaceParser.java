@@ -1,8 +1,10 @@
 package com.curiosityengine.pipeline.staging;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 import org.springframework.stereotype.Component;
@@ -21,6 +23,10 @@ import tools.jackson.databind.ObjectMapper;
  *       Only valid Earth coordinates count: numeric latitude/longitude in range, globe Earth (Q2)
  *       or unstated. None at all: "no coordinates"; only invalid ones: "invalid coordinates".
  *   <li>Types (P31), English Wikipedia title, and OSM relation (P402) are optional.
+ *   <li>Links: for each property in {@link LinkProperties#EDGE_TYPES}, the item values of the
+ *       preferred-rank statements if there are any, else of the normal-rank ones (the rule behind
+ *       SPARQL's {@code wdt:}, which drops historical values). {@code somevalue}/{@code novalue},
+ *       deprecated statements, links to the item itself, and duplicates are ignored.
  * </ul>
  */
 @Component
@@ -62,7 +68,35 @@ public class WikidataPlaceParser {
                 textOrNull(entity.path("sitelinks").path("enwiki").path("title")),
                 bestStatement(entity.path("claims").path("P402"), s -> true)
                         .map(s -> s.path("mainsnak").path("datavalue").path("value").asString())
-                        .orElse(null)));
+                        .orElse(null),
+                links(entity)));
+    }
+
+    private static List<PlaceLink> links(JsonNode entity) {
+        String qid = entity.path("id").asString();
+        Set<PlaceLink> links = new LinkedHashSet<>();
+        for (String property : LinkProperties.EDGE_TYPES.keySet()) {
+            List<String> preferred = new ArrayList<>();
+            List<String> normal = new ArrayList<>();
+            for (JsonNode statement : entity.path("claims").path(property)) {
+                JsonNode snak = statement.path("mainsnak");
+                String target = snak.path("datavalue").path("value").path("id").asString();
+                if (!"value".equals(snak.path("snaktype").asString()) || target.isEmpty()) {
+                    continue;
+                }
+                switch (statement.path("rank").asString()) {
+                    case "preferred" -> preferred.add(target);
+                    case "normal" -> normal.add(target);
+                    default -> { } // deprecated
+                }
+            }
+            for (String target : preferred.isEmpty() ? normal : preferred) {
+                if (!target.equals(qid)) {
+                    links.add(new PlaceLink(property, target));
+                }
+            }
+        }
+        return List.copyOf(links);
     }
 
     private static Optional<JsonNode> pickByLanguage(JsonNode byLanguage) {

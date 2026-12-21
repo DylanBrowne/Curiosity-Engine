@@ -57,6 +57,17 @@ class RawEntityRepositoryIT extends PostgresTestBase {
     }
 
     @Test
+    void latestPayloadPrefersHighestRevision() {
+        raw.insertIfNew(entity(qid, "{\"id\":\"" + qid + "\",\"lastrevid\":9}"), "test-region", runId);
+        raw.insertIfNew(entity(qid, "{\"id\":\"" + qid + "\",\"lastrevid\":3}"), "test-region", runId);
+        raw.insertIfNew(entity(qid, "{\"id\":\"" + qid + "\"}"), "test-region", runId);
+
+        assertThat(raw.latestPayloads(List.of(qid))).containsOnlyKeys(qid);
+        assertThat(raw.latestPayloads(List.of(qid)).get(qid)).contains("\"lastrevid\": 9");
+        assertThat(raw.latestPayloads(List.of())).isEmpty();
+    }
+
+    @Test
     void latestRevisionsLooksUpByQidAcrossRegions() {
         raw.insertIfNew(entity(qid, "{\"id\":\"" + qid + "\",\"lastrevid\":4}"), null, runId);
 

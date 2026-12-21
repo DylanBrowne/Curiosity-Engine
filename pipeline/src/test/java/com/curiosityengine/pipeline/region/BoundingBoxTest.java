@@ -48,6 +48,17 @@ class BoundingBoxTest {
     }
 
     @Test
+    void containsIsInclusiveOfEdges() {
+        BoundingBox box = new BoundingBox(10, 20, 11, 21);
+
+        assertThat(box.contains(10.5, 20.5)).isTrue();
+        assertThat(box.contains(10, 20)).isTrue();
+        assertThat(box.contains(11, 21)).isTrue();
+        assertThat(box.contains(9.999, 20.5)).isFalse();
+        assertThat(box.contains(10.5, 21.001)).isFalse();
+    }
+
+    @Test
     void rejectsInvertedBox() {
         assertThatThrownBy(() -> new BoundingBox(48.0, -122.0, 47.0, -121.0))
                 .isInstanceOf(IllegalArgumentException.class);

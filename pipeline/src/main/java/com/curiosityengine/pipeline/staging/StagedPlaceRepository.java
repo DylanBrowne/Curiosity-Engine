@@ -20,7 +20,11 @@ public class StagedPlaceRepository {
      * keeps its original {@code source_run_id} and {@code updated_at}, and the return value counts
      * only real changes. {@code is distinct from} treats two nulls as equal, unlike {@code <>}.
      *
-     * @return true if the row was inserted or actually changed
+     * <p>The place's links are replaced to match: links not in the new set are deleted, new ones
+     * inserted. Links are written even when the place row itself is unchanged, so a crash between
+     * the two writes heals on the next run.
+     *
+     * @return true if the place row or its links were inserted or actually changed
      */
     public boolean upsert(StagedPlace p, String regionCode, long runId) {
         int changed = jdbc.sql("""
@@ -52,7 +56,35 @@ public class StagedPlaceRepository {
                 .param("osm", p.osmRelationId())
                 .param("runId", runId)
                 .update();
-        return changed == 1;
+        boolean linksChanged = replaceLinks(p);
+        return changed == 1 || linksChanged;
+    }
+
+    /** Removes the place and, through the foreign key's cascade, its links. Returns whether it existed. */
+    public boolean delete(String qid) {
+        return jdbc.sql("delete from staging.place where qid = :qid").param("qid", qid).update() == 1;
+    }
+
+    private boolean replaceLinks(StagedPlace p) {
+        String[] properties = p.links().stream().map(PlaceLink::property).toArray(String[]::new);
+        String[] targets = p.links().stream().map(PlaceLink::targetQid).toArray(String[]::new);
+        int deleted = jdbc.sql("""
+                delete from staging.place_link
+                where src_qid = :qid
+                  and (property, dst_qid) not in (select * from unnest(cast(:props as text[]), cast(:dsts as text[])))""")
+                .param("qid", p.qid())
+                .param("props", properties)
+                .param("dsts", targets)
+                .update();
+        int inserted = jdbc.sql("""
+                insert into staging.place_link (src_qid, property, dst_qid)
+                select :qid, l.property, l.dst from unnest(cast(:props as text[]), cast(:dsts as text[])) as l(property, dst)
+                on conflict do nothing""")
+                .param("qid", p.qid())
+                .param("props", properties)
+                .param("dsts", targets)
+                .update();
+        return deleted + inserted > 0;
     }
 
     /** Records why an entity was rejected in this run; recording the same rejection twice is a no-op. */

@@ -36,7 +36,8 @@ class IngestRegionJobIT extends PostgresTestBase {
         registry.add("curiosity.wikidata.sparql-url", () -> WIKIDATA.uri("/sparql").toString());
         registry.add("curiosity.wikidata.api-url", () -> WIKIDATA.uri("/w/api.php").toString());
         registry.add("curiosity.http.min-delay-ms", () -> "0");
-        for (String code : List.of("it-first", "it-rerun", "it-fail", "it-batch", "it-bad", "it-unchanged", "it-changed")) {
+        for (String code : List.of("it-first", "it-rerun", "it-fail", "it-batch", "it-bad", "it-unchanged", "it-changed",
+                "it-rederive", "it-reject", "it-outside", "it-skipped", "it-links")) {
             // One tile per region: a 1-degree box with 1-degree tiles.
             registry.add("curiosity.regions." + code + ".display-name", () -> code);
             registry.add("curiosity.regions." + code + ".bounds.south", () -> "10");
@@ -114,8 +115,9 @@ class IngestRegionJobIT extends PostgresTestBase {
         secondBatchBroken.set(false);
         RunCounts recovered = job.run("it-fail");
 
+        // The failed run stored 50 raw rows but staged none; the re-run heals that from raw.
         assertThat(recovered.rawInserted()).isEqualTo(10);
-        assertThat(recovered.stagedUpserted()).isEqualTo(10);
+        assertThat(recovered.stagedUpserted()).isEqualTo(60);
         assertThat(count("select count(*) from staging.place where region_code = 'it-fail'")).isEqualTo(60);
         assertThat(latestRun("it-fail")).containsEntry("status", "SUCCEEDED");
         assertThat(count("select count(*) from raw.wikidata_entity where region_code = 'it-fail'")).isEqualTo(60);
@@ -199,11 +201,105 @@ class IngestRegionJobIT extends PostgresTestBase {
                 .isEqualTo("New name");
     }
 
+    @Test
+    void unchangedItemsAreReDerivedFromRaw() {
+        List<String> qids = qidRange(8001, 2);
+        Map<String, Long> revisions = Map.of("Q8001", 10L, "Q8002", 20L);
+        serveRevisions(qids, revisions, q -> place(q, "Place " + q, true, revisions.get(q)));
+        job.run("it-rederive");
+        jdbc.sql("delete from staging.place where qid = 'Q8001'").update();
+        int callsBefore = WIKIDATA.requestsTo("/w/api.php").size();
+
+        RunCounts second = job.run("it-rederive");
+
+        assertThat(WIKIDATA.requestsTo("/w/api.php").size() - callsBefore).isZero();
+        assertThat(second.fetched()).isZero();
+        assertThat(second.stagedUpserted()).isEqualTo(1);
+        assertThat(count("select count(*) from staging.place where region_code = 'it-rederive'")).isEqualTo(2);
+    }
+
+    @Test
+    void rejectedNewRevisionDeletesStagedPlace() {
+        List<String> qids = qidRange(8101, 1);
+        AtomicReference<Map<String, Long>> revisions = new AtomicReference<>(Map.of("Q8101", 10L));
+        AtomicBoolean hasCoordinates = new AtomicBoolean(true);
+        WIKIDATA.on("/sparql", r -> Response.ok(sparql(qids, revisions.get())));
+        WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"),
+                Map.of("Q8101", place("Q8101", "Fading place", hasCoordinates.get(), revisions.get().get("Q8101"))))));
+        job.run("it-reject");
+        assertThat(count("select count(*) from staging.place where qid = 'Q8101'")).isEqualTo(1);
+
+        revisions.set(Map.of("Q8101", 11L));
+        hasCoordinates.set(false);
+        RunCounts second = job.run("it-reject");
+
+        assertThat(second.rejected()).isEqualTo(1);
+        assertThat(count("select count(*) from staging.place where qid = 'Q8101'")).isZero();
+        assertThat(jdbc.sql("select reason from ops.rejected_record where qid = 'Q8101'").query(String.class).list())
+                .containsExactly("no coordinates");
+    }
+
+    @Test
+    void outsideRegionCoordinateIsRejected() {
+        serve(List.of("Q8201"), Map.of("Q8201", entity("Q8201", "Far away", 12.0, 12.0, null, "")));
+
+        RunCounts counts = job.run("it-outside");
+
+        assertThat(counts.rejected()).isEqualTo(1);
+        assertThat(counts.stagedUpserted()).isZero();
+        assertThat(count("select count(*) from staging.place where qid = 'Q8201'")).isZero();
+        assertThat(jdbc.sql("select reason from ops.rejected_record where qid = 'Q8201'").query(String.class).list())
+                .containsExactly("outside region");
+    }
+
+    @Test
+    void skippedItemIsRemovedFromStaging() {
+        List<String> qids = qidRange(8301, 1);
+        AtomicReference<Map<String, Long>> revisions = new AtomicReference<>(Map.of("Q8301", 10L));
+        Map<String, String> entities = new java.util.concurrent.ConcurrentHashMap<>(
+                Map.of("Q8301", place("Q8301", "Soon deleted", true, 10L)));
+        WIKIDATA.on("/sparql", r -> Response.ok(sparql(qids, revisions.get())));
+        WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"), entities)));
+        job.run("it-skipped");
+        assertThat(count("select count(*) from staging.place where qid = 'Q8301'")).isEqualTo(1);
+
+        revisions.set(Map.of("Q8301", 11L));
+        entities.clear(); // the entity API now reports it as missing
+        RunCounts second = job.run("it-skipped");
+
+        assertThat(second.skipped()).isEqualTo(1);
+        assertThat(count("select count(*) from staging.place where qid = 'Q8301'")).isZero();
+    }
+
+    @Test
+    void linksAreStaged() {
+        String links = ",\"P84\":[" + itemStatement("P84", "Q8402") + "],\"P131\":[" + itemStatement("P131", "Q8403") + "]";
+        serve(List.of("Q8401"), Map.of("Q8401", entity("Q8401", "Linked place", 10.5, 10.5, null, links)));
+
+        job.run("it-links");
+
+        assertThat(jdbc.sql("select property || '>' || dst_qid from staging.place_link where src_qid = 'Q8401'")
+                .query(String.class).list()).containsExactly("P84>Q8402");
+    }
+
     // --- helpers -----------------------------------------------------------------------------------
 
     private void serve(List<String> discovered, Map<String, String> entities) {
         WIKIDATA.on("/sparql", r -> Response.ok(sparql(discovered)));
         WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"), entities)));
+    }
+
+    /** Serves fixed revisions in discovery and the entity built by {@code entityFor} for each QID. */
+    private void serveRevisions(List<String> qids, Map<String, Long> revisions,
+            java.util.function.Function<String, String> entityFor) {
+        Map<String, String> entities = qids.stream().collect(Collectors.toMap(q -> q, entityFor));
+        WIKIDATA.on("/sparql", r -> Response.ok(sparql(qids, revisions)));
+        WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"), entities)));
+    }
+
+    private static String itemStatement(String property, String target) {
+        return "{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"" + property + "\",\"datavalue\":{\"value\":"
+                + "{\"entity-type\":\"item\",\"id\":\"" + target + "\"},\"type\":\"wikibase-entityid\"}},\"rank\":\"normal\"}";
     }
 
     private static String sparql(List<String> qids) {
@@ -238,14 +334,23 @@ class IngestRegionJobIT extends PostgresTestBase {
 
     /** An entity as wbgetentities returns it; {@code lastrevid} is omitted when {@code revision} is null. */
     private static String place(String qid, String label, boolean withCoordinates, Long revision) {
-        String p625 = withCoordinates
+        return withCoordinates ? entity(qid, label, 10.5, 10.5, revision, "") : entity(qid, label, null, null, revision, "");
+    }
+
+    /**
+     * Builds an entity; no coordinate statement when {@code lat} is null. {@code extraClaims} is a
+     * fragment starting with a comma, e.g. {@code ,"P84":[...]}.
+     */
+    private static String entity(String qid, String label, Double lat, Double lon, Long revision, String extraClaims) {
+        String p625 = lat != null
                 ? "\"P625\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P625\",\"datavalue\":{\"value\":"
-                        + "{\"latitude\":10.5,\"longitude\":10.5,\"globe\":\"http://www.wikidata.org/entity/Q2\"},"
+                        + "{\"latitude\":" + lat + ",\"longitude\":" + lon + ",\"globe\":\"http://www.wikidata.org/entity/Q2\"},"
                         + "\"type\":\"globecoordinate\"}},\"rank\":\"normal\"}]"
                 : "";
+        String claims = lat == null && extraClaims.startsWith(",") ? extraClaims.substring(1) : p625 + extraClaims;
         String lastrevid = revision == null ? "" : "\"lastrevid\":" + revision + ",";
         return "{\"type\":\"item\"," + lastrevid + "\"id\":\"" + qid + "\",\"labels\":{\"en\":{\"language\":\"en\",\"value\":\""
-                + label + "\"}},\"descriptions\":{},\"claims\":{" + p625 + "},\"sitelinks\":{}}";
+                + label + "\"}},\"descriptions\":{},\"claims\":{" + claims + "},\"sitelinks\":{}}";
     }
 
     private static List<String> qidRange(int start, int n) {
