@@ -37,7 +37,8 @@ class IngestRegionJobIT extends PostgresTestBase {
         registry.add("curiosity.wikidata.api-url", () -> WIKIDATA.uri("/w/api.php").toString());
         registry.add("curiosity.http.min-delay-ms", () -> "0");
         for (String code : List.of("it-first", "it-rerun", "it-fail", "it-batch", "it-bad", "it-unchanged", "it-changed",
-                "it-rederive", "it-reject", "it-outside", "it-skipped", "it-links")) {
+                "it-rederive", "it-reject", "it-outside", "it-skipped", "it-links", "it-retire", "it-return", "it-retfail",
+                "it-empty")) {
             // One tile per region: a 1-degree box with 1-degree tiles.
             registry.add("curiosity.regions." + code + ".display-name", () -> code);
             registry.add("curiosity.regions." + code + ".bounds.south", () -> "10");
@@ -111,6 +112,8 @@ class IngestRegionJobIT extends PostgresTestBase {
         assertThat(failed).containsEntry("status", "FAILED").containsEntry("raw_inserted", 50);
         assertThat((String) failed.get("error_message")).contains("503");
         assertThat(count("select count(*) from raw.wikidata_entity where region_code = 'it-fail'")).isEqualTo(50);
+        // The fetch phase failed before staging was derived, so the failed run staged nothing.
+        assertThat(count("select count(*) from staging.place where region_code = 'it-fail'")).isZero();
 
         secondBatchBroken.set(false);
         RunCounts recovered = job.run("it-fail");
@@ -282,7 +285,96 @@ class IngestRegionJobIT extends PostgresTestBase {
                 .query(String.class).list()).containsExactly("P84>Q8402");
     }
 
+    @Test
+    void itemMissingFromDiscoveryIsRetired() {
+        List<String> both = List.of("Q9001", "Q9002");
+        AtomicReference<List<String>> discovered = new AtomicReference<>(both);
+        serveDiscovered(both, discovered);
+        job.run("it-retire");
+        assertThat(retiredAt("Q9002")).isNull();
+
+        discovered.set(List.of("Q9001"));
+        RunCounts second = job.run("it-retire");
+
+        assertThat(retiredAt("Q9002")).isNotNull();
+        assertThat(retiredAt("Q9001")).isNull();
+        assertThat(second.retired()).isEqualTo(1);
+        assertThat(latestRun("it-retire")).containsEntry("retired", 1);
+        assertThat(count("select count(*) from staging.place where qid = 'Q9002'")).isEqualTo(1);
+    }
+
+    @Test
+    void retiredItemReturnsWhenRediscovered() {
+        List<String> both = List.of("Q9101", "Q9102");
+        AtomicReference<List<String>> discovered = new AtomicReference<>(both);
+        serveDiscovered(both, discovered);
+        job.run("it-return");
+        discovered.set(List.of("Q9101"));
+        job.run("it-return");
+        assertThat(retiredAt("Q9102")).isNotNull();
+
+        discovered.set(both);
+        RunCounts third = job.run("it-return");
+
+        assertThat(retiredAt("Q9102")).isNull();
+        assertThat(third.retired()).isZero();
+    }
+
+    @Test
+    void failedRunRetiresNothing() {
+        List<String> both = List.of("Q9201", "Q9202");
+        AtomicReference<List<String>> discovered = new AtomicReference<>(both);
+        AtomicReference<Long> revisionOfA = new AtomicReference<>(10L);
+        AtomicBoolean broken = new AtomicBoolean(false);
+        WIKIDATA.on("/sparql", r -> Response.ok(sparql(discovered.get(),
+                Map.of("Q9201", revisionOfA.get(), "Q9202", 10L))));
+        WIKIDATA.on("/w/api.php", r -> broken.get()
+                ? Response.status(500)
+                : Response.ok(entitiesResponse(r.query().get("ids"), Map.of(
+                        "Q9201", place("Q9201", "A", true, revisionOfA.get()),
+                        "Q9202", place("Q9202", "B", true, 10L)))));
+        job.run("it-retfail");
+
+        discovered.set(List.of("Q9201"));
+        revisionOfA.set(11L); // a changed revision, so the 500 is really hit
+        broken.set(true);
+        assertThatThrownBy(() -> job.run("it-retfail")).isInstanceOf(UpstreamException.class);
+
+        assertThat(latestRun("it-retfail")).containsEntry("status", "FAILED");
+        assertThat(retiredAt("Q9202")).isNull();
+    }
+
+    @Test
+    void emptyDiscoveryFailsWithoutRetiring() {
+        List<String> both = List.of("Q9301", "Q9302");
+        AtomicReference<List<String>> discovered = new AtomicReference<>(both);
+        serveDiscovered(both, discovered);
+        job.run("it-empty");
+
+        discovered.set(List.of());
+        assertThatThrownBy(() -> job.run("it-empty"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("discovery returned no items");
+
+        assertThat(latestRun("it-empty")).containsEntry("status", "FAILED");
+        assertThat((String) latestRun("it-empty").get("error_message")).contains("discovery returned no items");
+        assertThat(count("select count(*) from staging.place where region_code = 'it-empty' and retired_at is not null"))
+                .isZero();
+    }
+
     // --- helpers -----------------------------------------------------------------------------------
+
+    /** Discovery serves whatever {@code discovered} holds; the entity API knows every QID in {@code all}. */
+    private void serveDiscovered(List<String> all, AtomicReference<List<String>> discovered) {
+        Map<String, Long> revisions = all.stream().collect(Collectors.toMap(q -> q, q -> 10L));
+        Map<String, String> entities = all.stream().collect(Collectors.toMap(q -> q, q -> place(q, "Place " + q, true, 10L)));
+        WIKIDATA.on("/sparql", r -> Response.ok(sparql(discovered.get(), revisions)));
+        WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"), entities)));
+    }
+
+    private Object retiredAt(String qid) {
+        return jdbc.sql("select retired_at from staging.place where qid = :q").param("q", qid).query().singleRow()
+                .get("retired_at");
+    }
 
     private void serve(List<String> discovered, Map<String, String> entities) {
         WIKIDATA.on("/sparql", r -> Response.ok(sparql(discovered)));

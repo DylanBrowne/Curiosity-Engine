@@ -29,7 +29,8 @@ import org.springframework.stereotype.Component;
  * new or whose revision is newer than the stored one; fetch those entities in batches and store
  * each in raw; then re-derive staging from the latest raw payload of <em>every</em> discovered item
  * (fetched or not): parse it and upsert it, or delete it from staging and record why it was
- * rejected; record success.
+ * rejected; mark them seen; retire the region's places that were not seen; record success.
+ * Retirement happens last, only on the success path, so a failed run retires nothing.
  *
  * <p><b>Failure and re-runs.</b> There is deliberately no job-wide transaction: each write commits on
  * its own, so a failure halfway keeps the work already done, and the run is marked FAILED with the
@@ -75,6 +76,10 @@ public class IngestRegionJob {
         try {
             SortedMap<String, Long> discovered = wikidata.discover(region.bounds().tiles(region.tileDegrees()));
             counter.discovered = discovered.size();
+            if (discovered.isEmpty()) {
+                // Bad bounds or an empty upstream answer must not read as "everything disappeared".
+                throw new IllegalStateException("discovery returned no items");
+            }
             log.info("Run {}: discovered {} items in {}", runId, discovered.size(), region.displayName());
 
             Map<String, Long> stored = raw.latestRevisions(discovered.keySet());
@@ -86,6 +91,8 @@ public class IngestRegionJob {
 
             Set<String> skipped = fetchIntoRaw(toFetch, region.code(), runId, counter);
             deriveStaging(discovered.keySet(), skipped, region, runId, counter);
+            staging.markSeen(discovered.keySet().stream().filter(q -> !skipped.contains(q)).toList(), runId);
+            counter.retired = staging.retireUnseen(region.code(), runId);
             RunCounts counts = counter.snapshot();
             runs.succeed(runId, counts);
             log.info("Run {} succeeded: {}", runId, counts);
@@ -183,9 +190,10 @@ public class IngestRegionJob {
         int stagedUpserted;
         int rejected;
         int skipped;
+        int retired;
 
         RunCounts snapshot() {
-            return new RunCounts(discovered, fetched, rawInserted, stagedUpserted, rejected, skipped, 0, 0);
+            return new RunCounts(discovered, fetched, rawInserted, stagedUpserted, rejected, skipped, retired, 0);
         }
     }
 }

@@ -116,6 +116,32 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
         assertThat(linkTargets()).isEmpty();
     }
 
+    @Test
+    void markSeenAndRetireUnseen() {
+        String other = qid + "9";
+        String region = "retire-" + qid;
+        staged.upsert(place(qid, "Kept"), region, runId);
+        staged.upsert(place(other, "Gone"), region, runId);
+        long run = runs.start("test", region);
+
+        assertThat(staged.markSeen(List.of(qid, "Q404404404"), run)).isEqualTo(1); // unknown QID is ignored
+        assertThat(staged.retireUnseen(region, run)).isEqualTo(1);
+        assertThat(staged.retireUnseen(region, run)).isZero(); // already retired
+
+        assertThat(retired(qid)).isFalse();
+        assertThat(retired(other)).isTrue();
+
+        long next = runs.start("test", region);
+        staged.markSeen(List.of(other), next);
+        assertThat(retired(other)).isFalse();
+        assertThat(staged.markSeen(List.of(), next)).isZero();
+    }
+
+    private boolean retired(String q) {
+        return jdbc.sql("select retired_at is not null from staging.place where qid = :q").param("q", q)
+                .query(Boolean.class).single();
+    }
+
     private List<String> linkTargets() {
         return jdbc.sql("select dst_qid from staging.place_link where src_qid = :q").param("q", qid)
                 .query(String.class).list();

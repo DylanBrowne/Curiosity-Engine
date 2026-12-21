@@ -1,5 +1,6 @@
 package com.curiosityengine.pipeline.staging;
 
+import java.util.Collection;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -63,6 +64,39 @@ public class StagedPlaceRepository {
     /** Removes the place and, through the foreign key's cascade, its links. Returns whether it existed. */
     public boolean delete(String qid) {
         return jdbc.sql("delete from staging.place where qid = :qid").param("qid", qid).update() == 1;
+    }
+
+    /**
+     * Marks the given places as seen in this run and makes them current again. Only existing rows are
+     * touched, so QIDs that were rejected or deleted stay absent.
+     *
+     * @return how many rows were updated
+     */
+    public int markSeen(Collection<String> qids, long runId) {
+        if (qids.isEmpty()) {
+            return 0;
+        }
+        return jdbc.sql("""
+                update staging.place set last_seen_run_id = :runId, retired_at = null
+                where qid = any(cast(:qids as text[]))""")
+                .param("runId", runId)
+                .param("qids", qids.toArray(String[]::new))
+                .update();
+    }
+
+    /**
+     * Retires the region's current places that this run did not see. Call only after the run has
+     * otherwise succeeded: a run that stopped early has not seen everything.
+     *
+     * @return how many places were retired
+     */
+    public int retireUnseen(String regionCode, long runId) {
+        return jdbc.sql("""
+                update staging.place set retired_at = now()
+                where region_code = :region and last_seen_run_id is distinct from :runId and retired_at is null""")
+                .param("region", regionCode)
+                .param("runId", runId)
+                .update();
     }
 
     private boolean replaceLinks(StagedPlace p) {
