@@ -27,12 +27,12 @@ class PipelineRunRepositoryIT extends PostgresTestBase {
     void succeedRecordsCountsAndFinishTime() {
         long id = runs.start("ingest-region", "puget-sound");
 
-        runs.succeed(id, new RunCounts(12, 10, 8, 2, 1));
+        runs.succeed(id, new RunCounts(12, 11, 10, 8, 2, 1, 4, 3));
 
         PipelineRun run = runs.find(id).orElseThrow();
         assertThat(run.status()).isEqualTo(RunStatus.SUCCEEDED);
         assertThat(run.finishedAt()).isNotNull();
-        assertThat(run.counts()).isEqualTo(new RunCounts(12, 10, 8, 2, 1));
+        assertThat(run.counts()).isEqualTo(new RunCounts(12, 11, 10, 8, 2, 1, 4, 3));
         assertThat(run.errorMessage()).isNull();
     }
 
@@ -40,12 +40,12 @@ class PipelineRunRepositoryIT extends PostgresTestBase {
     void failRecordsTruncatedError() {
         long id = runs.start("ingest-region", "puget-sound");
 
-        runs.fail(id, new RunCounts(50, 3, 0, 0, 0), "x".repeat(5000));
+        runs.fail(id, new RunCounts(50, 50, 3, 0, 0, 0, 0, 0), "x".repeat(5000));
 
         PipelineRun run = runs.find(id).orElseThrow();
         assertThat(run.status()).isEqualTo(RunStatus.FAILED);
         assertThat(run.finishedAt()).isNotNull();
-        assertThat(run.counts()).isEqualTo(new RunCounts(50, 3, 0, 0, 0));
+        assertThat(run.counts()).isEqualTo(new RunCounts(50, 50, 3, 0, 0, 0, 0, 0));
         assertThat(run.errorMessage()).hasSize(2000);
     }
 

@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterAll;
@@ -35,7 +36,7 @@ class IngestRegionJobIT extends PostgresTestBase {
         registry.add("curiosity.wikidata.sparql-url", () -> WIKIDATA.uri("/sparql").toString());
         registry.add("curiosity.wikidata.api-url", () -> WIKIDATA.uri("/w/api.php").toString());
         registry.add("curiosity.http.min-delay-ms", () -> "0");
-        for (String code : List.of("it-first", "it-rerun", "it-fail", "it-batch", "it-bad")) {
+        for (String code : List.of("it-first", "it-rerun", "it-fail", "it-batch", "it-bad", "it-unchanged", "it-changed")) {
             // One tile per region: a 1-degree box with 1-degree tiles.
             registry.add("curiosity.regions." + code + ".display-name", () -> code);
             registry.add("curiosity.regions." + code + ".bounds.south", () -> "10");
@@ -64,7 +65,7 @@ class IngestRegionJobIT extends PostgresTestBase {
 
         RunCounts counts = job.run("it-first");
 
-        assertThat(counts).isEqualTo(new RunCounts(4, 3, 2, 1, 1));
+        assertThat(counts).isEqualTo(new RunCounts(4, 4, 3, 2, 1, 1, 0, 0));
         assertThat(latestRun("it-first")).containsEntry("status", "SUCCEEDED").containsEntry("raw_inserted", 3)
                 .containsEntry("discovered", 4);
         assertThat(count("select count(*) from staging.place where region_code = 'it-first'")).isEqualTo(2);
@@ -130,7 +131,7 @@ class IngestRegionJobIT extends PostgresTestBase {
 
         RunCounts counts = job.run("it-bad");
 
-        assertThat(counts).isEqualTo(new RunCounts(2, 2, 1, 1, 0));
+        assertThat(counts).isEqualTo(new RunCounts(2, 2, 2, 1, 1, 0, 0, 0));
         assertThat(latestRun("it-bad")).containsEntry("status", "SUCCEEDED");
         assertThat(jdbc.sql("select reason from ops.rejected_record where qid = 'Q5002'").query(String.class).list())
                 .containsExactly("invalid coordinates");
@@ -149,6 +150,55 @@ class IngestRegionJobIT extends PostgresTestBase {
         assertThat(counts.rawInserted()).isEqualTo(120);
     }
 
+    @Test
+    void rerunWithUnchangedRevisionsMakesNoEntityCalls() {
+        List<String> qids = qidRange(6001, 3);
+        Map<String, Long> revisions = Map.of("Q6001", 10L, "Q6002", 20L, "Q6003", 30L);
+        Map<String, String> entities = qids.stream()
+                .collect(Collectors.toMap(q -> q, q -> place(q, "Place " + q, true, revisions.get(q))));
+        WIKIDATA.on("/sparql", r -> Response.ok(sparql(qids, revisions)));
+        WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"), entities)));
+
+        RunCounts first = job.run("it-unchanged");
+        int callsBefore = WIKIDATA.requestsTo("/w/api.php").size();
+        RunCounts second = job.run("it-unchanged");
+
+        assertThat(first.fetched()).isEqualTo(3);
+        assertThat(WIKIDATA.requestsTo("/w/api.php").size() - callsBefore).isZero();
+        assertThat(second.fetched()).isZero();
+        assertThat(second.discovered()).isEqualTo(3);
+        assertThat(second.rawInserted()).isZero();
+        assertThat(count("select count(*) from staging.place where region_code = 'it-unchanged'")).isEqualTo(3);
+    }
+
+    @Test
+    void changedRevisionIsRefetched() {
+        List<String> qids = qidRange(7001, 3);
+        Map<String, Long> before = Map.of("Q7001", 10L, "Q7002", 20L, "Q7003", 30L);
+        Map<String, Long> after = Map.of("Q7001", 10L, "Q7002", 21L, "Q7003", 30L);
+        AtomicReference<Map<String, Long>> current = new AtomicReference<>(before);
+        AtomicReference<String> label = new AtomicReference<>("Old name");
+        WIKIDATA.on("/sparql", r -> Response.ok(sparql(qids, current.get())));
+        WIKIDATA.on("/w/api.php", r -> Response.ok(entitiesResponse(r.query().get("ids"), qids.stream()
+                .collect(Collectors.toMap(q -> q, q -> place(q, q.equals("Q7002") ? label.get() : "Place " + q, true,
+                        current.get().get(q)))))));
+        job.run("it-changed");
+        int callsBefore = WIKIDATA.requestsTo("/w/api.php").size();
+
+        current.set(after);
+        label.set("New name");
+        RunCounts second = job.run("it-changed");
+
+        var calls = WIKIDATA.requestsTo("/w/api.php");
+        assertThat(calls.size() - callsBefore).isEqualTo(1);
+        assertThat(calls.getLast().query().get("ids")).isEqualTo("Q7002");
+        assertThat(second.fetched()).isEqualTo(1);
+        assertThat(second.rawInserted()).isEqualTo(1);
+        assertThat(second.stagedUpserted()).isEqualTo(1);
+        assertThat(jdbc.sql("select label from staging.place where qid = 'Q7002'").query(String.class).single())
+                .isEqualTo("New name");
+    }
+
     // --- helpers -----------------------------------------------------------------------------------
 
     private void serve(List<String> discovered, Map<String, String> entities) {
@@ -157,10 +207,20 @@ class IngestRegionJobIT extends PostgresTestBase {
     }
 
     private static String sparql(List<String> qids) {
+        return sparql(qids, Map.of());
+    }
+
+    /** Discovery response; QIDs missing from {@code revisions} come back without a {@code rev} binding. */
+    private static String sparql(List<String> qids, Map<String, Long> revisions) {
         String bindings = qids.stream()
-                .map(q -> "{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/" + q + "\"}}")
+                .map(q -> "{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/" + q + "\"}"
+                        + (revisions.containsKey(q)
+                                ? ",\"rev\":{\"type\":\"literal\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\","
+                                        + "\"value\":\"" + revisions.get(q) + "\"}"
+                                : "")
+                        + "}")
                 .collect(Collectors.joining(","));
-        return "{\"head\":{\"vars\":[\"item\"]},\"results\":{\"bindings\":[" + bindings + "]}}";
+        return "{\"head\":{\"vars\":[\"item\",\"rev\"]},\"results\":{\"bindings\":[" + bindings + "]}}";
     }
 
     /** Mimics wbgetentities: known QIDs return their entity, unknown ones come back as "missing". */
@@ -173,12 +233,18 @@ class IngestRegionJobIT extends PostgresTestBase {
     }
 
     private static String place(String qid, String label, boolean withCoordinates) {
+        return place(qid, label, withCoordinates, null);
+    }
+
+    /** An entity as wbgetentities returns it; {@code lastrevid} is omitted when {@code revision} is null. */
+    private static String place(String qid, String label, boolean withCoordinates, Long revision) {
         String p625 = withCoordinates
                 ? "\"P625\":[{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P625\",\"datavalue\":{\"value\":"
                         + "{\"latitude\":10.5,\"longitude\":10.5,\"globe\":\"http://www.wikidata.org/entity/Q2\"},"
                         + "\"type\":\"globecoordinate\"}},\"rank\":\"normal\"}]"
                 : "";
-        return "{\"type\":\"item\",\"id\":\"" + qid + "\",\"labels\":{\"en\":{\"language\":\"en\",\"value\":\""
+        String lastrevid = revision == null ? "" : "\"lastrevid\":" + revision + ",";
+        return "{\"type\":\"item\"," + lastrevid + "\"id\":\"" + qid + "\",\"labels\":{\"en\":{\"language\":\"en\",\"value\":\""
                 + label + "\"}},\"descriptions\":{},\"claims\":{" + p625 + "},\"sitelinks\":{}}";
     }
 

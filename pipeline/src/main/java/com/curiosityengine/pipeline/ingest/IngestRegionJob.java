@@ -11,8 +11,9 @@ import com.curiosityengine.pipeline.staging.WikidataPlaceParser;
 import com.curiosityengine.pipeline.wikidata.FetchResult;
 import com.curiosityengine.pipeline.wikidata.FetchedEntity;
 import com.curiosityengine.pipeline.wikidata.WikidataClient;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.SortedMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -20,8 +21,10 @@ import org.springframework.stereotype.Component;
 /**
  * Ingests one region from Wikidata into raw and staging.
  *
- * <p>Flow: record run start; discover QIDs tile by tile; then, batch by batch, fetch entities, store
- * each in raw, parse it, and upsert it into staging (or record why it was rejected); record success.
+ * <p>Flow: record run start; discover QIDs and their revisions tile by tile; keep only items that are
+ * new or whose revision is newer than the stored one; then, batch by batch, fetch those entities,
+ * store each in raw, parse it, and upsert it into staging (or record why it was rejected); record
+ * success. Unchanged items are not touched.
  *
  * <p><b>Failure and re-runs.</b> There is deliberately no job-wide transaction: each write commits on
  * its own, so a failure halfway keeps the work already done, and the run is marked FAILED with the
@@ -62,18 +65,26 @@ public class IngestRegionJob {
         long runId = runs.start(JOB_NAME, region.code());
         Counter counter = new Counter();
         try {
-            List<String> qids = new ArrayList<>(wikidata.discoverQids(region.bounds().tiles(region.tileDegrees())));
-            counter.discovered = qids.size();
-            log.info("Run {}: discovered {} items in {}", runId, qids.size(), region.displayName());
+            SortedMap<String, Long> discovered = wikidata.discover(region.bounds().tiles(region.tileDegrees()));
+            counter.discovered = discovered.size();
+            log.info("Run {}: discovered {} items in {}", runId, discovered.size(), region.displayName());
 
-            for (int from = 0; from < qids.size(); from += WikidataClient.MAX_BATCH) {
-                List<String> batch = qids.subList(from, Math.min(from + WikidataClient.MAX_BATCH, qids.size()));
+            Map<String, Long> stored = raw.latestRevisions(discovered.keySet());
+            List<String> toFetch = discovered.entrySet().stream()
+                    .filter(e -> needsFetch(e.getValue(), stored.get(e.getKey())))
+                    .map(Map.Entry::getKey)
+                    .toList();
+            log.info("Run {}: {} of {} items are new or changed", runId, toFetch.size(), discovered.size());
+
+            for (int from = 0; from < toFetch.size(); from += WikidataClient.MAX_BATCH) {
+                List<String> batch = toFetch.subList(from, Math.min(from + WikidataClient.MAX_BATCH, toFetch.size()));
                 FetchResult result = wikidata.fetchBatch(batch);
+                counter.fetched += batch.size();
                 counter.skipped += result.skippedQids().size();
                 for (FetchedEntity entity : result.entities()) {
                     process(entity, region.code(), runId, counter);
                 }
-                log.info("Run {}: processed {}/{}", runId, from + batch.size(), qids.size());
+                log.info("Run {}: processed {}/{}", runId, from + batch.size(), toFetch.size());
             }
             RunCounts counts = counter.snapshot();
             runs.succeed(runId, counts);
@@ -89,6 +100,16 @@ public class IngestRegionJob {
             log.error("Run {} failed after {}", runId, counter.snapshot(), e);
             throw e;
         }
+    }
+
+    /**
+     * Whether an item must be fetched. An unknown revision on either side means we cannot prove the
+     * stored copy is current, so fetch. A discovered revision at or below the stored one is not a
+     * change: the Query Service can lag behind the entity API, and refetching would only re-store
+     * what we already hold.
+     */
+    static boolean needsFetch(Long discoveredRevision, Long storedRevision) {
+        return discoveredRevision == null || storedRevision == null || discoveredRevision > storedRevision;
     }
 
     private void process(FetchedEntity entity, String regionCode, long runId, Counter counter) {
@@ -111,13 +132,14 @@ public class IngestRegionJob {
     /** Mutable tally for one run; snapshots are immutable {@link RunCounts}. */
     private static final class Counter {
         int discovered;
+        int fetched;
         int rawInserted;
         int stagedUpserted;
         int rejected;
         int skipped;
 
         RunCounts snapshot() {
-            return new RunCounts(discovered, rawInserted, stagedUpserted, rejected, skipped);
+            return new RunCounts(discovered, fetched, rawInserted, stagedUpserted, rejected, skipped, 0, 0);
         }
     }
 }

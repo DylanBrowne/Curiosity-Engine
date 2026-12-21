@@ -54,15 +54,19 @@ public class PipelineRunRepository {
         int updated = jdbc.sql("""
                 update ops.pipeline_runs
                 set status = :status, finished_at = now(),
-                    discovered = :discovered, raw_inserted = :raw, staged_upserted = :staged, rejected = :rejected, skipped = :skipped,
+                    discovered = :discovered, fetched = :fetched, raw_inserted = :raw, staged_upserted = :staged,
+                    rejected = :rejected, skipped = :skipped, retired = :retired, topics_staged = :topics,
                     error_message = :error
                 where id = :id and status = 'RUNNING'""")
                 .param("status", status.name())
                 .param("discovered", counts.discovered())
+                .param("fetched", counts.fetched())
                 .param("raw", counts.rawInserted())
                 .param("staged", counts.stagedUpserted())
                 .param("rejected", counts.rejected())
                 .param("skipped", counts.skipped())
+                .param("retired", counts.retired())
+                .param("topics", counts.topicsStaged())
                 .param("error", errorMessage)
                 .param("id", runId)
                 .update();
@@ -76,7 +80,8 @@ public class PipelineRunRepository {
         Integer raw = (Integer) rs.getObject("raw_inserted");
         RunCounts counts = raw == null
                 ? null
-                : new RunCounts(rs.getInt("discovered"), raw, rs.getInt("staged_upserted"), rs.getInt("rejected"), rs.getInt("skipped"));
+                : new RunCounts(rs.getInt("discovered"), rs.getInt("fetched"), raw, rs.getInt("staged_upserted"),
+                        rs.getInt("rejected"), rs.getInt("skipped"), rs.getInt("retired"), rs.getInt("topics_staged"));
         return new PipelineRun(
                 rs.getLong("id"),
                 rs.getString("job_name"),

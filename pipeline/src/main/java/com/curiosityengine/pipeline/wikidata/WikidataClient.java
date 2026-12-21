@@ -9,8 +9,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -21,7 +21,8 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <ol>
  *   <li><b>Discover</b>: one SPARQL query per tile returns the IDs (QIDs) of items with coordinates
- *       (P625) inside it. Tiling keeps each query well under the Query Service's ~60 s limit.
+ *       (P625) inside it, with each item's current revision. Tiling keeps each query well under the
+ *       Query Service's ~60 s limit.
  *   <li><b>Fetch</b>: {@code wbgetentities} returns full entity JSON for up to {@value #MAX_BATCH}
  *       IDs per call. The entity API is cheaper and more complete than asking SPARQL for every field.
  * </ol>
@@ -34,12 +35,13 @@ public class WikidataClient {
 
     private static final String ENTITY_URI_PREFIX = "http://www.wikidata.org/entity/";
     private static final String TILE_QUERY = """
-            SELECT DISTINCT ?item WHERE {
+            SELECT DISTINCT ?item ?rev WHERE {
               SERVICE wikibase:box {
                 ?item wdt:P625 ?coord .
                 bd:serviceParam wikibase:cornerSouthWest "Point(%s %s)"^^geo:wktLiteral .
                 bd:serviceParam wikibase:cornerNorthEast "Point(%s %s)"^^geo:wktLiteral .
               }
+              OPTIONAL { ?item schema:version ?rev }
             }""";
 
     private final HttpFetcher http;
@@ -52,9 +54,16 @@ public class WikidataClient {
         this.mapper = mapper;
     }
 
-    /** Returns the QIDs of all items with coordinates in the tiles, deduplicated and sorted. */
-    public Set<String> discoverQids(List<BoundingBox> tiles) {
-        Set<String> qids = new TreeSet<>(WikidataClient::compareQids);
+    /**
+     * Returns every item with coordinates in the tiles, mapped to its current revision, in numeric
+     * QID order. An item that appears more than once (in several tiles, or with several revision
+     * rows) keeps its highest revision. The revision is null when the Query Service gave none or
+     * gave something that is not a number; callers treat that as "unknown, fetch it".
+     *
+     * @throws UpstreamException if any tile fails, so a partial answer is never returned
+     */
+    public SortedMap<String, Long> discover(List<BoundingBox> tiles) {
+        SortedMap<String, Long> items = new TreeMap<>(WikidataClient::compareQids);
         for (BoundingBox tile : tiles) {
             String query = TILE_QUERY.formatted(
                     plain(tile.west()), plain(tile.south()), plain(tile.east()), plain(tile.north()));
@@ -64,11 +73,29 @@ public class WikidataClient {
             for (JsonNode binding : bindings) {
                 String value = binding.path("item").path("value").asString();
                 if (value.startsWith(ENTITY_URI_PREFIX)) {
-                    qids.add(value.substring(ENTITY_URI_PREFIX.length()));
+                    // Not Map.merge: it rejects null values, and null ("unknown") is a valid revision here.
+                    String qid = value.substring(ENTITY_URI_PREFIX.length());
+                    items.put(qid, maxRevision(items.get(qid), revision(binding)));
                 }
             }
         }
-        return qids;
+        return items;
+    }
+
+    /** The binding's revision, or null if absent or not a number. */
+    private static Long revision(JsonNode binding) {
+        try {
+            return Long.valueOf(binding.path("rev").path("value").asString(""));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static Long maxRevision(Long a, Long b) {
+        if (a == null) {
+            return b;
+        }
+        return b == null ? a : Long.valueOf(Math.max(a, b));
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.curiosityengine.pipeline.ingest;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -19,6 +20,8 @@ import com.curiosityengine.pipeline.wikidata.UpstreamException;
 import com.curiosityengine.pipeline.wikidata.WikidataClient;
 import java.net.URI;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.dao.DataAccessResourceFailureException;
 
 /** Failure paths that need a collaborator to break on cue, which a real database cannot do on demand. */
@@ -30,7 +33,7 @@ class IngestRegionJobTest {
         when(regions.get("r")).thenReturn(new Region("r", "R", new BoundingBox(10, 10, 11, 11), 1));
         WikidataClient wikidata = mock(WikidataClient.class);
         UpstreamException upstream = new UpstreamException(URI.create("http://wdqs"), 503, "unavailable", null);
-        when(wikidata.discoverQids(any())).thenThrow(upstream);
+        when(wikidata.discover(any())).thenThrow(upstream);
         PipelineRunRepository runs = mock(PipelineRunRepository.class);
         when(runs.start(anyString(), anyString())).thenReturn(1L);
         DataAccessResourceFailureException dbDown = new DataAccessResourceFailureException("database down");
@@ -41,5 +44,18 @@ class IngestRegionJobTest {
 
         assertThatThrownBy(() -> job.run("r")).isSameAs(upstream).satisfies(e -> org.assertj.core.api.Assertions
                 .assertThat(e.getSuppressed()).containsExactly(dbDown));
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {
+            "null, 5, true",
+            "5, null, true",
+            "null, null, true",
+            "7, 5, true",
+            "5, 5, false",
+            "5, 7, false" // Query Service lag: discovery is behind what we already hold
+    })
+    void needsFetch(Long discovered, Long stored, boolean expected) {
+        assertThat(IngestRegionJob.needsFetch(discovered, stored)).isEqualTo(expected);
     }
 }

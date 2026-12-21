@@ -3,10 +3,12 @@ package com.curiosityengine.pipeline.wikidata;
 import static com.curiosityengine.pipeline.wikidata.FakeWikidataServer.fixture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 
 import com.curiosityengine.pipeline.region.BoundingBox;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer.Response;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -34,15 +36,61 @@ class WikidataClientTest {
                 ? Response.ok(fixture("sparql-tile-a.json"))
                 : Response.ok(fixture("sparql-tile-b.json")));
 
-        assertThat(client.discoverQids(List.of(TILE_A, TILE_B))).containsExactly("Q1", "Q2");
+        assertThat(client.discover(List.of(TILE_A, TILE_B)).keySet()).containsExactly("Q1", "Q2");
         assertThat(server.requestsTo("/sparql")).hasSize(2);
+    }
+
+    @Test
+    void discoverReturnsRevisions() {
+        server.on("/sparql", r -> r.query().get("query").contains("Point(-123.0 47.0)")
+                ? Response.ok(fixture("sparql-tile-a.json"))
+                : Response.ok(fixture("sparql-tile-b.json")));
+
+        assertThat(client.discover(List.of(TILE_A, TILE_B))).containsExactly(entry("Q1", 100L), entry("Q2", 200L));
+    }
+
+    @Test
+    void discoverKeepsMaxRevisionForRepeatedItem() {
+        server.on("/sparql", r -> Response.ok(sparqlRows(row("Q1", "5"), row("Q1", "9"), row("Q1", "7"))));
+
+        assertThat(client.discover(List.of(TILE_A))).containsExactly(entry("Q1", 9L));
+    }
+
+    @Test
+    void discoverTreatsMissingRevisionAsNull() {
+        server.on("/sparql", r -> Response.ok(sparqlRows(row("Q1", null), row("Q2", "not-a-number"))));
+
+        Map<String, Long> found = client.discover(List.of(TILE_A));
+
+        assertThat(found).containsOnlyKeys("Q1", "Q2");
+        assertThat(found.get("Q1")).isNull();
+        assertThat(found.get("Q2")).isNull();
+    }
+
+    @Test
+    void discoverQueryAsksForTheRevision() {
+        server.on("/sparql", r -> Response.ok(fixture("sparql-tile-b.json")));
+
+        client.discover(List.of(TILE_A));
+
+        assertThat(server.requestsTo("/sparql").getFirst().query().get("query"))
+                .contains("OPTIONAL { ?item schema:version ?rev }");
+    }
+
+    private static String row(String qid, String rev) {
+        String revBinding = rev == null ? "" : ",\"rev\":{\"type\":\"literal\",\"value\":\"" + rev + "\"}";
+        return "{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/" + qid + "\"}" + revBinding + "}";
+    }
+
+    private static String sparqlRows(String... rows) {
+        return "{\"head\":{\"vars\":[\"item\",\"rev\"]},\"results\":{\"bindings\":[" + String.join(",", rows) + "]}}";
     }
 
     @Test
     void discoverQueryUsesTileCornersAndAsksForJson() {
         server.on("/sparql", r -> Response.ok(fixture("sparql-tile-b.json")));
 
-        client.discoverQids(List.of(TILE_A));
+        client.discover(List.of(TILE_A));
 
         var request = server.requestsTo("/sparql").getFirst();
         assertThat(request.query().get("format")).isEqualTo("json");

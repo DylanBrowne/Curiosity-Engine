@@ -1,3 +1,3 @@
-{"head":{"vars":["item"]},"results":{"bindings":[
-  {"item":{"type":"uri","value":"http://www.wikidata.org/entity/Q1"}}
+{"head":{"vars":["item","rev"]},"results":{"bindings":[
+  {"item":{"type":"uri","value":"http://www.wikidata.org/entity/Q1"},"rev":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#integer","value":"100"}}
 ]}}

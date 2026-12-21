@@ -1,11 +1,13 @@
 package com.curiosityengine.pipeline.raw;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
 import com.curiosityengine.pipeline.wikidata.FetchedEntity;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,23 @@ class RawEntityRepositoryIT extends PostgresTestBase {
         raw.insertIfNew(entity(qid, "{\"id\":\"" + qid + "\",\"v\":2}"), "test-region", runId);
 
         assertThat(rowCount(qid)).isEqualTo(2);
+    }
+
+    @Test
+    void latestRevisionsReturnsMaxPerQid() {
+        String other = qid + "0"; // a QID with no revision at all
+        raw.insertIfNew(entity(qid, "{\"id\":\"" + qid + "\",\"lastrevid\":3}"), "test-region", runId);
+        raw.insertIfNew(entity(qid, "{\"id\":\"" + qid + "\",\"lastrevid\":9}"), "test-region", runId);
+        raw.insertIfNew(entity(other, "{\"id\":\"" + other + "\"}"), "test-region", runId);
+
+        assertThat(raw.latestRevisions(List.of(qid, other))).containsOnly(entry(qid, 9L));
+    }
+
+    @Test
+    void latestRevisionsLooksUpByQidAcrossRegions() {
+        raw.insertIfNew(entity(qid, "{\"id\":\"" + qid + "\",\"lastrevid\":4}"), null, runId);
+
+        assertThat(raw.latestRevisions(List.of(qid))).containsOnly(entry(qid, 4L));
     }
 
     @Test

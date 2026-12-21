@@ -5,7 +5,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.Timestamp;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -24,6 +27,7 @@ public class RawEntityRepository {
     /**
      * Stores the entity unless an identical payload for the same QID is already stored.
      *
+     * @param regionCode the region that discovered the item, or null when it was fetched for another reason
      * @return true if a new row was inserted (new item, or the item changed upstream)
      */
     public boolean insertIfNew(FetchedEntity entity, String regionCode, long runId) {
@@ -42,6 +46,30 @@ public class RawEntityRepository {
                 .param("runId", runId)
                 .update();
         return inserted == 1;
+    }
+
+    /**
+     * The highest stored revision ({@code lastrevid}) per QID. QIDs with no stored row, or only rows
+     * from before revisions were recorded, are left out. Looks up by QID alone, never by region: an
+     * item may have been fetched under another region or for no region.
+     */
+    public Map<String, Long> latestRevisions(Collection<String> qids) {
+        if (qids.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Long> revisions = new HashMap<>();
+        jdbc.sql("""
+                select qid, max(lastrevid) as rev
+                from raw.wikidata_entity
+                where qid = any(:qids) and lastrevid is not null
+                group by qid""")
+                .param("qids", qids.toArray(String[]::new))
+                .query((rs, rowNum) -> {
+                    revisions.put(rs.getString("qid"), rs.getLong("rev"));
+                    return null;
+                })
+                .list();
+        return revisions;
     }
 
     /**
