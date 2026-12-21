@@ -1,6 +1,6 @@
 # M2 — Curated Graph with Quality Gates: Design
 
-- Status: Draft for Dylan's review
+- Status: Accepted — built on branch m2-curated-graph (2026-12-20). The built image tag is `postgis/postgis:17-3.7-alpine`: 3.5 was superseded by the newest existing tag, as the plan allowed.
 - Date: 2026-12-20
 - Builds on: `docs/superpowers/specs/2026-12-19-curiosity-engine-design.md`, M1 (raw → staging ingest)
 - Decisions recorded in: `docs/adr/0002-curated-graph-postgis-and-transactional-build.md`
@@ -19,7 +19,9 @@ Ingest becomes **incremental** and **retires** items that disappeared.
 
 ## Goals
 
-1. Incremental ingest: a re-run with no upstream changes makes zero entity-fetch calls.
+1. Incremental ingest: a re-run with no upstream changes makes zero entity-fetch calls for places.
+   Neighbor targets that were deleted or redirected upstream have no stored revision, so they are
+   re-checked (fetched, counted skipped) on every run.
 2. Retirement: items no longer discovered stop being current. Items that get rejected or deleted
    upstream are removed from staging.
 3. One-hop neighbors: the people, styles, and subjects that places link to (whitelisted properties)
@@ -285,7 +287,8 @@ Exit codes as before: 0 ok, 1 run failed (including a blocked build), 2 bad argu
 
 ## Verification (live, after the build)
 
-- `ingest --region=puget-sound` twice. The second run: `fetched` = 0, entity calls 0.
+- `ingest --region=puget-sound` twice. The second run: place fetches = 0; `fetched` equals the number
+  of missing or redirected neighbor targets that were re-checked.
 - `build-graph` succeeds. Its `summary` lists edge counts by type, which are recorded in the README.
 - SQL spot checks: the Space Needle has `nearby` edges to Seattle Center places, and an `architect`
   edge to John Graham Jr. as a topic.

@@ -7,7 +7,8 @@ as a web of connected discoveries, built on an open-data ingestion pipeline.
 
 **What's here today:** a Java 25 / Spring Boot batch pipeline that ingests Wikidata into PostgreSQL
 through layered `raw` → `staging` → `curated` storage.
-- Ingest is incremental by Wikidata revision ID, so an unchanged re-run makes no entity calls.
+- Ingest is incremental by Wikidata revision ID, so an unchanged re-run makes no entity calls for places. Neighbor
+  targets that were deleted or redirected upstream are re-checked each run.
 - Items that disappear upstream are retired.
 - Ingest also pulls in the people, styles and subjects that places link to.
 - A `build-graph` job turns staging into a graph of places and topics. Edges are typed links plus
@@ -62,13 +63,14 @@ Re-running is always safe. Unchanged items are not fetched again, and staging is
 
 First live run (2026-12-19, Puget Sound, 42 tiles): 8,279 items stored in raw and staged, 0 rejected,
 0 skipped, 3 min 28 s. An immediate re-run stored 0 new raw rows and changed 0 staged rows; it took
-just as long because M1 re-fetches every item (incremental updates come later).
+just as long because M1 re-fetched every item (M1 history; M2 ingest is incremental).
 
 Inspect the results:
 
 ```sql
 -- latest runs
-select id, region_code, status, discovered, raw_inserted, staged_upserted, rejected, skipped,
+select id, region_code, status, discovered, fetched, raw_inserted, staged_upserted, rejected, skipped,
+       retired, topics_staged,
        finished_at - started_at as duration, error_message
 from ops.pipeline_runs order by id desc limit 5;
 
@@ -108,8 +110,9 @@ where e.src_qid = 'Q5317' order by e.edge_type, e.distance_m;
 6. **Graph** (`build-graph`): rebuilds `curated.item` and `curated.edge` in one REPEATABLE READ
    transaction.
    - Each place gets up to 8 `nearby` edges to places within 1.5 km, found with a PostGIS KNN query.
-   - Two blocking checks: the place count may not drop more than 20%, and at most 10% of links may
-     point at items that were never fetched.
+   - Two blocking checks: the place count may not drop more than 20%, and at most 10% of links
+     from current places may point at a target that is not a curated item (rejected, missing or
+     redirected upstream, or not yet staged).
    - Two warnings: isolated places, and hub topics.
    - If a blocking check fails, the build rolls back and the last good graph stays. The check
      results are recorded either way.
@@ -117,8 +120,14 @@ where e.src_qid = 'Q5317' order by e.edge_type, e.distance_m;
 
 ## Known limitations
 
-- **Items Wikidata reports as missing or redirected are re-requested every run.** They never get a
-  raw row, so they have no stored revision to compare against. This is rare.
+- **Items Wikidata reports as missing or redirected are re-requested every run.** This covers
+  discovered places and neighbor link targets that were deleted or redirected upstream. They never
+  get a raw row, so there is no stored revision to compare against: each run fetches them, counts
+  them as skipped, and removes any topic for them. Such links count as unresolved in the build's
+  `unresolved_link_ratio` gate.
+- **`rejected` counts re-recorded rejections.** Staging is re-derived every run, so an item that is
+  still invalid from an earlier run is recorded as rejected again; the count is "rejections recorded
+  in this run", not "newly rejected".
 - **Regions must not overlap.** The last run to see a place owns it for retirement.
 - **A run killed mid-way stays `RUNNING`** in `ops.pipeline_runs`; nothing closes it yet.
 - **A Wikidata query timeout fails the run** (HTTP 500 is not retried). Use a smaller `tile-degrees`.
