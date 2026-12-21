@@ -1,0 +1,101 @@
+package com.curiosityengine.pipeline.graph;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * The quality gates for a freshly built graph. The two {@code BLOCKING} rules are pure functions of
+ * numbers (so their boundaries are unit-tested); {@link #run} adds the checks that need to look at
+ * the new rows.
+ *
+ * <p>{@link #run} must be called inside the build transaction: it reads the uncommitted curated rows.
+ */
+@Component
+public class QualityChecks {
+
+    static final String PLACE_COUNT_DROP = "place_count_drop";
+    static final String UNRESOLVED_LINK_RATIO = "unresolved_link_ratio";
+    static final String ISOLATED_PLACES = "isolated_places";
+    static final String HUB_TOPICS = "hub_topics";
+    static final String SUMMARY = "summary";
+
+    /** A topic linked from more than this many items is a hub: probably too generic to be interesting. */
+    static final int HUB_IN_DEGREE = 200;
+
+    private static final int HUB_LISTED = 10;
+
+    private final JdbcClient jdbc;
+
+    public QualityChecks(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /**
+     * New place count must stay at or above 80% of the baseline. Passes on a first build
+     * (baseline 0) or when the drop was explicitly accepted. Integer arithmetic keeps the 80%
+     * boundary exact.
+     */
+    static QualityCheckResult placeCountDrop(int baseline, int current, boolean acceptDrop) {
+        int min = (baseline * 4 + 4) / 5; // ceil(0.8 * baseline)
+        boolean passed = baseline == 0 || current >= min || acceptDrop;
+        String detail = "baseline=%d current=%d min=%d acceptDrop=%b".formatted(baseline, current, min, acceptDrop);
+        return new QualityCheckResult(PLACE_COUNT_DROP, Severity.BLOCKING, passed, detail);
+    }
+
+    /** At most 10% of the links from current places may point at nothing curated. */
+    static QualityCheckResult unresolvedLinkRatio(int unresolved, int total) {
+        boolean passed = total == 0 || (long) unresolved * 10 <= total;
+        String percent = total == 0 ? "n/a" : String.format(Locale.ROOT, "%.1f%%", 100.0 * unresolved / total);
+        String detail = "unresolved=%d total=%d ratio=%s max=10%%".formatted(unresolved, total, percent);
+        return new QualityCheckResult(UNRESOLVED_LINK_RATIO, Severity.BLOCKING, passed, detail);
+    }
+
+    /** All checks, in a stable order. Reads the curated rows of the current (uncommitted) transaction. */
+    public List<QualityCheckResult> run(GraphStats stats, int baselinePlaces, boolean acceptDrop,
+            Long latestIngestRunId) {
+        return List.of(
+                placeCountDrop(baselinePlaces, stats.places(), acceptDrop),
+                unresolvedLinkRatio(stats.linksUnresolved(), stats.linksTotal()),
+                isolatedPlaces(stats.places()),
+                hubTopics(),
+                summary(stats, latestIngestRunId));
+    }
+
+    private QualityCheckResult isolatedPlaces(int places) {
+        int isolated = jdbc.sql("""
+                select count(*) from curated.item i
+                where i.kind = 'place'
+                  and not exists (select 1 from curated.edge e where e.src_qid = i.qid or e.dst_qid = i.qid)
+                """).query(Integer.class).single();
+        String share = places == 0 ? "n/a" : String.format(Locale.ROOT, "%.1f%%", 100.0 * isolated / places);
+        return new QualityCheckResult(ISOLATED_PLACES, Severity.WARNING, isolated == 0,
+                "isolated=%d places=%d share=%s".formatted(isolated, places, share));
+    }
+
+    private QualityCheckResult hubTopics() {
+        List<String> hubs = jdbc.sql("""
+                select e.dst_qid || ':' || count(*) as hub
+                from curated.edge e
+                join curated.item t on t.qid = e.dst_qid and t.kind = 'topic'
+                group by e.dst_qid
+                having count(*) > :min
+                order by count(*) desc, e.dst_qid
+                limit :limit
+                """).param("min", HUB_IN_DEGREE).param("limit", HUB_LISTED).query(String.class).list();
+        String detail = hubs.isEmpty()
+                ? "no topic with in-degree > " + HUB_IN_DEGREE
+                : "in-degree > %d, top offenders (qid:in-degree): %s".formatted(HUB_IN_DEGREE,
+                        hubs.stream().collect(Collectors.joining(", ")));
+        return new QualityCheckResult(HUB_TOPICS, Severity.WARNING, hubs.isEmpty(), detail);
+    }
+
+    private static QualityCheckResult summary(GraphStats stats, Long latestIngestRunId) {
+        String detail = "places=%d topics=%d edgesByType=%s linksTotal=%d linksUnresolved=%d latestIngestRunId=%s"
+                .formatted(stats.places(), stats.topics(), stats.edgesByType(), stats.linksTotal(),
+                        stats.linksUnresolved(), latestIngestRunId);
+        return new QualityCheckResult(SUMMARY, Severity.INFO, true, detail);
+    }
+}

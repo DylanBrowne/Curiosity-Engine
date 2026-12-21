@@ -1,8 +1,10 @@
 package com.curiosityengine.pipeline.graph;
 
 import com.curiosityengine.pipeline.staging.LinkProperties;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.TreeMap;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -83,6 +85,7 @@ public class GraphBuilder {
                 join unnest(:props, :types) as m(property, edge_type) on m.property = l.property
                 join curated.item src on src.qid = l.src_qid
                 join curated.item dst on dst.qid = l.dst_qid
+                where l.src_qid <> l.dst_qid
                 """).param("props", properties).param("types", types).update();
     }
 
@@ -126,7 +129,7 @@ public class GraphBuilder {
         return new GraphStats(
                 ((Number) counts.get("places")).intValue(),
                 ((Number) counts.get("topics")).intValue(),
-                Map.copyOf(edgesByType),
+                Collections.unmodifiableMap(new TreeMap<>(edgesByType)),
                 ((Number) links.get("total")).intValue(),
                 ((Number) links.get("unresolved")).intValue());
     }

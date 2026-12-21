@@ -1,6 +1,7 @@
 package com.curiosityengine.pipeline.graph;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
@@ -22,14 +23,12 @@ class GraphBuilderIT extends PostgresTestBase {
 
     long runId;
 
+    StagingFixtures fixtures;
+
     @BeforeEach
     void setUp() {
-        // The build is global and the database is shared, so start from nothing.
-        jdbc.sql("delete from curated.edge").update();
-        jdbc.sql("delete from curated.item").update();
-        jdbc.sql("delete from staging.place_link").update();
-        jdbc.sql("delete from staging.place").update();
-        jdbc.sql("delete from staging.topic").update();
+        fixtures = new StagingFixtures(jdbc);
+        fixtures.clearAll();
         runId = runs.start("build-graph", null);
     }
 
@@ -38,28 +37,19 @@ class GraphBuilderIT extends PostgresTestBase {
     }
 
     private void place(String qid, double lat, double lon) {
-        jdbc.sql("""
-                insert into staging.place (qid, region_code, label, label_lang, latitude, longitude,
-                                           instance_of, source_run_id)
-                values (:q, 'graph-test', :l, 'en', :lat, :lon, array['Q1'], :r)
-                """).param("q", qid).param("l", "Label " + qid).param("lat", lat).param("lon", lon)
-                .param("r", runId).update();
+        fixtures.place(qid, lat, lon, runId);
     }
 
     private void retire(String qid) {
-        jdbc.sql("update staging.place set retired_at = now() where qid = :q").param("q", qid).update();
+        fixtures.retire(qid);
     }
 
     private void topic(String qid) {
-        jdbc.sql("""
-                insert into staging.topic (qid, label, label_lang, instance_of, source_run_id)
-                values (:q, :l, 'en', array['Q2'], :r)
-                """).param("q", qid).param("l", "Topic " + qid).param("r", runId).update();
+        fixtures.topic(qid, runId);
     }
 
     private void link(String src, String property, String dst) {
-        jdbc.sql("insert into staging.place_link (src_qid, property, dst_qid) values (:s, :p, :d)")
-                .param("s", src).param("p", property).param("d", dst).update();
+        fixtures.link(src, property, dst);
     }
 
     private List<String> kinds(String qid) {
@@ -215,5 +205,31 @@ class GraphBuilderIT extends PostgresTestBase {
         assertThat(edgeCount("nearby")).isZero();
         assertThat(jdbc.sql("select distinct source_run_id from curated.item").query(Long.class).list())
                 .containsExactly(runId);
+    }
+
+    @Test
+    void edgesByTypeIsSortedByType() {
+        place("Q1001", 47.0, -122.0);
+        place("Q1002", 47.0005, -122.0);
+        topic("Q2001");
+        topic("Q2002");
+        link("Q1001", "P361", "Q2002");
+        link("Q1001", "P84", "Q2001");
+
+        GraphStats stats = rebuild();
+
+        assertThat(stats.edgesByType().keySet()).containsExactly("architect", "nearby", "part_of");
+        assertThatThrownBy(() -> stats.edgesByType().put("x", 1)).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void selfLinkRowInStagingIsIgnored() {
+        place("Q1001", 47.0, -122.0);
+        link("Q1001", "P361", "Q1001"); // part of itself
+
+        GraphStats stats = rebuild();
+
+        assertThat(stats.places()).isEqualTo(1);
+        assertThat(edgeCount("part_of")).isZero();
     }
 }

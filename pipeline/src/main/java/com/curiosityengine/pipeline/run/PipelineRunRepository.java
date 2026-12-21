@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.Optional;
+import java.util.OptionalLong;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -31,6 +32,34 @@ public class PipelineRunRepository {
                 .single();
     }
 
+    /** Starts a run that belongs to no region, such as the global graph build. */
+    public long start(String jobName) {
+        return start(jobName, null);
+    }
+
+    /** Finishes a run that keeps no counts; the count columns stay NULL. */
+    public void succeed(long runId) {
+        finish(runId, RunStatus.SUCCEEDED, null, null);
+    }
+
+    /** Marks a run without counts failed; the message is truncated like {@link #fail(long, RunCounts, String)}. */
+    public void fail(long runId, String errorMessage) {
+        fail(runId, null, errorMessage);
+    }
+
+    /** The newest SUCCEEDED run of a job, if any. */
+    public OptionalLong latestSucceededId(String jobName) {
+        return jdbc.sql("""
+                select id from ops.pipeline_runs
+                where job_name = :job and status = 'SUCCEEDED'
+                order by id desc limit 1""")
+                .param("job", jobName)
+                .query(Long.class)
+                .optional()
+                .map(OptionalLong::of)
+                .orElseGet(OptionalLong::empty);
+    }
+
     public void succeed(long runId, RunCounts counts) {
         finish(runId, RunStatus.SUCCEEDED, counts, null);
     }
@@ -50,6 +79,7 @@ public class PipelineRunRepository {
                 .optional();
     }
 
+    /** A null {@code counts} writes NULL count columns (not zeros), so {@link #find} reports no counts. */
     private void finish(long runId, RunStatus status, RunCounts counts, String errorMessage) {
         int updated = jdbc.sql("""
                 update ops.pipeline_runs
@@ -59,14 +89,14 @@ public class PipelineRunRepository {
                     error_message = :error
                 where id = :id and status = 'RUNNING'""")
                 .param("status", status.name())
-                .param("discovered", counts.discovered())
-                .param("fetched", counts.fetched())
-                .param("raw", counts.rawInserted())
-                .param("staged", counts.stagedUpserted())
-                .param("rejected", counts.rejected())
-                .param("skipped", counts.skipped())
-                .param("retired", counts.retired())
-                .param("topics", counts.topicsStaged())
+                .param("discovered", counts == null ? null : counts.discovered())
+                .param("fetched", counts == null ? null : counts.fetched())
+                .param("raw", counts == null ? null : counts.rawInserted())
+                .param("staged", counts == null ? null : counts.stagedUpserted())
+                .param("rejected", counts == null ? null : counts.rejected())
+                .param("skipped", counts == null ? null : counts.skipped())
+                .param("retired", counts == null ? null : counts.retired())
+                .param("topics", counts == null ? null : counts.topicsStaged())
                 .param("error", errorMessage)
                 .param("id", runId)
                 .update();

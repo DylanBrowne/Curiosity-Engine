@@ -53,4 +53,36 @@ class PipelineRunRepositoryIT extends PostgresTestBase {
     void findReturnsEmptyForUnknownRun() {
         assertThat(runs.find(-1)).isEmpty();
     }
+
+    @Test
+    void globalRunHasNullRegionAndCounts() {
+        long ok = runs.start("global-it");
+        runs.succeed(ok);
+        long bad = runs.start("global-it");
+        runs.fail(bad, "x".repeat(5000));
+
+        PipelineRun succeeded = runs.find(ok).orElseThrow();
+        assertThat(succeeded.regionCode()).isNull();
+        assertThat(succeeded.counts()).isNull();
+        assertThat(succeeded.status()).isEqualTo(RunStatus.SUCCEEDED);
+        PipelineRun failed = runs.find(bad).orElseThrow();
+        assertThat(failed.regionCode()).isNull();
+        assertThat(failed.counts()).isNull();
+        assertThat(failed.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(failed.errorMessage()).hasSize(2000);
+    }
+
+    @Test
+    void latestSucceededIdSkipsFailedAndRunning() {
+        assertThat(runs.latestSucceededId("latest-it-none")).isEmpty();
+        long first = runs.start("latest-it");
+        runs.succeed(first);
+        long second = runs.start("latest-it");
+        runs.succeed(second);
+        long failed = runs.start("latest-it");
+        runs.fail(failed, "boom");
+        runs.start("latest-it"); // still RUNNING
+
+        assertThat(runs.latestSucceededId("latest-it")).hasValue(second);
+    }
 }

@@ -42,7 +42,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class IngestRegionJob {
 
-    static final String JOB_NAME = "ingest-region";
+    public static final String JOB_NAME = "ingest-region";
     private static final int DERIVE_CHUNK = 500;
     private static final Logger log = LoggerFactory.getLogger(IngestRegionJob.class);
 
