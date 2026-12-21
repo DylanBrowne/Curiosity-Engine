@@ -1,6 +1,6 @@
 # ADR 0002: Curated graph — PostGIS for "nearby", one transaction per build, hub exclusion
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-20
 - Spec: `docs/superpowers/specs/2026-12-20-m2-curated-graph-design.md`
 

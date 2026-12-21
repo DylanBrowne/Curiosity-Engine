@@ -23,8 +23,8 @@
 | # | Milestone | Outcome |
 |---|---|---|
 | **M1** | Pipeline foundation (this plan) | Puget Sound places land in raw and staging, every run logged, safe to re-run |
-| M2 | Curated graph + quality checks | Items merged across sources, typed `edges` table, checks that block promotion to the next layer, incremental updates |
-| M3 | Enrichment sources | Wikipedia summaries, OSM, Open Library, MusicBrainz, Commons images, all with stored license and source |
+| M2 | Curated graph + quality checks | Typed `edges` table with PostGIS nearby links, checks that block promotion to the next layer, incremental updates and retirement (cross-source merging moved to M3) |
+| M3 | Enrichment sources | Merging items across sources; Wikipedia summaries, OSM, Open Library, MusicBrainz, Commons images, all with stored license and source |
 | M4 | API | Spring Boot REST API with OpenAPI docs, item pages, link-following via recursive SQL |
 | M5 | Discovery UI | React + TS single-page app: discovery → item page → follow links, plus an attribution component |
 | M6 | Accounts, collections, novelty | Login, collections, familiar/stretch/wildcard feed mix |
