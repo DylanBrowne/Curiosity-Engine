@@ -1,0 +1,25 @@
+package com.curiosityengine.pipeline.graph;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+
+/**
+ * Settings for the curated graph build ({@code curiosity.graph.*}).
+ *
+ * @param nearbyK       most "nearby" edges created from one place
+ * @param nearbyRadiusM how far, in metres, a place may be from another to count as nearby
+ */
+@ConfigurationProperties("curiosity.graph")
+public record GraphProperties(
+        @DefaultValue("8") int nearbyK,
+        @DefaultValue("1500") double nearbyRadiusM) {
+
+    public GraphProperties {
+        if (nearbyK <= 0) {
+            throw new IllegalArgumentException("curiosity.graph.nearby-k must be > 0");
+        }
+        if (!(nearbyRadiusM > 0)) {
+            throw new IllegalArgumentException("curiosity.graph.nearby-radius-m must be > 0");
+        }
+    }
+}

@@ -1,0 +1,133 @@
+package com.curiosityengine.pipeline.graph;
+
+import com.curiosityengine.pipeline.staging.LinkProperties;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * Rebuilds the {@code curated} schema from {@code staging}, entirely in SQL: every step is one
+ * set-based {@code insert ... select}, so no rows travel through Java.
+ *
+ * <p>{@link #rebuild} deliberately opens no transaction. It deletes the old graph and inserts the
+ * new one, and those two halves only make sense together: the caller wraps them in one
+ * transaction so readers keep seeing the previous graph until commit, and so a failed or rejected
+ * build rolls back to it. The caller also picks the isolation level (a single snapshot of staging).
+ */
+@Component
+public class GraphBuilder {
+
+    private final JdbcClient jdbc;
+    private final GraphProperties props;
+
+    public GraphBuilder(JdbcClient jdbc, GraphProperties props) {
+        this.jdbc = jdbc;
+        this.props = props;
+    }
+
+    /**
+     * Replaces the whole curated graph with one built from the current staging data.
+     *
+     * @param runId the build run, recorded as {@code source_run_id} on every item
+     * @throws org.springframework.dao.DataAccessException if a constraint is violated; the caller's
+     *         transaction should then roll back
+     */
+    public GraphStats rebuild(long runId) {
+        // Edges first: they reference items.
+        jdbc.sql("delete from curated.edge").update();
+        jdbc.sql("delete from curated.item").update();
+
+        insertPlaces(runId);
+        insertTopics(runId);
+        insertPropertyEdges();
+        insertNearbyEdges();
+        return stats();
+    }
+
+    private void insertPlaces(long runId) {
+        jdbc.sql("""
+                insert into curated.item (qid, kind, label, description, geog, wikipedia_en_title,
+                                          license, source_run_id)
+                select qid, 'place', label, description,
+                       ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography,
+                       wikipedia_en_title, 'CC0-1.0', :run
+                from staging.place
+                where retired_at is null
+                """).param("run", runId).update();
+    }
+
+    /** Topics linked from a current place and not themselves current places (a place wins). */
+    private void insertTopics(long runId) {
+        jdbc.sql("""
+                insert into curated.item (qid, kind, label, description, geog, wikipedia_en_title,
+                                          license, source_run_id)
+                select t.qid, 'topic', t.label, t.description, null, t.wikipedia_en_title,
+                       'CC0-1.0', :run
+                from staging.topic t
+                where t.qid in (select l.dst_qid
+                                from staging.place_link l
+                                join staging.place p on p.qid = l.src_qid and p.retired_at is null)
+                  and not exists (select 1 from curated.item i where i.qid = t.qid)
+                """).param("run", runId).update();
+    }
+
+    /** Edge types come from {@link LinkProperties#EDGE_TYPES}, passed as parallel arrays. */
+    private void insertPropertyEdges() {
+        String[] properties = LinkProperties.EDGE_TYPES.keySet().toArray(String[]::new);
+        String[] types = LinkProperties.EDGE_TYPES.values().toArray(String[]::new);
+        jdbc.sql("""
+                insert into curated.edge (src_qid, dst_qid, edge_type, property)
+                select l.src_qid, l.dst_qid, m.edge_type, l.property
+                from staging.place_link l
+                join unnest(:props, :types) as m(property, edge_type) on m.property = l.property
+                join curated.item src on src.qid = l.src_qid
+                join curated.item dst on dst.qid = l.dst_qid
+                """).param("props", properties).param("types", types).update();
+    }
+
+    /** Directed: each place gets its own K nearest, so mutual pairs have two rows. */
+    private void insertNearbyEdges() {
+        jdbc.sql("""
+                insert into curated.edge (src_qid, dst_qid, edge_type, distance_m)
+                select a.qid, n.qid, 'nearby', n.distance_m
+                from curated.item a
+                cross join lateral (
+                    select b.qid, ST_Distance(b.geog, a.geog) as distance_m
+                    from curated.item b
+                    where b.kind = 'place'
+                      and ST_DWithin(b.geog, a.geog, :radius)
+                      and b.qid <> a.qid
+                    order by b.geog <-> a.geog
+                    limit :k
+                ) n
+                where a.kind = 'place'
+                """).param("radius", props.nearbyRadiusM()).param("k", props.nearbyK()).update();
+    }
+
+    private GraphStats stats() {
+        Map<String, Integer> edgesByType = new LinkedHashMap<>();
+        jdbc.sql("select edge_type, count(*) as n from curated.edge group by edge_type order by edge_type")
+                .query(rs -> {
+                    edgesByType.put(rs.getString("edge_type"), rs.getInt("n"));
+                });
+        var counts = jdbc.sql("""
+                select count(*) filter (where kind = 'place') as places,
+                       count(*) filter (where kind = 'topic') as topics
+                from curated.item
+                """).query().singleRow();
+        var links = jdbc.sql("""
+                select count(*) as total,
+                       count(*) filter (where not exists (select 1 from curated.item i where i.qid = l.dst_qid))
+                           as unresolved
+                from staging.place_link l
+                join staging.place p on p.qid = l.src_qid and p.retired_at is null
+                """).query().singleRow();
+        return new GraphStats(
+                ((Number) counts.get("places")).intValue(),
+                ((Number) counts.get("topics")).intValue(),
+                Map.copyOf(edgesByType),
+                ((Number) links.get("total")).intValue(),
+                ((Number) links.get("unresolved")).intValue());
+    }
+}

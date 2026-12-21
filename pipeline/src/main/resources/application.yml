@@ -21,3 +21,6 @@ curiosity:
         north: 48.45
         east: -121.80
       tile-degrees: 0.25
+  graph:
+    nearby-k: 8
+    nearby-radius-m: 1500
