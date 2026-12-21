@@ -15,7 +15,7 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 public class PipelineApplication {
 
     public static void main(String[] args) {
-        // Propagate the command's exit code (see IngestCommand) to the OS so scripts and schedulers can react.
+        // Propagate the command's exit code (see PipelineCommand) to the OS so scripts and schedulers can react.
         System.exit(SpringApplication.exit(SpringApplication.run(PipelineApplication.class, args)));
     }
 }

@@ -3,15 +3,11 @@ package com.curiosityengine.pipeline.ingest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.curiosityengine.pipeline.region.RegionCatalog;
 import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer.Response;
 import com.curiosityengine.pipeline.wikidata.UpstreamException;
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +18,6 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -57,7 +52,6 @@ class IngestRegionJobIT extends PostgresTestBase {
     }
 
     @Autowired IngestRegionJob job;
-    @Autowired RegionCatalog regions;
     @Autowired JdbcClient jdbc;
 
     @Test
@@ -153,28 +147,6 @@ class IngestRegionJobIT extends PostgresTestBase {
 
         assertThat(WIKIDATA.requestsTo("/w/api.php").size() - requestsBefore).isEqualTo(3);
         assertThat(counts.rawInserted()).isEqualTo(120);
-    }
-
-    @Test
-    void cliRejectsUnknownRegion() throws Exception {
-        ByteArrayOutputStream err = new ByteArrayOutputStream();
-        IngestCommand command = new IngestCommand(job, regions, new PrintStream(err, true, StandardCharsets.UTF_8));
-
-        command.run(new DefaultApplicationArguments("ingest", "--region=atlantis"));
-
-        assertThat(command.getExitCode()).isEqualTo(2);
-        assertThat(err.toString(StandardCharsets.UTF_8)).contains("atlantis").contains("it-first");
-    }
-
-    @Test
-    void cliRequiresIngestCommandAndRegion() throws Exception {
-        ByteArrayOutputStream err = new ByteArrayOutputStream();
-        IngestCommand command = new IngestCommand(job, regions, new PrintStream(err, true, StandardCharsets.UTF_8));
-
-        command.run(new DefaultApplicationArguments("ingest"));
-
-        assertThat(command.getExitCode()).isEqualTo(2);
-        assertThat(err.toString(StandardCharsets.UTF_8)).contains("Usage");
     }
 
     // --- helpers -----------------------------------------------------------------------------------
