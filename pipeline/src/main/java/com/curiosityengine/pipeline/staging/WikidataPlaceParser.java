@@ -29,7 +29,7 @@ import tools.jackson.databind.ObjectMapper;
  *   <li>Links: for each property in {@link LinkProperties#EDGE_TYPES}, the item values of the
  *       preferred-rank statements if there are any, else of the normal-rank ones (the rule behind
  *       SPARQL's {@code wdt:}, which drops historical values). {@code somevalue}/{@code novalue},
- *       deprecated statements, links to the item itself, and duplicates are ignored.
+ *       deprecated statements, non-item targets, links to the item itself, and duplicates are ignored.
  * </ul>
  */
 @Component

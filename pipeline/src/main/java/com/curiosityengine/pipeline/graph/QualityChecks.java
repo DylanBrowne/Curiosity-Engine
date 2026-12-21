@@ -22,7 +22,7 @@ public class QualityChecks {
     static final String HUB_TOPICS = "hub_topics";
     static final String SUMMARY = "summary";
 
-    /** A topic linked from more than this many items is a hub: probably too generic to be interesting. */
+    /** A topic linked from more than this many distinct items is a hub: probably too generic to be interesting. */
     static final int HUB_IN_DEGREE = 200;
 
     private static final int HUB_LISTED = 10;
@@ -68,7 +68,8 @@ public class QualityChecks {
         int isolated = jdbc.sql("""
                 select count(*) from curated.item i
                 where i.kind = 'place'
-                  and not exists (select 1 from curated.edge e where e.src_qid = i.qid or e.dst_qid = i.qid)
+                  and not exists (select 1 from curated.edge e where e.src_qid = i.qid)
+                  and not exists (select 1 from curated.edge e where e.dst_qid = i.qid)
                 """).query(Integer.class).single();
         String share = places == 0 ? "n/a" : String.format(Locale.ROOT, "%.1f%%", 100.0 * isolated / places);
         return new QualityCheckResult(ISOLATED_PLACES, Severity.WARNING, isolated == 0,
@@ -77,12 +78,12 @@ public class QualityChecks {
 
     private QualityCheckResult hubTopics() {
         List<String> hubs = jdbc.sql("""
-                select e.dst_qid || ':' || count(*) as hub
+                select e.dst_qid || ':' || count(distinct e.src_qid) as hub
                 from curated.edge e
                 join curated.item t on t.qid = e.dst_qid and t.kind = 'topic'
                 group by e.dst_qid
-                having count(*) > :min
-                order by count(*) desc, e.dst_qid
+                having count(distinct e.src_qid) > :min
+                order by count(distinct e.src_qid) desc, e.dst_qid
                 limit :limit
                 """).param("min", HUB_IN_DEGREE).param("limit", HUB_LISTED).query(String.class).list();
         String detail = hubs.isEmpty()

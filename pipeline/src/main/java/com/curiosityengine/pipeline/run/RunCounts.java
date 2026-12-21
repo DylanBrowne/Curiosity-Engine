@@ -7,7 +7,8 @@ package com.curiosityengine.pipeline.run;
  * @param fetched        QIDs sent to the entity API because they were new or changed (0 on an unchanged re-run)
  * @param rawInserted    new raw rows (0 on a re-run with unchanged upstream data)
  * @param stagedUpserted staging rows that were new or actually changed
- * @param rejected       entities that failed parsing rules (see {@code ops.rejected_record})
+ * @param rejected       rejections recorded in this run, including items still invalid from earlier runs
+ *                       (re-derivation re-records persistent rejections every run; see {@code ops.rejected_record})
  * @param skipped        QIDs the source reported as missing or redirected
  * @param retired        places retired because they are no longer discovered
  * @param topicsStaged   linked non-place items staged as topics

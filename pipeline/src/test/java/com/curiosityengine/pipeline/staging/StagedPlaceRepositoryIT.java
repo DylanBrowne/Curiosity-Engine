@@ -137,6 +137,57 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
         assertThat(staged.markSeen(List.of(), next)).isZero();
     }
 
+    @Test
+    void retireUnseenLeavesOtherRegionsAlone() {
+        String region = "retire-r-" + qid;
+        String otherRegion = "retire-o-" + qid;
+        String foreign = qid + "8";
+        staged.upsert(place(qid, "Here"), region, runId);
+        staged.upsert(place(foreign, "Elsewhere"), otherRegion, runId);
+        long run = runs.start("test", region);
+
+        staged.markSeen(List.of(qid), run);
+        staged.retireUnseen(region, run);
+
+        assertThat(retired(foreign)).isFalse();
+        assertThat(jdbc.sql("select last_seen_run_id from staging.place where qid = :q").param("q", qid)
+                .query(Long.class).single()).isEqualTo(run);
+    }
+
+    @Test
+    void neighborTargetsIncludesPlaceAboutToBeRetired() {
+        String region = "nt-a-" + qid;
+        String source = qid + "1";
+        String doomed = qid + "2"; // current in this region but not seen in this run
+        staged.upsert(withLinks(source, doomed), region, runId);
+        staged.upsert(place(doomed, "Doomed"), region, runId);
+        long run = runs.start("test", region);
+        staged.markSeen(List.of(source), run);
+
+        assertThat(staged.neighborTargets(region, run)).containsExactly(doomed);
+    }
+
+    @Test
+    void neighborTargetsOnlyFromPlacesSeenInThisRunInThisRegion() {
+        String region = "nt-b-" + qid;
+        String otherRegion = "nt-c-" + qid;
+        String seenSource = qid + "1";
+        String unseenSource = qid + "2";
+        String foreignSource = qid + "3";
+        String keptPlace = qid + "4"; // current place in another region: not a neighbor
+        String seenPlace = qid + "5"; // current place seen in this run: not a neighbor
+        staged.upsert(withLinks(seenSource, "Q900001", keptPlace, seenPlace), region, runId);
+        staged.upsert(withLinks(unseenSource, "Q900002"), region, runId);
+        staged.upsert(withLinks(foreignSource, "Q900003"), otherRegion, runId);
+        staged.upsert(place(keptPlace, "Kept"), otherRegion, runId);
+        staged.upsert(place(seenPlace, "Seen"), region, runId);
+        long run = runs.start("test", region);
+        staged.markSeen(List.of(seenSource, seenPlace), run);
+        staged.markSeen(List.of(foreignSource), runs.start("test", otherRegion));
+
+        assertThat(staged.neighborTargets(region, run)).containsExactly("Q900001");
+    }
+
     private boolean retired(String q) {
         return jdbc.sql("select retired_at is not null from staging.place where qid = :q").param("q", q)
                 .query(Boolean.class).single();

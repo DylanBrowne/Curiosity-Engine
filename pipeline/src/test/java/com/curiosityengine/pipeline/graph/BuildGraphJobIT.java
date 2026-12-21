@@ -148,4 +148,20 @@ class BuildGraphJobIT extends PostgresTestBase {
                 .orElseThrow().detail();
         assertThat(detail).contains("Q6001:201");
     }
+
+    @Test
+    void hubTopicsCountsDistinctLinkersNotEdges() {
+        fixtures.topic("Q6002", ingestRun);
+        for (int i = 0; i < 150; i++) { // 150 linkers x 2 edge types = 300 edges, still only 150 linkers
+            String qid = "Q" + (8500 + i);
+            fixtures.place(qid, 10.0 + i * 0.001, 20.0 + i * 0.5, ingestRun);
+            fixtures.link(qid, "P84", "Q6002");
+            fixtures.link(qid, "P170", "Q6002");
+        }
+
+        BuildResult result = job.run(false);
+
+        assertThat(result.promoted()).isTrue();
+        assertThat(results(result.runId())).containsEntry("hub_topics", true);
+    }
 }

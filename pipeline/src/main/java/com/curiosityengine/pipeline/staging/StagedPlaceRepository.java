@@ -103,8 +103,10 @@ public class StagedPlaceRepository {
 
     /**
      * The items this run's places link to that are not places themselves: distinct link targets of
-     * the region's places seen in the run, minus any QID that is a current place (in any region).
-     * A target that is a retired place still counts, because it is no longer in the graph as a place.
+     * the region's places seen in the run, minus any QID that stays a current place after this run:
+     * a current place in another region, or one in this region seen in this run. A retired place
+     * still counts, and so does a place of this region that this run did not see (it is about to be
+     * retired, so it is no longer in the graph as a place).
      */
     public SortedSet<String> neighborTargets(String regionCode, long runId) {
         return new TreeSet<>(jdbc.sql("""
@@ -112,7 +114,9 @@ public class StagedPlaceRepository {
                 from staging.place_link l
                 join staging.place p on p.qid = l.src_qid
                 where p.region_code = :region and p.last_seen_run_id = :runId
-                  and not exists (select 1 from staging.place t where t.qid = l.dst_qid and t.retired_at is null)""")
+                  and not exists (select 1 from staging.place t
+                                  where t.qid = l.dst_qid and t.retired_at is null
+                                    and (t.region_code <> :region or t.last_seen_run_id = :runId))""")
                 .param("region", regionCode)
                 .param("runId", runId)
                 .query(String.class)

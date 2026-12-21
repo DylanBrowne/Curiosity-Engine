@@ -52,7 +52,11 @@ final class WikidataJson {
         return Optional.ofNullable(firstNormal);
     }
 
-    /** Item IDs of all non-deprecated statements with a concrete item value, without duplicates. */
+    /**
+     * Item IDs of all non-deprecated statements with a concrete item value, without duplicates.
+     * Unlike {@link #truthyItemIds}, it does not check the entity type of the value; it is meant for
+     * P31 (instance of) only.
+     */
     static List<String> itemIds(JsonNode statements) {
         List<String> ids = new ArrayList<>();
         for (JsonNode statement : statements) {

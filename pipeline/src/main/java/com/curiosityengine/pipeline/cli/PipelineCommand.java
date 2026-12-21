@@ -64,7 +64,8 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
 
     private void ingest(ApplicationArguments args) {
         List<String> region = args.getOptionValues("region");
-        if (region == null || region.size() != 1 || region.getFirst().isBlank()) {
+        boolean onlyRegion = args.getOptionNames().stream().allMatch("region"::equals);
+        if (!onlyRegion || region == null || region.size() != 1 || region.getFirst().isBlank()) {
             badArguments(USAGE);
             return;
         }

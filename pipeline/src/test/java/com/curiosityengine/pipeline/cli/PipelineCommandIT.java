@@ -78,6 +78,46 @@ class PipelineCommandIT extends PostgresTestBase {
     }
 
     @Test
+    void ingestRejectsUnknownOption() {
+        PipelineCommand command = command();
+
+        command.run(new DefaultApplicationArguments("ingest", "--region=it-cli", "--force"));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("Usage");
+    }
+
+    @Test
+    void ingestRejectsBlankRegion() {
+        PipelineCommand command = command();
+
+        command.run(new DefaultApplicationArguments("ingest", "--region="));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("Usage");
+    }
+
+    @Test
+    void ingestRejectsRepeatedRegion() {
+        PipelineCommand command = command();
+
+        command.run(new DefaultApplicationArguments("ingest", "--region=it-cli", "--region=it-cli"));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("Usage");
+    }
+
+    @Test
+    void ingestRejectsExtraPositional() {
+        PipelineCommand command = command();
+
+        command.run(new DefaultApplicationArguments("ingest", "foo", "--region=it-cli"));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("Usage");
+    }
+
+    @Test
     void buildGraphRejectsUnknownOption() {
         PipelineCommand command = command();
 
