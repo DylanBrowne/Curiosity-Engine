@@ -199,6 +199,14 @@ class WikidataPlaceParserTest {
     }
 
     @Test
+    void ignoresNonItemLinkTargets() {
+        String property = "{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P84\",\"datavalue\":{\"value\":{\"entity-type\":\"property\",\"id\":\"P31\"},\"type\":\"wikibase-entityid\"}},\"rank\":\"normal\"}";
+
+        assertThat(parsePlace(",\"P84\":[" + property + "," + item("P84", "Q2", "normal") + "]").links())
+                .containsExactly(new PlaceLink("P84", "Q2"));
+    }
+
+    @Test
     void noLinksWhenNoWhitelistedClaims() {
         assertThat(parsePlace("").links()).isEmpty();
     }
