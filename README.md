@@ -1,7 +1,16 @@
 # Curiosity-Engine
 
+[![build](https://github.com/DylanBrowne/Curiosity-Engine/actions/workflows/build.yml/badge.svg)](https://github.com/DylanBrowne/Curiosity-Engine/actions/workflows/build.yml)
+
 A discovery app that widens people's interests by showing unfamiliar places, culture, and knowledge
 as a web of connected discoveries, built on an open-data ingestion pipeline.
+
+**What's here today:** a Java 25 / Spring Boot batch pipeline that ingests Wikidata into PostgreSQL
+through layered `raw` → `staging` storage. Jobs are idempotent and safe to re-run, every run is
+logged, raw history is append-only and revision-aware, and bad records are rejected with a reason
+instead of failing the run. It is tested against real Postgres with Testcontainers and a fake
+Wikidata server. Its first live run loaded 8,279 Puget Sound places. Next up: a curated knowledge
+graph with PostGIS "nearby" links and quality gates that block bad data from being promoted.
 
 - Design: [`docs/superpowers/specs/2026-12-19-curiosity-engine-design.md`](docs/superpowers/specs/2026-12-19-curiosity-engine-design.md)
 - Architecture decisions: [`docs/adr/`](docs/adr/)
