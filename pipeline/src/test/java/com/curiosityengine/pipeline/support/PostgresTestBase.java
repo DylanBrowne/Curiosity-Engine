@@ -3,6 +3,7 @@ package com.curiosityengine.pipeline.support;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 
 /**
  * Base class for integration tests that need a real PostgreSQL.
@@ -20,8 +21,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @SpringBootTest(properties = "curiosity.cli.enabled=false")
 public abstract class PostgresTestBase {
 
+    /** Alpine PostGIS on Postgres 17; keep in sync with docker-compose.yml. */
+    private static final String IMAGE = "postgis/postgis:17-3.7-alpine";
+
     @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
+    static final PostgreSQLContainer POSTGRES =
+            new PostgreSQLContainer(DockerImageName.parse(IMAGE).asCompatibleSubstituteFor("postgres"));
 
     static {
         POSTGRES.start();

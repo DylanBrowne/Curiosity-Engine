@@ -26,4 +26,10 @@ class PipelineApplicationIT extends PostgresTestBase {
                 .single();
         assertThat(schemas).isEqualTo(3);
     }
+
+    @Test
+    void postgisIsAvailable() {
+        String version = jdbc.sql("select postgis_version()").query(String.class).single();
+        assertThat(version).isNotBlank();
+    }
 }

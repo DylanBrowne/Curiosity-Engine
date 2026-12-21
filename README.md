@@ -24,7 +24,7 @@ graph with PostGIS "nearby" links and quality gates that block bad data from bei
 
 ```bash
 cp .env.example .env        # optional; defaults match the app's local defaults
-docker compose up -d        # local Postgres on port 5432
+docker compose up -d        # local Postgres+PostGIS on port 5432 (re-run after pulling: the image changed in M2)
 ./gradlew build             # compiles and runs all tests (tests start their own Postgres)
 ```
 
