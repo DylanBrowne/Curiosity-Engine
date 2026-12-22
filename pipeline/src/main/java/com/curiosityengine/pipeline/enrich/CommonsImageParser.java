@@ -11,14 +11,15 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>Rules, in order:
  * <ol>
- *   <li>Page {@code missing}, or no {@code imageinfo} (for example a renamed file): {@code commons: file missing}.
+ *   <li>Page {@code missing}, no {@code imageinfo} (for example a renamed file), or no {@code url} /
+ *       {@code descriptionurl}: {@code commons: file missing}. Staging requires those URLs.
  *   <li>{@code License} code, lower-cased, not on the {@link LicensePolicy} allow-list (absent shows as
  *       {@code none}): {@code commons: license not allowed (<code>)}.
  *   <li>{@code AttributionRequired} is {@code "true"} and both {@code Artist} and {@code Credit} are blank
  *       as plain text: {@code commons: attribution missing}.
  * </ol>
  * {@code Artist} and {@code Credit} are stored as {@link AttributionText#toPlainText} output, blank as null.
- * The thumbnail falls back to the original URL if the API gave no thumbnail.
+ * The thumbnail falls back to the original URL, and the license name to the license code, if absent.
  */
 @Component
 public class CommonsImageParser {
@@ -50,15 +51,23 @@ public class CommonsImageParser {
         if (attributionRequired && artist == null && credit == null) {
             return new EnrichParse.Rejected<>("commons: attribution missing");
         }
-        String originalUrl = info.path("url").asString(null);
-        String thumbUrl = info.path("thumburl").asString(originalUrl);
+        String originalUrl = blankToNull(info.path("url").asString(null));
+        String descriptionUrl = blankToNull(info.path("descriptionurl").asString(null));
+        if (originalUrl == null || descriptionUrl == null) {
+            return new EnrichParse.Rejected<>("commons: file missing");
+        }
+        String thumbUrl = blankToNull(info.path("thumburl").asString(null));
+        if (thumbUrl == null) {
+            thumbUrl = originalUrl;
+        }
+        String licenseName = blankToNull(meta.path("LicenseShortName").path("value").asString(null));
         return new EnrichParse.Parsed<>(new ItemImage(
                 fileName,
                 thumbUrl,
                 originalUrl,
-                info.path("descriptionurl").asString(null),
+                descriptionUrl,
                 licenseCode,
-                blankToNull(meta.path("LicenseShortName").path("value").asString(null)),
+                licenseName == null ? licenseCode : licenseName,
                 blankToNull(meta.path("LicenseUrl").path("value").asString(null)),
                 attributionRequired,
                 artist,

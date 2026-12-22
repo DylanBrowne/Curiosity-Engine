@@ -140,4 +140,42 @@ class CommonsImageParserTest {
         assertThat(image.artist()).isNull();
         assertThat(image.credit()).isEqualTo("Own work");
     }
+
+    private void infoRemove(ObjectNode page, String field) {
+        ((ObjectNode) page.path("imageinfo").get(0)).remove(field);
+    }
+
+    @Test
+    void licenseNameFallsBackToCode() throws Exception {
+        ObjectNode page = spaceNeedle();
+        setMeta(meta(page), "LicenseShortName", "  ");
+
+        assertThat(parsed(page).licenseName()).isEqualTo("pd");
+    }
+
+    @Test
+    void missingOriginalUrlRejectedAsFileMissing() throws Exception {
+        ObjectNode page = spaceNeedle();
+        infoRemove(page, "url");
+
+        assertThat(parser.parse(FILE, page.toString())).isEqualTo(rejected("commons: file missing"));
+    }
+
+    @Test
+    void missingDescriptionUrlRejectedAsFileMissing() throws Exception {
+        ObjectNode page = spaceNeedle();
+        infoRemove(page, "descriptionurl");
+
+        assertThat(parser.parse(FILE, page.toString())).isEqualTo(rejected("commons: file missing"));
+    }
+
+    @Test
+    void thumbFallsBackToOriginalUrl() throws Exception {
+        ObjectNode page = spaceNeedle();
+        infoRemove(page, "thumburl");
+
+        ItemImage image = parsed(page);
+
+        assertThat(image.thumbUrl()).isNotBlank().isEqualTo(image.originalUrl());
+    }
 }

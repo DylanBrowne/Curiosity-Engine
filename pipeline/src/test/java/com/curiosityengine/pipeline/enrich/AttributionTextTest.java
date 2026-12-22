@@ -42,4 +42,16 @@ class AttributionTextTest {
     void nullStaysNull() {
         assertThat(AttributionText.toPlainText(null)).isNull();
     }
+
+    @Test
+    void tagsBecomeWordBreaks() {
+        assertThat(AttributionText.toPlainText("Jane<br>Doe")).isEqualTo("Jane Doe");
+        assertThat(AttributionText.toPlainText("<ul><li>A</li><li>B</li></ul>")).isEqualTo("A B");
+    }
+
+    @Test
+    void nulAndSurrogateEntitiesLeftAsIs() {
+        assertThat(AttributionText.toPlainText("a &#0; b")).isEqualTo("a &#0; b");
+        assertThat(AttributionText.toPlainText("a &#xD800; b")).isEqualTo("a &#xD800; b");
+    }
 }

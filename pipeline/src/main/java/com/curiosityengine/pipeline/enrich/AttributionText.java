@@ -17,7 +17,7 @@ public final class AttributionText {
     private AttributionText() {}
 
     /**
-     * Strips tags, decodes named ({@code &amp; &lt; &gt; &quot; &#39; &nbsp;}) and numeric entities,
+     * Replaces each tag with a space (so {@code <br>} and list items do not run words together),  decodes named ({@code &amp; &lt; &gt; &quot; &#39; &nbsp;}) and numeric entities,
      * collapses whitespace and trims. Tags go first, so an encoded {@code &lt;b&gt;} survives as text.
      * Returns null for null input.
      */
@@ -25,9 +25,14 @@ public final class AttributionText {
         if (html == null) {
             return null;
         }
-        String noTags = TAG.matcher(html).replaceAll("");
+        String noTags = TAG.matcher(html).replaceAll(" ");
         String decoded = ENTITY.matcher(noTags).replaceAll(AttributionText::decode);
         return WHITESPACE.matcher(decoded).replaceAll(" ").strip();
+    }
+
+    /** Valid, and neither NUL (rejected by PostgreSQL text) nor a lone surrogate. */
+    private static boolean isSafeCodePoint(int cp) {
+        return cp > 0 && Character.isValidCodePoint(cp) && !(cp >= 0xD800 && cp <= 0xDFFF);
     }
 
     private static String decode(MatchResult m) {
@@ -36,7 +41,7 @@ public final class AttributionText {
             text = NAMED.get(m.group(3));
         } else {
             int codePoint = m.group(1) != null ? Integer.parseInt(m.group(1)) : Integer.parseInt(m.group(2), 16);
-            text = Character.isValidCodePoint(codePoint) ? Character.toString(codePoint) : m.group(0);
+            text = isSafeCodePoint(codePoint) ? Character.toString(codePoint) : m.group(0);
         }
         return Matcher.quoteReplacement(text);
     }
