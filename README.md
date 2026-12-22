@@ -87,10 +87,12 @@ Before writing staging, `enrich` parses everything in memory and checks, per sou
 fails, the run is FAILED, **staging is left exactly as it was**, and the CLI exits `1`:
 
 ```
-Enrichment not written; blocked by: summary_count_drop: 1200 of 3900 (30%) < 80%
+Enrichment not written; blocked by: summary_count_drop (current=3900 next=1200 min=3120)
 ```
 
-Numbers are plain, and the percentage is rounded down. The same text is the run's `error_message`.
+The run's `error_message` in `ops.pipeline_runs` states the same failure as
+`summary_count_drop: 1200 of 3900 (30%) < 80%` (plain numbers, percentage rounded down; several
+failed checks are joined by `; `).
 The first run (nothing staged yet) always passes.
 
 Look at why first: query the run's `ops.rejected_record` rows (below), which are recorded even when the
