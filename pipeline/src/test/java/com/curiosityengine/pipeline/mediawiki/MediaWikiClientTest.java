@@ -19,10 +19,14 @@ import java.util.Map;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
+@ExtendWith(OutputCaptureExtension.class)
 class MediaWikiClientTest {
 
     private static final String WIKIPEDIA = "/wikipedia/api.php";
@@ -87,7 +91,7 @@ class MediaWikiClientTest {
         // Recorded: Commons normalizes "File:Space_Needle_2011-07-04.jpg" to spaces.
         server.on(COMMONS, r -> Response.ok(fixture("commons-files.json")));
 
-        List<FetchedPage> pages = client.commonsFiles(List.of("Space_Needle_2011-07-04.jpg"));
+        List<FetchedPage> pages = client.commonsFiles(List.of("Space_Needle_2011-07-04.jpg")).pages();
 
         assertThat(pages).singleElement().satisfies(page -> {
             assertThat(page.requestedTitle()).isEqualTo("Space_Needle_2011-07-04.jpg");
@@ -101,7 +105,7 @@ class MediaWikiClientTest {
     void nonAsciiTitleIsUtf8Encoded() {
         server.on(COMMONS, r -> Response.ok(fixture("commons-files.json")));
 
-        List<FetchedPage> pages = client.commonsFiles(List.of("Children’s Museum (2891578446).jpg"));
+        List<FetchedPage> pages = client.commonsFiles(List.of("Children’s Museum (2891578446).jpg")).pages();
 
         assertThat(server.requestsTo(COMMONS).getFirst().rawQuery()).contains("Children%E2%80%99s");
         assertThat(pages).extracting(FetchedPage::requestedTitle)
@@ -159,12 +163,50 @@ class MediaWikiClientTest {
     void missingFileReturnedWithMissingFlag() {
         server.on(COMMONS, r -> Response.ok(fixture("commons-files.json")));
 
-        List<FetchedPage> pages = client.commonsFiles(
+        CommonsBatch batch = client.commonsFiles(
                 List.of("Space_Needle_2011-07-04.jpg", "Nonexistent Xyzzy 12345.jpg"));
 
-        assertThat(pages).extracting(FetchedPage::requestedTitle)
+        // The missing page is still returned as received, so raw can store it.
+        assertThat(batch.pages()).extracting(FetchedPage::requestedTitle)
                 .containsExactly("Space_Needle_2011-07-04.jpg", "Nonexistent Xyzzy 12345.jpg");
-        assertThat(mapper.readTree(pages.get(1).json()).path("missing").asBoolean()).isTrue();
+        assertThat(mapper.readTree(batch.pages().get(1).json()).path("missing").asBoolean()).isTrue();
+        assertThat(batch.missing()).containsExactly("Nonexistent Xyzzy 12345.jpg");
+    }
+
+    @Test
+    void requestedFileAbsentFromResponseIsMissingNotThrown() {
+        server.on(COMMONS, r -> Response.ok(fixture("commons-files.json")));
+
+        CommonsBatch batch = client.commonsFiles(List.of("Space_Needle_2011-07-04.jpg", "Not In Response.jpg"));
+
+        // Nothing was received for the absent name, so there is no page to store for it.
+        assertThat(batch.pages()).extracting(FetchedPage::requestedTitle)
+                .containsExactly("Space_Needle_2011-07-04.jpg");
+        assertThat(batch.missing()).containsExactly("Not In Response.jpg");
+    }
+
+    @Test
+    void fileWithoutImageinfoIsMissing() {
+        server.on(COMMONS, r -> Response.ok("""
+                {"batchcomplete":true,"query":{"pages":[
+                  {"pageid":1,"ns":6,"title":"File:Renamed.jpg","lastrevid":5}]}}"""));
+
+        CommonsBatch batch = client.commonsFiles(List.of("Renamed.jpg"));
+
+        assertThat(batch.pages()).extracting(FetchedPage::requestedTitle).containsExactly("Renamed.jpg");
+        assertThat(batch.missing()).containsExactly("Renamed.jpg");
+    }
+
+    @Test
+    void warningsIn200AreLoggedNotThrown(CapturedOutput output) {
+        server.on(WIKIPEDIA, r -> Response.ok("""
+                {"batchcomplete":true,
+                 "warnings":{"extracts":{"warnings":"exlimit was too large, a maximum of 20 is allowed"}},
+                 "query":{"pages":[{"pageid":7,"ns":0,"title":"Space Needle","lastrevid":12}]}}"""));
+
+        assertThat(client.wikipediaRevisions(List.of("Space Needle"))).containsExactly(entry("Space Needle", 12L));
+        assertThat(output).containsOnlyOnce("exlimit was too large");
+        assertThat(output).contains("WARN");
     }
 
     @Test

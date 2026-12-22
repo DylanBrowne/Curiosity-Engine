@@ -178,4 +178,47 @@ class CommonsImageParserTest {
 
         assertThat(image.thumbUrl()).isNotBlank().isEqualTo(image.originalUrl());
     }
+
+    @Test
+    void noBreakSpaceOnlyArtistIsBlank() throws Exception {
+        ObjectNode page = spaceNeedle();
+        setMeta(meta(page), "AttributionRequired", "true");
+        setMeta(meta(page), "Artist", "\u00A0");
+        meta(page).remove("Credit");
+
+        assertThat(parser.parse(FILE, page.toString())).isEqualTo(rejected("commons: attribution missing"));
+    }
+
+    @Test
+    void nonHttpLicenseUrlDroppedImageKept() throws Exception {
+        ObjectNode page = spaceNeedle();
+        setMeta(meta(page), "LicenseUrl", "javascript:alert(1)");
+
+        assertThat(parsed(page).licenseUrl()).isNull();
+    }
+
+    @Test
+    void httpAndProtocolRelativeUrlsAccepted() throws Exception {
+        ObjectNode page = spaceNeedle();
+        setMeta(meta(page), "LicenseUrl", "//creativecommons.org/publicdomain/mark/1.0/");
+        ((ObjectNode) page.path("imageinfo").get(0)).put("thumburl", "http://upload.example/thumb.jpg");
+
+        ItemImage image = parsed(page);
+
+        assertThat(image.licenseUrl()).isEqualTo("//creativecommons.org/publicdomain/mark/1.0/");
+        assertThat(image.thumbUrl()).isEqualTo("http://upload.example/thumb.jpg");
+    }
+
+    @Test
+    void nonHttpImageUrlsRejected() throws Exception {
+        for (String field : List.of("thumburl", "url", "descriptionurl")) {
+            for (String bad : List.of("javascript:alert(1)", "data:image/png;base64,AAAA", "ftp://x/y.jpg", "upload/x.jpg")) {
+                ObjectNode page = spaceNeedle();
+                ((ObjectNode) page.path("imageinfo").get(0)).put(field, bad);
+
+                assertThat(parser.parse(FILE, page.toString())).as("%s = %s", field, bad)
+                        .isEqualTo(rejected("commons: bad url"));
+            }
+        }
+    }
 }

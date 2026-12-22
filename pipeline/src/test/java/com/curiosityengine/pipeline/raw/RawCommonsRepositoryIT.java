@@ -46,6 +46,25 @@ class RawCommonsRepositoryIT extends PostgresTestBase {
     }
 
     @Test
+    void touchedOnlyChangeNotStoredTwice() {
+        assertThat(raw.insertIfNew(touchedFile(fileName, "2026-09-30T13:41:15Z", "cc-by-sa-4.0"), runId)).isTrue();
+
+        // page_touched moves on purges and template cascades without any change we would display.
+        assertThat(raw.insertIfNew(touchedFile(fileName, "2026-12-01T08:00:00Z", "cc-by-sa-4.0"), runId)).isFalse();
+        assertThat(rowCount()).isEqualTo(1);
+        // The payload is still stored exactly as received, touched included.
+        assertThat(raw.latestPayloads(List.of(fileName)).get(fileName)).contains("\"touched\": \"2026-09-30T13:41:15Z\"");
+    }
+
+    @Test
+    void extmetadataChangeWithSameRevisionAddsRow() {
+        raw.insertIfNew(touchedFile(fileName, "2026-09-30T13:41:15Z", "cc-by-sa-4.0"), runId);
+
+        assertThat(raw.insertIfNew(touchedFile(fileName, "2026-12-01T08:00:00Z", "cc-by-4.0"), runId)).isTrue();
+        assertThat(rowCount()).isEqualTo(2);
+    }
+
+    @Test
     void latestPayloadPrefersHighestRevision() {
         raw.insertIfNew(file(fileName, 9, "cc-by-sa-4.0"), runId);
         raw.insertIfNew(file(fileName, 3, "cc-by-sa-4.0"), runId);
@@ -80,6 +99,13 @@ class RawCommonsRepositoryIT extends PostgresTestBase {
     private int rowCount() {
         return jdbc.sql("select count(*) from raw.commons_file where file_name = :f")
                 .param("f", fileName).query(Integer.class).single();
+    }
+
+    private static FetchedPage touchedFile(String name, String touched, String license) {
+        return new FetchedPage(name, "https://commons.wikimedia.org/w/api.php?titles=x",
+                "{\"title\":\"File:" + name + "\",\"imageinfo\":[{\"extmetadata\":{\"License\":{\"value\":\""
+                        + license + "\"}}}],\"touched\":\"" + touched + "\",\"lastrevid\":7}",
+                Instant.now());
     }
 
     private static FetchedPage file(String name, long revision, String license) {

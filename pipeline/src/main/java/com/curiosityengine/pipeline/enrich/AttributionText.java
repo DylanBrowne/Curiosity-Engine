@@ -10,7 +10,7 @@ public final class AttributionText {
 
     private static final Pattern TAG = Pattern.compile("<[^>]*>");
     private static final Pattern ENTITY = Pattern.compile("&(?:#(\\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|(amp|lt|gt|quot|nbsp));");
-    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+    private static final Pattern WHITESPACE = Pattern.compile("[\\s\\u00A0]+");
     private static final Map<String, String> NAMED =
             Map.of("amp", "&", "lt", "<", "gt", ">", "quot", "\"", "nbsp", " ");
 
@@ -18,7 +18,8 @@ public final class AttributionText {
 
     /**
      * Replaces each tag with a space (so {@code <br>} and list items do not run words together),  decodes named ({@code &amp; &lt; &gt; &quot; &#39; &nbsp;}) and numeric entities,
-     * collapses whitespace and trims. Tags go first, so an encoded {@code &lt;b&gt;} survives as text.
+     * collapses whitespace (including the no-break space U+00A0, which {@code \s} and
+     * {@link String#isBlank()} do not treat as whitespace) and trims, so NBSP-only input becomes empty. Tags go first, so an encoded {@code &lt;b&gt;} survives as text.
      * Returns null for null input.
      */
     public static String toPlainText(String html) {

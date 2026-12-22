@@ -16,8 +16,12 @@ import tools.jackson.databind.ObjectMapper;
  *   <li>{@code License} code, lower-cased, not on the {@link LicensePolicy} allow-list (absent shows as
  *       {@code none}): {@code commons: license not allowed (<code>)}.
  *   <li>{@code AttributionRequired} is {@code "true"} and both {@code Artist} and {@code Credit} are blank
- *       as plain text: {@code commons: attribution missing}.
+ *       as plain text (no-break spaces count as blank): {@code commons: attribution missing}.
+ *   <li>A thumbnail, original or description URL that is not {@code http://}, {@code https://} or
+ *       protocol-relative {@code //}: {@code commons: bad url}. These become {@code src}/{@code href}.
  * </ol>
+ * A {@code LicenseUrl} with any other scheme is dropped (null) and the image kept: it comes from
+ * community-editable templates and is optional.
  * {@code Artist} and {@code Credit} are stored as {@link AttributionText#toPlainText} output, blank as null.
  * The thumbnail falls back to the original URL, and the license name to the license code, if absent.
  */
@@ -60,6 +64,10 @@ public class CommonsImageParser {
         if (thumbUrl == null) {
             thumbUrl = originalUrl;
         }
+        if (!isWebUrl(originalUrl) || !isWebUrl(descriptionUrl) || !isWebUrl(thumbUrl)) {
+            return new EnrichParse.Rejected<>("commons: bad url");
+        }
+        String licenseUrl = blankToNull(meta.path("LicenseUrl").path("value").asString(null));
         String licenseName = blankToNull(meta.path("LicenseShortName").path("value").asString(null));
         return new EnrichParse.Parsed<>(new ItemImage(
                 fileName,
@@ -68,10 +76,17 @@ public class CommonsImageParser {
                 descriptionUrl,
                 licenseCode,
                 licenseName == null ? licenseCode : licenseName,
-                blankToNull(meta.path("LicenseUrl").path("value").asString(null)),
+                isWebUrl(licenseUrl) ? licenseUrl : null,
                 attributionRequired,
                 artist,
                 credit));
+    }
+
+    /** {@code http://}, {@code https://} (scheme case-insensitive) or protocol-relative {@code //}; null is not. */
+    private static boolean isWebUrl(String url) {
+        return url != null && (url.startsWith("//")
+                || url.regionMatches(true, 0, "https://", 0, 8)
+                || url.regionMatches(true, 0, "http://", 0, 7));
     }
 
     private static String blankToNull(String s) {

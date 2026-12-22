@@ -54,4 +54,11 @@ class AttributionTextTest {
         assertThat(AttributionText.toPlainText("a &#0; b")).isEqualTo("a &#0; b");
         assertThat(AttributionText.toPlainText("a &#xD800; b")).isEqualTo("a &#xD800; b");
     }
+
+    @Test
+    void literalNoBreakSpaceCollapsesLikeWhitespace() {
+        assertThat(AttributionText.toPlainText("Jane\u00A0\u00A0Doe")).isEqualTo("Jane Doe");
+        assertThat(AttributionText.toPlainText("\u00A0")).isEmpty();
+        assertThat(AttributionText.toPlainText(" \u00A0&nbsp;&#160;<br>\u00A0")).isEmpty();
+    }
 }

@@ -10,9 +10,13 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -44,6 +48,7 @@ public class MediaWikiClient {
     /** Files per Commons {@code imageinfo} request: the API's {@code titles} limit. */
     public static final int FILE_BATCH = 50;
 
+    private static final Logger log = LoggerFactory.getLogger(MediaWikiClient.class);
     private static final String FILE_PREFIX = "File:";
     private static final String METADATA_KEYS =
             "License|LicenseShortName|LicenseUrl|Artist|Credit|AttributionRequired|UsageTerms";
@@ -110,13 +115,13 @@ public class MediaWikiClient {
 
     /**
      * Returns the image URLs and license metadata of each requested Commons file, given by name
-     * without the {@code File:} prefix. Every requested name gets a page, in request order,
-     * including missing files, whose JSON carries {@code "missing": true}, so callers can record why
-     * an item has no image.
-     *
-     * @throws UpstreamException if the response has no page for a requested name
+     * without the {@code File:} prefix. Every page the response holds for a requested name is
+     * returned, in request order, including missing files, whose JSON carries {@code "missing": true}.
+     * Names with no usable file in this response are also listed in {@link CommonsBatch#missing()}:
+     * a missing or invalid page, a page without {@code imageinfo}, or no page at all. A name with no
+     * page is reported, not thrown, so one odd file name cannot fail every run.
      */
-    public List<FetchedPage> commonsFiles(List<String> fileNames) {
+    public CommonsBatch commonsFiles(List<String> fileNames) {
         checkBatch(fileNames, FILE_BATCH);
         QueryResult result = query(commons.apiUrl(), Map.of(
                 "prop", "imageinfo|info",
@@ -125,14 +130,21 @@ public class MediaWikiClient {
                 "iiextmetadatafilter", METADATA_KEYS,
                 "titles", fileNames.stream().map(name -> FILE_PREFIX + name).collect(Collectors.joining("|"))));
         List<FetchedPage> pages = new ArrayList<>();
+        Set<String> missing = new LinkedHashSet<>();
         for (String name : fileNames) {
             ObjectNode page = result.pageFor(FILE_PREFIX + name);
             if (page == null) {
-                throw new UpstreamException(result.uri(), 200, "no page for requested file " + name, null);
+                log.warn("Commons response from {} has no page for requested file {}; treating it as missing",
+                        result.uri(), name);
+                missing.add(name);
+                continue;
+            }
+            if (!exists(page) || !page.path("imageinfo").path(0).isObject()) {
+                missing.add(name);
             }
             pages.add(new FetchedPage(name, result.sourceUrl(), mapper.writeValueAsString(page), result.fetchedAt()));
         }
-        return pages;
+        return new CommonsBatch(pages, missing);
     }
 
     /**
@@ -141,7 +153,7 @@ public class MediaWikiClient {
      * response has none. Pages from all responses are merged by title.
      *
      * @throws UpstreamException if a 200 response carries {@code error} or lacks {@code query.pages},
-     *     or if the API returns the same continuation twice
+     *     or if the API returns the same continuation twice; {@code warnings} are logged, not thrown
      */
     private QueryResult query(String apiUrl, Map<String, String> params) {
         Map<String, String> base = new HashMap<>(params);
@@ -168,6 +180,11 @@ public class MediaWikiClient {
                 JsonNode error = root.path("error");
                 throw new UpstreamException(uri, 200, "API error %s: %s".formatted(
                         error.path("code").asString("no query.pages in response"), error.path("info").asString("")), null);
+            }
+            // Warnings do not fail the request, but can mean the API quietly did less than asked
+            // (for example a lowered exlimit).
+            if (root.has("warnings")) {
+                log.warn("MediaWiki warnings from {}: {}", uri, root.path("warnings"));
             }
             JsonNode query = root.path("query");
             for (JsonNode page : query.path("pages")) {

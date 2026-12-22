@@ -14,9 +14,11 @@ import com.curiosityengine.pipeline.wikidata.FakeWikidataServer.Response;
 import com.curiosityengine.pipeline.wikidata.UpstreamException;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +51,8 @@ class EnrichJobIT extends PostgresTestBase {
     /** Commons files by name, valued by their License code. Absent means missing. */
     static final Map<String, String> FILES = new ConcurrentHashMap<>();
     static final AtomicBoolean DOWN = new AtomicBoolean();
+    /** Titles the revision check still finds but the extracts response leaves out (deleted in between). */
+    static final Set<String> VANISHED = ConcurrentHashMap.newKeySet();
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -80,6 +84,7 @@ class EnrichJobIT extends PostgresTestBase {
         suffix = " " + UUID.randomUUID();
         ARTICLES.clear();
         FILES.clear();
+        VANISHED.clear();
         DOWN.set(false);
         SERVER.on(WIKIPEDIA, EnrichJobIT::wikipedia);
         SERVER.on(COMMONS, EnrichJobIT::commons);
@@ -305,6 +310,46 @@ class EnrichJobIT extends PostgresTestBase {
                 .isEqualTo(imagesBefore);
     }
 
+    @Test
+    void deletedFileDropsImageOnNextRun() {
+        String file = "Deleted" + suffix + ".jpg";
+        fx.place("Q900", 1, 1, fixtureRun);
+        fx.imageFile("Q900", file);
+        FILES.put(file, "pd");
+        job.run(false);
+        assertThat(staged.imageCount()).isEqualTo(1);
+        // Commons deletes the file; its missing page has no lastrevid, unlike the stored present one.
+        FILES.remove(file);
+
+        // 1 -> 0 images trips the drop guard (EnrichJobDropGuardIT); accept it to test the deletion.
+        EnrichResult result = job.run(true);
+
+        assertThat(jdbc.sql("select count(*) from staging.item_image where qid = 'Q900'").query(Integer.class).single())
+                .isZero();
+        assertThat(rejections(result.runId())).containsExactly(tuple("commons", "Q900", "commons: file missing"));
+        // Raw still records what this run received: the missing page.
+        assertThat(rawCount("raw.commons_file", "file_name", file)).isEqualTo(2);
+    }
+
+    @Test
+    void pageVanishedBetweenCheckAndFetchIsRejectedNotParsedFromOlderRow() {
+        String title = "Vanishing" + suffix;
+        fx.place("Q910", 1, 1, fixtureRun);
+        fx.wikipediaTitle("Q910", title);
+        ARTICLES.put(title, new Article(91, 910, "Q910", "Here for now."));
+        job.run(false);
+        assertThat(staged.summaryCount()).isEqualTo(1);
+        // A new revision is seen by the check, then the page is deleted before the extracts request.
+        ARTICLES.put(title, new Article(91, 911, "Q910", "Never fetched."));
+        VANISHED.add(title);
+
+        // 1 -> 0 summaries trips the drop guard; accept it to test the rejection.
+        EnrichResult result = job.run(true);
+
+        assertThat(staged.summaryCount()).isZero();
+        assertThat(rejections(result.runId())).containsExactly(tuple("wikipedia", "Q910", "wikipedia: page missing"));
+    }
+
     // --- fake MediaWiki -------------------------------------------------------------------------
 
     private static Response wikipedia(Request request) {
@@ -316,6 +361,9 @@ class EnrichJobIT extends PostgresTestBase {
         ArrayNode pages = root.putObject("query").putArray("pages");
         for (String title : request.query().get("titles").split("\\|")) {
             Article article = ARTICLES.get(title);
+            if (extracts && VANISHED.contains(title)) {
+                continue;
+            }
             ObjectNode page = pages.addObject();
             if (article == null) {
                 page.put("ns", 0).put("title", title).put("missing", true);
@@ -367,6 +415,13 @@ class EnrichJobIT extends PostgresTestBase {
     private List<Request> requestsSinceStart() {
         List<Request> all = SERVER.requests();
         return all.subList(requestsAtStart, all.size());
+    }
+
+    private List<Tuple> rejections(long runId) {
+        return jdbc.sql("select source, qid, reason from ops.rejected_record where run_id = :r order by source")
+                .param("r", runId)
+                .query((rs, n) -> tuple(rs.getString("source"), rs.getString("qid"), rs.getString("reason")))
+                .list();
     }
 
     private Map<String, Object> summary(String qid) {

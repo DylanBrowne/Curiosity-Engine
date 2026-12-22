@@ -4,6 +4,7 @@ import com.curiosityengine.pipeline.enrich.DropGuard.DropCheck;
 import com.curiosityengine.pipeline.graph.QualityCheckRepository;
 import com.curiosityengine.pipeline.graph.QualityCheckResult;
 import com.curiosityengine.pipeline.ingest.IngestRegionJob;
+import com.curiosityengine.pipeline.mediawiki.CommonsBatch;
 import com.curiosityengine.pipeline.mediawiki.FetchedPage;
 import com.curiosityengine.pipeline.mediawiki.MediaWikiClient;
 import com.curiosityengine.pipeline.raw.RawCommonsRepository;
@@ -18,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -29,6 +31,7 @@ import org.springframework.stereotype.Component;
  * <p>Flow: record run start; load the targets; Wikipedia: check every title's current revision,
  * fetch only the extracts that are new or changed, store them in raw; Commons: fetch the metadata
  * of every distinct file (it has no cheap revision check) and let raw drop identical payloads;
+ * titles and files this run found missing are rejected without consulting raw;
  * <b>parse</b> every target's latest raw payload in memory; run the {@link DropGuard}; <b>write</b>
  * staging; record success.
  *
@@ -100,10 +103,10 @@ public class EnrichJob {
             log.info("Run {}: {} Wikipedia targets, {} image targets", runId, summaryTargets.size(), imageTargets.size());
 
             Set<String> missingTitles = fetchWikipedia(distinctKeys(summaryTargets), runId, counter);
-            fetchCommons(distinctKeys(imageTargets), runId, counter);
+            Set<String> missingFiles = fetchCommons(distinctKeys(imageTargets), runId, counter);
 
             Derived<WikipediaSummary> summaries = parseSummaries(summaryTargets, missingTitles);
-            Derived<ItemImage> images = parseImages(imageTargets);
+            Derived<ItemImage> images = parseImages(imageTargets, missingFiles);
             log.info("Run {}: parsed {} summaries ({} rejected), {} images ({} rejected)", runId,
                     summaries.parsed().size(), summaries.rejected().size(),
                     images.parsed().size(), images.rejected().size());
@@ -113,7 +116,9 @@ public class EnrichJob {
                     new DropCheck(DropGuard.IMAGE_COUNT_DROP, staging.imageCount(), images.parsed().size()));
             List<QualityCheckResult> checks = drops.stream().map(d -> DropGuard.check(d, acceptDrop)).toList();
             qualityChecks.saveAll(runId, checks);
-            List<DropCheck> failed = drops.stream().filter(d -> !DropGuard.check(d, acceptDrop).passed()).toList();
+            Set<String> failedNames = checks.stream().filter(c -> !c.passed()).map(QualityCheckResult::name)
+                    .collect(Collectors.toSet());
+            List<DropCheck> failed = drops.stream().filter(d -> failedNames.contains(d.name())).toList();
             if (!failed.isEmpty()) {
                 guardMessage = DropGuard.failureMessage(failed);
                 return stopByGuard(runId, guardMessage, checks, summaries, images, counter);
@@ -141,7 +146,9 @@ public class EnrichJob {
     /**
      * Checks every title's revision and stores the extracts of the new or changed ones in raw.
      *
-     * @return the titles the revision check did not find (missing or invalid pages); they are not fetched
+     * @return the titles to reject as missing: those the revision check did not find (missing or
+     *     invalid pages; they are not fetched), plus those the extracts response then left out (deleted
+     *     between check and fetch)
      */
     private Set<String> fetchWikipedia(List<String> titles, long runId, Counter counter) {
         Map<String, Long> upstream = new LinkedHashMap<>();
@@ -161,33 +168,47 @@ public class EnrichJob {
                 titles.size(), missing.size());
         for (List<String> batch : batches(toFetch, MediaWikiClient.EXTRACT_BATCH)) {
             counter.fetched += batch.size();
+            Set<String> unanswered = new HashSet<>(batch);
             for (FetchedPage page : mediaWiki.wikipediaExtracts(batch)) {
+                unanswered.remove(page.requestedTitle());
                 if (rawWikipedia.insertIfNew(page, runId)) {
                     counter.rawInserted++;
                 }
+            }
+            if (!unanswered.isEmpty()) {
+                log.warn("Run {}: {} pages vanished between revision check and fetch: {}", runId, unanswered.size(),
+                        unanswered);
+                missing.addAll(unanswered);
             }
         }
         return missing;
     }
 
-    /** Fetches every file's metadata; raw keeps only payloads it has not seen. */
-    private void fetchCommons(List<String> fileNames, long runId, Counter counter) {
+    /**
+     * Fetches every file's metadata; raw keeps only payloads it has not seen.
+     *
+     * @return the file names with no usable file in this run's response (see {@link CommonsBatch#missing()})
+     */
+    private Set<String> fetchCommons(List<String> fileNames, long runId, Counter counter) {
+        Set<String> missing = new HashSet<>();
         for (List<String> batch : batches(fileNames, MediaWikiClient.FILE_BATCH)) {
             counter.fetched += batch.size();
-            for (FetchedPage page : mediaWiki.commonsFiles(batch)) {
+            CommonsBatch fetched = mediaWiki.commonsFiles(batch);
+            for (FetchedPage page : fetched.pages()) {
                 if (rawCommons.insertIfNew(page, runId)) {
                     counter.rawInserted++;
                 }
             }
+            missing.addAll(fetched.missing());
         }
-        log.info("Run {}: fetched metadata of {} Commons files", runId, fileNames.size());
+        log.info("Run {}: fetched metadata of {} Commons files, {} missing", runId, fileNames.size(), missing.size());
+        return missing;
     }
 
     /**
-     * Parses each target's latest raw page, in memory only. A title the revision check did not find
-     * is rejected as missing without looking at raw: an older stored copy must not outlive the page.
-     * A title found by the check but with no raw row vanished between check and fetch; it is
-     * rejected the same way.
+     * Parses each target's latest raw page, in memory only. A title in {@code missingTitles} (not found
+     * by the revision check, or left out of the extracts response) is rejected as missing without
+     * looking at raw: an older stored copy must not outlive the page.
      */
     private Derived<WikipediaSummary> parseSummaries(List<Target> summaryTargets, Set<String> missingTitles) {
         List<Target> present = summaryTargets.stream().filter(t -> !missingTitles.contains(t.key())).toList();
@@ -202,12 +223,17 @@ public class EnrichJob {
         return derived;
     }
 
-    /** Parses each target's latest raw file metadata, in memory only. Several targets may share a file. */
-    private Derived<ItemImage> parseImages(List<Target> imageTargets) {
-        Map<String, String> payloads = rawCommons.latestPayloads(distinctKeys(imageTargets));
+    /**
+     * Parses each target's latest raw file metadata, in memory only. Several targets may share a file.
+     * A file this run found missing is rejected without looking at raw, as for Wikipedia: its missing
+     * page has no {@code lastrevid}, so raw ordering would otherwise prefer the older present copy.
+     */
+    private Derived<ItemImage> parseImages(List<Target> imageTargets, Set<String> missingFiles) {
+        List<Target> present = imageTargets.stream().filter(t -> !missingFiles.contains(t.key())).toList();
+        Map<String, String> payloads = rawCommons.latestPayloads(distinctKeys(present));
         Derived<ItemImage> derived = new Derived<>(new LinkedHashMap<>(), new LinkedHashMap<>());
         for (Target target : imageTargets) {
-            String payload = payloads.get(target.key());
+            String payload = missingFiles.contains(target.key()) ? null : payloads.get(target.key());
             derived.add(target.qid(), payload == null
                     ? new EnrichParse.Rejected<>(FILE_MISSING)
                     : imageParser.parse(target.key(), payload));

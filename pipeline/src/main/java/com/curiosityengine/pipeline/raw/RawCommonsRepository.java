@@ -9,10 +9,19 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
-/** Append-only store of Commons file metadata exactly as received ({@code raw.commons_file}). */
+/**
+ * Append-only store of Commons file metadata exactly as received ({@code raw.commons_file}).
+ *
+ * <p>The dedupe hash covers the page JSON <em>without</em> {@code touched} (page_touched): it moves on
+ * purges, links updates and template cascades with no change to what we display, and would otherwise
+ * add a row per bump. The stored payload keeps {@code touched}; {@code lastrevid} still marks revisions.
+ */
 @Repository
 public class RawCommonsRepository {
+
+    private static final String TOUCHED = "touched";
 
     private final JdbcClient jdbc;
     private final ObjectMapper mapper;
@@ -36,7 +45,7 @@ public class RawCommonsRepository {
                 on conflict (file_name, payload_sha256) do nothing""")
                 .param("name", page.requestedTitle())
                 .param("payload", page.json())
-                .param("sha", Hashing.sha256(page.json()))
+                .param("sha", Hashing.sha256(stableJson(page.json())))
                 .param("url", page.sourceUrl())
                 .param("license", license(page.json()))
                 .param("fetchedAt", Timestamp.from(page.fetchedAt()))
@@ -68,6 +77,16 @@ public class RawCommonsRepository {
                 })
                 .list();
         return payloads;
+    }
+
+    /** The page JSON with the volatile {@code touched} field removed, for hashing only. */
+    private String stableJson(String json) {
+        JsonNode page = mapper.readTree(json);
+        if (page instanceof ObjectNode object && object.has(TOUCHED)) {
+            object.remove(TOUCHED);
+            return mapper.writeValueAsString(object);
+        }
+        return json;
     }
 
     /** The {@code License} code from {@code imageinfo[0].extmetadata}, or null if the payload has none. */
