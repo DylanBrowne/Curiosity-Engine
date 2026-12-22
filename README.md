@@ -65,6 +65,37 @@ First live run (2026-12-19, Puget Sound, 42 tiles): 8,279 items stored in raw an
 0 skipped, 3 min 28 s. An immediate re-run stored 0 new raw rows and changed 0 staged rows; it took
 just as long because M1 re-fetched every item (M1 history; M2 ingest is incremental).
 
+M2 live runs (2026-12-22, Puget Sound):
+
+| Run | Result |
+|---|---|
+| First M2 ingest | 1 min 11 s. Places stored by M1 were not re-fetched, because their revisions were unchanged. 488 neighbor items were fetched and 458 topics staged. 26 places were rejected as `outside region`. |
+| Unchanged re-run | 57 s, with 0 entity fetches and 0 new raw rows. Most of that time is the 42 polite SPARQL tile queries. |
+| `build-graph` | 2.2 s. Both blocking checks passed. |
+
+The graph from that build:
+- **Items:** 8,253 places and 458 topics.
+- **Nearby edges:** 45,004.
+- **Property edges** (1,444 links, 0 unresolved):
+
+  | Edge type | Count |
+  |---|---|
+  | `part_of` | 534 |
+  | `architect` | 271 |
+  | `architectural_style` | 267 |
+  | `named_after` | 265 |
+  | `creator` | 50 |
+  | `genre` | 43 |
+  | `commemorates` | 7 |
+  | `main_subject` | 7 |
+
+- **Warnings:** 528 places (6.4%) have no edges, a warning only. No topic exceeds the hub threshold of 200 links.
+- **Spot check, the Space Needle (Q5317):**
+  - 8 `nearby` edges, from SkyCity at 23 m to MoPOP at 128 m;
+  - `architect` → John Graham & Company;
+  - `architectural_style` → Googie;
+  - `part_of` → Seattle Center.
+
 Inspect the results:
 
 ```sql
