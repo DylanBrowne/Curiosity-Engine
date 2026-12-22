@@ -12,7 +12,7 @@ import org.springframework.boot.context.properties.source.MapConfigurationProper
 class EnrichPropertiesTest {
 
     @Test
-    void defaultsBindAsFourIntactRegexes() {
+    void defaultsBindIntactRegexesAndShortNameMappings() {
         // The regexes contain commas ({2,}); they must not be split into extra list elements.
         EnrichProperties properties = new Binder(new MapConfigurationPropertySource(Map.of()))
                 .bindOrCreate("curiosity.enrich", EnrichProperties.class);
@@ -22,16 +22,29 @@ class EnrichPropertiesTest {
                 "^pd$",
                 "^cc0$",
                 "^cc-by-\\d+(\\.\\d+)?(-[a-z]{2,})?$",
-                "^cc-by-sa-\\d+(\\.\\d+)?(-[a-z]{2,})?$");
+                "^cc-by-sa-\\d+(\\.\\d+)?(-[a-z]{2,})?$",
+                "^fal$",
+                "^attribution$");
+        assertThat(properties.licenseCodesByShortName()).containsExactly("FAL=fal", "Attribution=attribution");
+    }
+
+    @Test
+    void rejectsMalformedShortNameMapping() {
+        assertThatThrownBy(() -> new EnrichProperties(800, List.of("^pd$"), List.of("FAL")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new EnrichProperties(800, List.of("^pd$"), List.of("=fal")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new EnrichProperties(800, List.of("^pd$"), List.of("FAL= ")))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void rejectsNonPositiveThumbWidthAndEmptyAllowList() {
-        assertThatThrownBy(() -> new EnrichProperties(0, List.of("^pd$")))
+        assertThatThrownBy(() -> new EnrichProperties(0, List.of("^pd$"), List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new EnrichProperties(800, List.of()))
+        assertThatThrownBy(() -> new EnrichProperties(800, List.of(), List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new EnrichProperties(800, null))
+        assertThatThrownBy(() -> new EnrichProperties(800, null, List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

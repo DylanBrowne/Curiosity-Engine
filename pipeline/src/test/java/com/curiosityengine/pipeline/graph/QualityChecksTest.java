@@ -15,7 +15,7 @@ class QualityChecksTest {
 
     /** The default allow-list (PD, CC0, CC BY, CC BY-SA, ported versions included). */
     private final LicensePolicy policy = new LicensePolicy(new EnrichProperties(800, List.of(
-            "^pd$", "^cc0$", "^cc-by-\\d+(\\.\\d+)?(-[a-z]{2,})?$", "^cc-by-sa-\\d+(\\.\\d+)?(-[a-z]{2,})?$")));
+            "^pd$", "^cc0$", "^cc-by-\\d+(\\.\\d+)?(-[a-z]{2,})?$", "^cc-by-sa-\\d+(\\.\\d+)?(-[a-z]{2,})?$"), List.of()));
 
     @Test
     void dropPassesOnFirstBuild() {

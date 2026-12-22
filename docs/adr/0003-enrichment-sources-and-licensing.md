@@ -55,6 +55,16 @@ allow-list (`curiosity.enrich.allowed-image-licenses`). The default is `pd`, `cc
 and `cc-by-sa-<version>` families, with an optional port suffix such as `-de`. Wikipedia text is always
 `CC-BY-SA-4.0`.
 
+Amendment (Dylan, 2026-12-22, after the first live run): 20 images had no `License` code at all, only
+a `LicenseShortName`. Dylan admitted the Free Art License (`FAL`) and Commons' `{{Attribution}}`
+license, and kept GFDL out (it requires the full license text to travel with the image). The
+mechanism is an explicit map, `curiosity.enrich.license-codes-by-short-name` (default `FAL=fal`,
+`Attribution=attribution`), consulted only when the code is absent; the mapped code must still pass
+the allow-list, which gains `^fal$` and `^attribution$`. Images licensed this way always require
+attribution: `{{Attribution}}` files arrive without the `AttributionRequired` flag, though credit is
+that license's one condition. A rule that derives codes from any name was rejected: it would turn
+"CC BY-SA 3.0 IGO" into `cc-by-sa-3.0-igo`, which the CC BY-SA pattern would silently admit.
+
 | | Option | Trade-off |
 |---|---|---|
 | **A (chosen)** | Allow-list; everything else rejected with `commons: license not allowed (<code>)` | An unfamiliar license is never shown by accident. Costs nothing on the 50-file sample, which was all allowed. |

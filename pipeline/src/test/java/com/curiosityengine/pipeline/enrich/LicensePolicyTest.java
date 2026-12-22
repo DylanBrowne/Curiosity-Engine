@@ -13,7 +13,7 @@ class LicensePolicyTest {
                     "^pd$",
                     "^cc0$",
                     "^cc-by-\\d+(\\.\\d+)?(-[a-z]{2,})?$",
-                    "^cc-by-sa-\\d+(\\.\\d+)?(-[a-z]{2,})?$")));
+                    "^cc-by-sa-\\d+(\\.\\d+)?(-[a-z]{2,})?$"), List.of()));
 
     @Test
     void licensePolicyTable() {

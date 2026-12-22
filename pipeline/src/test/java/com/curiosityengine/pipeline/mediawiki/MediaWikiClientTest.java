@@ -40,7 +40,7 @@ class MediaWikiClientTest {
             new HttpFetcher(new HttpProperties("TestAgent/1.0 (test)", 0, 3)),
             new WikipediaProperties(server.uri(WIKIPEDIA).toString()),
             new CommonsProperties(server.uri(COMMONS).toString()),
-            new EnrichProperties(640, List.of("^pd$")),
+            new EnrichProperties(640, List.of("^pd$"), List.of()),
             mapper);
 
     @AfterEach

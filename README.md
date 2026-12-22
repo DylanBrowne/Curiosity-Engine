@@ -80,7 +80,8 @@ and deduplicated in raw), and staging is re-derived from raw.
 and linked topic that has them. Wikipedia is incremental by revision: an unchanged re-run fetches no
 extracts. Commons is fetched each run and raw drops identical payloads. Every summary is
 CC-BY-SA-4.0. An image is kept only if its license is on the allow-list
-(`curiosity.enrich.allowed-image-licenses`) and its required attribution is present; otherwise it
+(`curiosity.enrich.allowed-image-licenses`: public domain, CC0, CC BY, CC BY-SA, the Free Art
+License and Commons' "Attribution"; not GFDL) and its required attribution is present; otherwise it
 is rejected with a reason.
 
 Before writing staging, `enrich` parses everything in memory and checks, per source, that at least
@@ -153,7 +154,9 @@ topics have a summary 79.5% (364 / 458) and an image 53.5% (245). Image licenses
 (1,148), CC BY-SA 4.0 (788), public domain (560), CC BY 2.0 (126), CC BY-SA 2.0 (116), CC0 (88),
 and 129 others on the allow-list. The 20 `license not allowed (none)` files carry no machine-readable
 license code on Commons (their short names are GFDL, Free Art License, "Attribution", and one
-CC BY-SA 3.0 IGO); they stay excluded until the allow-list policy is extended deliberately.
+CC BY-SA 3.0 IGO). After that run the Free Art License and "Attribution" were admitted through
+`curiosity.enrich.license-codes-by-short-name` (they always require attribution); GFDL and IGO stay
+excluded. See ADR 0003, Decision 3.
 - **Spot check, the Space Needle (Q5317):**
   - 8 `nearby` edges, from SkyCity at 23 m to MoPOP at 128 m;
   - `architect` → John Graham & Company;

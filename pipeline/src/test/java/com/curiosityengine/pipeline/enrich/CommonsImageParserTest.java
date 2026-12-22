@@ -16,7 +16,7 @@ class CommonsImageParserTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final CommonsImageParser parser = new CommonsImageParser(
-            mapper, new LicensePolicy(new EnrichProperties(800, List.of("^pd$", "^cc-by-sa-\\d+(\\.\\d+)?$"))));
+            mapper, new LicensePolicy(new EnrichProperties(800, List.of("^pd$", "^cc-by-sa-\\d+(\\.\\d+)?$"), List.of())));
 
     private ObjectNode page(String title) throws Exception {
         JsonNode response = mapper.readTree(Files.readString(Path.of("src/test/resources/mediawiki/commons-files.json")));
@@ -220,5 +220,78 @@ class CommonsImageParserTest {
                         .isEqualTo(rejected("commons: bad url"));
             }
         }
+    }
+
+    // Licenses Commons names but gives no machine-readable code (Dylan, 2026-12-22: admit the Free Art
+    // License and {{Attribution}}, keep GFDL out). Only names in the configured map get a code.
+    private final CommonsImageParser mappingParser = new CommonsImageParser(mapper, new LicensePolicy(new EnrichProperties(
+            800,
+            List.of("^pd$", "^cc-by-sa-\\d+(\\.\\d+)?(-[a-z]{2,})?$", "^fal$", "^attribution$"),
+            List.of("FAL=fal", "Attribution=attribution"))));
+
+    private ObjectNode codelessPage(String shortName) throws Exception {
+        ObjectNode page = spaceNeedle();
+        meta(page).remove("License");
+        meta(page).remove("AttributionRequired");
+        setMeta(meta(page), "LicenseShortName", shortName);
+        return page;
+    }
+
+    private EnrichParse<ItemImage> mapped(ObjectNode page) {
+        return mappingParser.parse(FILE, page.toString());
+    }
+
+    @Test
+    void freeArtLicenseNameWithoutCodeAccepted() throws Exception {
+        ItemImage image = ((EnrichParse.Parsed<ItemImage>) mapped(codelessPage("FAL"))).value();
+
+        assertThat(image.licenseCode()).isEqualTo("fal");
+        assertThat(image.licenseName()).isEqualTo("FAL");
+        assertThat(image.attributionRequired()).isTrue();
+    }
+
+    @Test
+    void attributionNameForcesAttributionRequiredEvenWithoutFlag() throws Exception {
+        ItemImage image = ((EnrichParse.Parsed<ItemImage>) mapped(codelessPage("Attribution"))).value();
+
+        assertThat(image.licenseCode()).isEqualTo("attribution");
+        assertThat(image.attributionRequired()).isTrue();
+        assertThat(image.artist()).isNotNull();
+    }
+
+    @Test
+    void attributionNameWithoutArtistOrCreditRejected() throws Exception {
+        ObjectNode page = codelessPage("Attribution");
+        meta(page).remove("Artist");
+        meta(page).remove("Credit");
+
+        assertThat(mapped(page)).isEqualTo(rejected("commons: attribution missing"));
+    }
+
+    @Test
+    void shortNameMatchIgnoresCaseAndSurroundingSpace() throws Exception {
+        ItemImage image = ((EnrichParse.Parsed<ItemImage>) mapped(codelessPage("  fal "))).value();
+
+        assertThat(image.licenseCode()).isEqualTo("fal");
+    }
+
+    @Test
+    void gfdlAndIgoNamesStayRejected() throws Exception {
+        assertThat(mapped(codelessPage("GFDL 1.2"))).isEqualTo(rejected("commons: license not allowed (none)"));
+        assertThat(mapped(codelessPage("GFDL"))).isEqualTo(rejected("commons: license not allowed (none)"));
+        assertThat(mapped(codelessPage("CC BY-SA 3.0 igo"))).isEqualTo(rejected("commons: license not allowed (none)"));
+    }
+
+    @Test
+    void realLicenseCodeWinsOverShortName() throws Exception {
+        ObjectNode page = spaceNeedle();
+        setMeta(meta(page), "License", "cc-by-sa-4.0");
+        setMeta(meta(page), "AttributionRequired", "false");
+        setMeta(meta(page), "LicenseShortName", "FAL");
+
+        ItemImage image = ((EnrichParse.Parsed<ItemImage>) mapped(page)).value();
+
+        assertThat(image.licenseCode()).isEqualTo("cc-by-sa-4.0");
+        assertThat(image.attributionRequired()).isFalse();
     }
 }
