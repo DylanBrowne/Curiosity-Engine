@@ -71,7 +71,8 @@ what the previous one wrote:
 
 Exit codes: `0` success, `1` the run failed or was blocked (a quality gate in `build-graph`, or the
 drop guard in `enrich`; see `ops.pipeline_runs` and `ops.quality_check_result`), `2` bad arguments.
-Re-running is always safe. Unchanged items are not fetched again, and staging is re-derived from raw.
+Re-running is always safe. Unchanged Wikidata items and Wikipedia pages are not fetched again (Commons metadata is re-fetched
+and deduplicated in raw), and staging is re-derived from raw.
 
 ### Enrich and the drop guard
 
@@ -103,8 +104,8 @@ articles, or you tightened the license allow-list on purpose, re-run with `--acc
 ./gradlew :pipeline:bootRun --args="enrich --accept-drop"
 ```
 
-`--accept-drop` skips only the 80% drop guard, and the check's `detail` records
-`overridden by --accept-drop`. Parsing, the license allow-list, the attribution rule, and the
+`--accept-drop` skips only the 80% drop guard, and when the flag lets a failing check
+pass, its `detail` records `overridden by --accept-drop`. Parsing, the license allow-list, the attribution rule, and the
 `image_license_allowed` check in `build-graph` still apply. It is the only override; there is no
 config setting that disables the guard.
 
