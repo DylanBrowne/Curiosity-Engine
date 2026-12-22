@@ -106,9 +106,20 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
         staged.recordRejection(runId, RejectionSource.COMMONS, qid, "commons: file missing");
         staged.recordRejection(runId, RejectionSource.WIKIPEDIA, qid, "wikipedia: page missing");
 
-        Integer n = jdbc.sql("select count(*) from ops.rejected_record where run_id = :r and qid = :q")
-                .param("r", runId).param("q", qid).query(Integer.class).single();
-        assertThat(n).isEqualTo(2);
+        assertThat(jdbc.sql("select source from ops.rejected_record where run_id = :r and qid = :q order by source")
+                .param("r", runId).param("q", qid).query(String.class).list())
+                .containsExactly(RejectionSource.COMMONS, RejectionSource.WIKIPEDIA);
+    }
+
+    @Test
+    void rejectionWithoutSourceDefaultsToWikidata() {
+        // Rows written before V12 had no source column; the migration's default marks them as Wikidata's.
+        jdbc.sql("insert into ops.rejected_record (run_id, qid, reason) values (:r, :q, 'legacy')")
+                .param("r", runId).param("q", qid).update();
+
+        assertThat(jdbc.sql("select source from ops.rejected_record where run_id = :r and qid = :q")
+                .param("r", runId).param("q", qid).query(String.class).single())
+                .isEqualTo(RejectionSource.WIKIDATA);
     }
 
     @Test

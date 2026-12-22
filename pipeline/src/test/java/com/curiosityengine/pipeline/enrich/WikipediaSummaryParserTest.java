@@ -1,6 +1,7 @@
 package com.curiosityengine.pipeline.enrich;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -30,6 +31,14 @@ class WikipediaSummaryParserTest {
         assertThat(summary.extract()).startsWith("The Space Needle");
         assertThat(summary.sourceUrl()).isEqualTo("https://en.wikipedia.org/wiki/Space_Needle");
         assertThat(summary.license()).isEqualTo("CC-BY-SA-4.0");
+    }
+
+    @Test
+    void nullExpectedQidIsAProgrammingError() throws Exception {
+        String page = spaceNeedle().toString();
+        assertThatThrownBy(() -> parser.parse(page, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("expectedQid");
     }
 
     @Test

@@ -5,15 +5,18 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.curiosityengine.pipeline.graph.QualityCheckRepository;
+import com.curiosityengine.pipeline.mediawiki.CommonsBatch;
 import com.curiosityengine.pipeline.mediawiki.MediaWikiClient;
 import com.curiosityengine.pipeline.raw.RawCommonsRepository;
 import com.curiosityengine.pipeline.raw.RawWikipediaRepository;
@@ -21,9 +24,10 @@ import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.staging.StagedPlaceRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** The guard's failure path when recording it fails, which a real database cannot easily provoke. */
+/** Failure paths a real database cannot easily provoke: a failing guard record, a failing write. */
 class EnrichJobTest {
 
     EnrichmentTargets targets = mock(EnrichmentTargets.class);
@@ -77,6 +81,37 @@ class EnrichJobTest {
         assertThatThrownBy(() -> job.run(false)).isSameAs(boom);
 
         // Both attempts, the guard's own and the catch-all retry, carry the guard message first.
-        verify(runs, org.mockito.Mockito.times(2)).fail(eq(9L), any(), startsWith("summary_count_drop: 0 of 1 (0%) < 80%"));
+        verify(runs, times(2)).fail(eq(9L), any(), startsWith("summary_count_drop: 0 of 1 (0%) < 80%"));
+    }
+
+    @Test
+    void failureMidWriteMarksRunFailedWithCountsSoFarAndStopsWriting() {
+        // Both pages are already in raw at their current revision, so nothing is fetched.
+        when(runs.start(EnrichJob.JOB_NAME)).thenReturn(9L);
+        when(targets.wikipedia()).thenReturn(List.of(new Target("Q1", "Needle")));
+        when(targets.images()).thenReturn(List.of(new Target("Q1", "A.jpg")));
+        when(mediaWiki.wikipediaRevisions(any())).thenReturn(Map.of("Needle", 5L));
+        when(rawWikipedia.latestRevisions(any())).thenReturn(Map.of("Needle", 5L));
+        when(mediaWiki.commonsFiles(any())).thenReturn(new CommonsBatch(List.of(), Set.of()));
+        when(rawWikipedia.latestPayloads(any())).thenReturn(Map.of("Needle", "{}"));
+        when(rawCommons.latestPayloads(any())).thenReturn(Map.of("A.jpg", "{}"));
+        when(summaryParser.parse("{}", "Q1")).thenReturn(new EnrichParse.Parsed<>(
+                new WikipediaSummary("Needle", 1, 5, "Text.", "https://x", "CC-BY-SA-4.0")));
+        when(imageParser.parse("A.jpg", "{}")).thenReturn(new EnrichParse.Parsed<>(
+                new ItemImage("A.jpg", "https://t", "https://o", "https://d", "pd", null, null, false, null, null)));
+        when(staging.upsertSummary(anyString(), any(), anyLong())).thenReturn(true);
+        RuntimeException boom = new IllegalStateException("disk full");
+        doThrow(boom).when(staging).upsertImage(anyString(), any(), anyLong());
+
+        assertThatThrownBy(() -> job.run(false)).isSameAs(boom);
+
+        // The summary written before the failure is counted; the error is the exception itself.
+        verify(runs).fail(eq(9L), argThat(counts -> counts.enriched() == 1),
+                eq("java.lang.IllegalStateException: disk full"));
+        verify(runs, never()).succeed(anyLong(), any());
+        // Nothing after the failed step runs: no image deletes, no removal of non-targets.
+        verify(staging, never()).deleteImages(anyCollection());
+        verify(staging, never()).deleteSummariesNotIn(anyCollection());
+        verify(staging, never()).deleteImagesNotIn(anyCollection());
     }
 }

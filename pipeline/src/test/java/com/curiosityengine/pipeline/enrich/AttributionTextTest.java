@@ -56,6 +56,18 @@ class AttributionTextTest {
     }
 
     @Test
+    void greaterThanInsideQuotedAttributeDoesNotEndTheTag() {
+        assertThat(AttributionText.toPlainText("<a title=\"a > b\" href='x>y'>Jane Doe</a>")).isEqualTo("Jane Doe");
+    }
+
+    @Test
+    void scriptStyleAndCommentBodiesAreDropped() {
+        assertThat(AttributionText.toPlainText(
+                "<style>.x{color:red}</style>Jane<SCRIPT type=\"text/javascript\">if (a > b) go();</script> Doe<!-- a > b -->"))
+                .isEqualTo("Jane Doe");
+    }
+
+    @Test
     void literalNoBreakSpaceCollapsesLikeWhitespace() {
         assertThat(AttributionText.toPlainText("Jane\u00A0\u00A0Doe")).isEqualTo("Jane Doe");
         assertThat(AttributionText.toPlainText("\u00A0")).isEmpty();
