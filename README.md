@@ -138,6 +138,22 @@ The graph from that build:
   | `main_subject` | 7 |
 
 - **Warnings:** 528 places (6.4%) have no edges, a warning only. No topic exceeds the hub threshold of 200 links.
+
+M3 live runs (2026-12-22, Puget Sound):
+
+| Run | Result |
+|---|---|
+| `ingest` | 1 min 1 s. 6 changed items fetched, `image_file` backfilled into staging (2,739 rows touched). |
+| First `enrich` | 5 min 46 s. 3,942 Wikipedia title targets and 2,993 image targets; 6,863 pages fetched and stored in raw. 3,798 summaries and 2,955 images staged (6,753 rows). 182 rejected: 144 `wikipedia: sitelink mismatch` (the sitelink is a redirect to a broader article, e.g. "One Lincoln Tower" → "Lincoln Square (Bellevue)"), 18 `commons: attribution missing`, 20 `commons: license not allowed (none)`. Both drop checks passed as a first run. |
+| Unchanged re-run | 2 min 21 s. 0 Wikipedia extract fetches and 0 new raw rows; the 2,921 Commons files were re-fetched and all deduplicated. Both drop checks passed (3,798 → 3,798, 2,955 → 2,955). |
+| `build-graph` | 3.7 s. `image_license_allowed` passed (2,955 images, 0 violations). |
+
+Coverage after that build: places have a summary 41.6% (3,434 / 8,253) and an image 32.8% (2,710);
+topics have a summary 79.5% (364 / 458) and an image 53.5% (245). Image licenses: CC BY-SA 3.0
+(1,148), CC BY-SA 4.0 (788), public domain (560), CC BY 2.0 (126), CC BY-SA 2.0 (116), CC0 (88),
+and 129 others on the allow-list. The 20 `license not allowed (none)` files carry no machine-readable
+license code on Commons (their short names are GFDL, Free Art License, "Attribution", and one
+CC BY-SA 3.0 IGO); they stay excluded until the allow-list policy is extended deliberately.
 - **Spot check, the Space Needle (Q5317):**
   - 8 `nearby` edges, from SkyCity at 23 m to MoPOP at 128 m;
   - `architect` → John Graham & Company;
