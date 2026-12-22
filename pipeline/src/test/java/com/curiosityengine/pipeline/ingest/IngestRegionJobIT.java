@@ -68,7 +68,7 @@ class IngestRegionJobIT extends PostgresTestBase {
 
         RunCounts counts = job.run("it-first");
 
-        assertThat(counts).isEqualTo(new RunCounts(4, 4, 3, 2, 1, 1, 0, 0));
+        assertThat(counts).isEqualTo(new RunCounts(4, 4, 3, 2, 1, 1, 0, 0, 0));
         assertThat(latestRun("it-first")).containsEntry("status", "SUCCEEDED").containsEntry("raw_inserted", 3)
                 .containsEntry("discovered", 4);
         assertThat(count("select count(*) from staging.place where region_code = 'it-first'")).isEqualTo(2);
@@ -137,7 +137,7 @@ class IngestRegionJobIT extends PostgresTestBase {
 
         RunCounts counts = job.run("it-bad");
 
-        assertThat(counts).isEqualTo(new RunCounts(2, 2, 2, 1, 1, 0, 0, 0));
+        assertThat(counts).isEqualTo(new RunCounts(2, 2, 2, 1, 1, 0, 0, 0, 0));
         assertThat(latestRun("it-bad")).containsEntry("status", "SUCCEEDED");
         assertThat(jdbc.sql("select reason from ops.rejected_record where qid = 'Q5002'").query(String.class).list())
                 .containsExactly("invalid coordinates");

@@ -122,7 +122,7 @@ public class IngestRegionJob {
      * change: the Query Service can lag behind the entity API, and refetching would only re-store
      * what we already hold.
      */
-    static boolean needsFetch(Long discoveredRevision, Long storedRevision) {
+    public static boolean needsFetch(Long discoveredRevision, Long storedRevision) {
         return discoveredRevision == null || storedRevision == null || discoveredRevision > storedRevision;
     }
 
@@ -197,7 +197,7 @@ public class IngestRegionJob {
 
         RunCounts snapshot() {
             return new RunCounts(discovered, fetched, rawInserted, stagedUpserted, rejected, skipped, retired,
-                    topicsStaged);
+                    topicsStaged, 0);
         }
     }
 }

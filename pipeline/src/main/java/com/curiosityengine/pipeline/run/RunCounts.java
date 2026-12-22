@@ -12,6 +12,7 @@ package com.curiosityengine.pipeline.run;
  * @param skipped        QIDs the source reported as missing or redirected
  * @param retired        places retired because they are no longer discovered
  * @param topicsStaged   linked non-place items staged as topics
+ * @param enriched       enrichment staging rows (summaries and images) that were new or actually changed
  */
 public record RunCounts(
         int discovered,
@@ -21,7 +22,8 @@ public record RunCounts(
         int rejected,
         int skipped,
         int retired,
-        int topicsStaged) {
+        int topicsStaged,
+        int enriched) {
 
-    public static final RunCounts ZERO = new RunCounts(0, 0, 0, 0, 0, 0, 0, 0);
+    public static final RunCounts ZERO = new RunCounts(0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
