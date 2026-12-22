@@ -1,13 +1,9 @@
 package com.curiosityengine.pipeline.raw;
 
 import com.curiosityengine.pipeline.wikidata.FetchedEntity;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.Timestamp;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -39,7 +35,7 @@ public class RawEntityRepository {
                 .param("qid", entity.qid())
                 .param("region", regionCode)
                 .param("payload", entity.json())
-                .param("sha", sha256(entity.json()))
+                .param("sha", Hashing.sha256(entity.json()))
                 .param("url", entity.sourceUrl())
                 .param("license", WIKIDATA_LICENSE)
                 .param("fetchedAt", Timestamp.from(entity.fetchedAt()))
@@ -96,19 +92,5 @@ public class RawEntityRepository {
                 })
                 .list();
         return payloads;
-    }
-
-    /**
-     * Hash of the entity JSON as serialised by the client (not the stored jsonb, which reorders keys).
-     * The payload includes {@code lastrevid}, so every new Wikidata revision, including a revert to
-     * old content, hashes differently and gets its own row.
-     */
-    static String sha256(String text) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is required by every Java platform", e);
-        }
     }
 }
