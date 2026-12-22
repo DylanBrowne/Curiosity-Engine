@@ -36,12 +36,16 @@ public class GraphBuilder {
      *         transaction should then roll back
      */
     public GraphStats rebuild(long runId) {
-        // Edges first: they reference items.
+        // Edges and enrichment first: they reference items.
+        jdbc.sql("delete from curated.item_summary").update();
+        jdbc.sql("delete from curated.item_image").update();
         jdbc.sql("delete from curated.edge").update();
         jdbc.sql("delete from curated.item").update();
 
         insertPlaces(runId);
         insertTopics(runId);
+        insertSummaries();
+        insertImages();
         insertPropertyEdges();
         insertNearbyEdges();
         return stats();
@@ -72,6 +76,30 @@ public class GraphBuilder {
                                 join staging.place p on p.qid = l.src_qid and p.retired_at is null)
                   and not exists (select 1 from curated.item i where i.qid = t.qid)
                 """).param("run", runId).update();
+    }
+
+    /** Staged Wikipedia summaries of curated items; staging rows for any other QID are left behind. */
+    private void insertSummaries() {
+        jdbc.sql("""
+                insert into curated.item_summary (qid, title, extract, source_url, revision_id, license)
+                select s.qid, s.title, s.extract, s.source_url, s.revision_id, s.license
+                from staging.wikipedia_summary s
+                join curated.item i on i.qid = s.qid
+                """).update();
+    }
+
+    /** Staged Commons images of curated items; the license rules are re-checked by {@link QualityChecks}. */
+    private void insertImages() {
+        jdbc.sql("""
+                insert into curated.item_image (qid, file_name, thumb_url, original_url, description_url,
+                                                license_code, license_name, license_url, attribution_required,
+                                                artist, credit)
+                select m.qid, m.file_name, m.thumb_url, m.original_url, m.description_url,
+                       m.license_code, m.license_name, m.license_url, m.attribution_required,
+                       m.artist, m.credit
+                from staging.item_image m
+                join curated.item i on i.qid = m.qid
+                """).update();
     }
 
     /** Edge types come from {@link LinkProperties#EDGE_TYPES}, passed as parallel arrays. */
@@ -126,11 +154,32 @@ public class GraphBuilder {
                 from staging.place_link l
                 join staging.place p on p.qid = l.src_qid and p.retired_at is null
                 """).query().singleRow();
+        var enrichment = jdbc.sql("""
+                select count(s.qid) as summaries,
+                       count(m.qid) as images,
+                       count(s.qid) filter (where i.kind = 'place') as places_with_summary,
+                       count(m.qid) filter (where i.kind = 'place') as places_with_image,
+                       count(s.qid) filter (where i.kind = 'topic') as topics_with_summary,
+                       count(m.qid) filter (where i.kind = 'topic') as topics_with_image
+                from curated.item i
+                left join curated.item_summary s on s.qid = i.qid
+                left join curated.item_image m on m.qid = i.qid
+                """).query().singleRow();
         return new GraphStats(
-                ((Number) counts.get("places")).intValue(),
-                ((Number) counts.get("topics")).intValue(),
+                intOf(counts, "places"),
+                intOf(counts, "topics"),
                 Collections.unmodifiableMap(new TreeMap<>(edgesByType)),
-                ((Number) links.get("total")).intValue(),
-                ((Number) links.get("unresolved")).intValue());
+                intOf(links, "total"),
+                intOf(links, "unresolved"),
+                intOf(enrichment, "summaries"),
+                intOf(enrichment, "images"),
+                intOf(enrichment, "places_with_summary"),
+                intOf(enrichment, "places_with_image"),
+                intOf(enrichment, "topics_with_summary"),
+                intOf(enrichment, "topics_with_image"));
+    }
+
+    private static int intOf(Map<String, Object> row, String column) {
+        return ((Number) row.get(column)).intValue();
     }
 }

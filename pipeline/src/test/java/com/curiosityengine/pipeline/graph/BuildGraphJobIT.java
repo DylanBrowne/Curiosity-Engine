@@ -7,6 +7,7 @@ import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.run.RunStatus;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,8 +66,11 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(run.jobName()).isEqualTo("build-graph");
         assertThat(run.regionCode()).isNull();
         assertThat(results(result.runId())).containsOnlyKeys(
-                "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary");
-        assertThat(result.checks()).hasSize(5);
+                "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
+                "image_license_allowed", "enrichment_coverage");
+        assertThat(result.checks()).extracting(QualityCheckResult::name).containsExactly(
+                "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
+                "image_license_allowed", "enrichment_coverage");
         String summary = jdbc.sql("select detail from ops.quality_check_result where run_id = :r and check_name = 'summary'")
                 .param("r", result.runId()).query(String.class).single();
         assertThat(summary).contains("places=3").contains("latestIngestRunId=" + ingestRun);
@@ -88,7 +92,7 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(run.status()).isEqualTo(RunStatus.FAILED);
         assertThat(run.errorMessage()).contains("place_count_drop");
         assertThat(results(second.runId())).containsEntry("place_count_drop", false);
-        assertThat(results(second.runId())).hasSize(5);
+        assertThat(results(second.runId())).hasSize(7);
     }
 
     @Test
@@ -163,5 +167,62 @@ class BuildGraphJobIT extends PostgresTestBase {
 
         assertThat(result.promoted()).isTrue();
         assertThat(results(result.runId())).containsEntry("hub_topics", true);
+    }
+
+    private List<String> curatedRows(String table) {
+        return jdbc.sql("select row_to_json(t)::text from curated." + table + " t order by qid")
+                .query(String.class).list();
+    }
+
+    @Test
+    void disallowedImagePlantedInStagingBlocksBuild() {
+        places(3);
+        fixtures.summary("Q5000", "", ingestRun);
+        fixtures.image("Q5000", "cc-by-sa-4.0", ingestRun);
+        BuildResult first = job.run(false);
+        assertThat(first.promoted()).isTrue();
+        List<String> summariesBefore = curatedRows("item_summary");
+        List<String> imagesBefore = curatedRows("item_image");
+        assertThat(summariesBefore).hasSize(1);
+        assertThat(imagesBefore).hasSize(1);
+
+        // Bypass the enrich job's rules: a non-allow-listed license lands directly in staging.
+        fixtures.image("Q5001", "cc-by-nc-2.0", ingestRun);
+        fixtures.summary("Q5001", "", ingestRun);
+
+        BuildResult second = job.run(false);
+
+        assertThat(second.promoted()).isFalse();
+        PipelineRun run = runs.find(second.runId()).orElseThrow();
+        assertThat(run.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(run.errorMessage()).contains("image_license_allowed");
+        assertThat(results(second.runId())).containsEntry("image_license_allowed", false);
+        String detail = second.checks().stream().filter(c -> c.name().equals("image_license_allowed"))
+                .findFirst().orElseThrow().detail();
+        assertThat(detail).contains("Q5001").doesNotContain("Q5000");
+        assertThat(curatedRows("item_summary")).isEqualTo(summariesBefore);
+        assertThat(curatedRows("item_image")).isEqualTo(imagesBefore);
+    }
+
+    @Test
+    void coverageReportedInChecks() {
+        places(4);
+        fixtures.topic("Q6001", ingestRun);
+        fixtures.link("Q5000", "P84", "Q6001");
+        fixtures.summary("Q5000", "", ingestRun);
+        fixtures.summary("Q5001", "", ingestRun);
+        fixtures.summary("Q6001", "", ingestRun);
+        fixtures.image("Q5000", "pd", ingestRun);
+
+        BuildResult result = job.run(false);
+
+        assertThat(result.promoted()).isTrue();
+        assertThat(results(result.runId())).containsEntry("enrichment_coverage", true)
+                .containsEntry("image_license_allowed", true);
+        String detail = jdbc.sql("""
+                select detail from ops.quality_check_result where run_id = :r and check_name = 'enrichment_coverage'
+                """).param("r", result.runId()).query(String.class).single();
+        assertThat(detail).isEqualTo(
+                "places: summary=2/4 (50.0%) image=1/4 (25.0%); topics: summary=1/1 (100.0%) image=0/1 (0.0%)");
     }
 }

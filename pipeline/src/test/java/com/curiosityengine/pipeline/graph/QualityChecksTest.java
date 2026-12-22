@@ -2,9 +2,20 @@ package com.curiosityengine.pipeline.graph;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.curiosityengine.pipeline.enrich.EnrichProperties;
+import com.curiosityengine.pipeline.enrich.LicensePolicy;
+import com.curiosityengine.pipeline.graph.QualityChecks.ImageRow;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 class QualityChecksTest {
+
+    /** The default allow-list (PD, CC0, CC BY, CC BY-SA, ported versions included). */
+    private final LicensePolicy policy = new LicensePolicy(new EnrichProperties(800, List.of(
+            "^pd$", "^cc0$", "^cc-by-\\d+(\\.\\d+)?(-[a-z]{2,})?$", "^cc-by-sa-\\d+(\\.\\d+)?(-[a-z]{2,})?$")));
 
     @Test
     void dropPassesOnFirstBuild() {
@@ -39,5 +50,71 @@ class QualityChecksTest {
         assertThat(QualityChecks.unresolvedLinkRatio(11, 100).passed()).isFalse();
         assertThat(QualityChecks.unresolvedLinkRatio(0, 0).passed()).isTrue();
         assertThat(QualityChecks.unresolvedLinkRatio(11, 100).severity()).isEqualTo(Severity.BLOCKING);
+    }
+
+    @Test
+    void imageLicenseAllowedPasses() {
+        List<ImageRow> rows = List.of(
+                new ImageRow("Q1", "CC-BY-SA-3.0-de", true, "Jane Doe", null),
+                new ImageRow("Q2", "cc0", true, null, "Own work"),
+                new ImageRow("Q3", "pd", false, null, null));
+
+        QualityCheckResult result = QualityChecks.imageLicenseAllowed(rows, policy);
+
+        assertThat(result.name()).isEqualTo("image_license_allowed");
+        assertThat(result.severity()).isEqualTo(Severity.BLOCKING);
+        assertThat(result.passed()).isTrue();
+        assertThat(result.detail()).contains("images=3", "violations=0");
+    }
+
+    @Test
+    void imageLicenseAllowedPassesWithNoImages() {
+        assertThat(QualityChecks.imageLicenseAllowed(List.of(), policy).passed()).isTrue();
+    }
+
+    @Test
+    void imageLicenseAllowedFailsOnDisallowedLicenseOrMissingAttribution() {
+        List<ImageRow> rows = List.of(
+                new ImageRow("Q1", "cc-by-sa-4.0", true, "Jane Doe", null),
+                new ImageRow("Q2", "cc-by-nc-2.0", false, null, null),
+                new ImageRow("Q3", "cc-by-4.0", true, "  ", ""),
+                new ImageRow("Q4", "gfdl", true, "Jane Doe", null));
+
+        QualityCheckResult result = QualityChecks.imageLicenseAllowed(rows, policy);
+
+        assertThat(result.passed()).isFalse();
+        assertThat(result.detail()).contains("images=4", "violations=3", "Q2", "Q3", "Q4").doesNotContain("Q1 (");
+    }
+
+    @Test
+    void imageLicenseAllowedListsAtMostTenOffenders() {
+        List<ImageRow> rows = new ArrayList<>();
+        IntStream.rangeClosed(1, 12).forEach(i -> rows.add(new ImageRow("Q" + (100 + i), "gfdl", false, null, null)));
+
+        QualityCheckResult result = QualityChecks.imageLicenseAllowed(rows, policy);
+
+        assertThat(result.passed()).isFalse();
+        assertThat(result.detail()).contains("violations=12", "Q101", "Q110").doesNotContain("Q111", "Q112");
+    }
+
+    @Test
+    void enrichmentCoverageIsInfoAndReportsShares() {
+        GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 4, 3, 3, 2, 1, 1);
+
+        QualityCheckResult result = QualityChecks.enrichmentCoverage(stats);
+
+        assertThat(result.name()).isEqualTo("enrichment_coverage");
+        assertThat(result.severity()).isEqualTo(Severity.INFO);
+        assertThat(result.passed()).isTrue();
+        assertThat(result.detail()).isEqualTo(
+                "places: summary=3/8 (37.5%) image=2/8 (25.0%); topics: summary=1/4 (25.0%) image=1/4 (25.0%)");
+    }
+
+    @Test
+    void enrichmentCoverageOnEmptyGraph() {
+        GraphStats stats = new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0);
+
+        assertThat(QualityChecks.enrichmentCoverage(stats).detail()).isEqualTo(
+                "places: summary=0/0 (n/a) image=0/0 (n/a); topics: summary=0/0 (n/a) image=0/0 (n/a)");
     }
 }

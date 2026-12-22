@@ -1,5 +1,7 @@
 package com.curiosityengine.pipeline.graph;
 
+import com.curiosityengine.pipeline.enrich.LicensePolicy;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -7,9 +9,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * The quality gates for a freshly built graph. The two {@code BLOCKING} rules are pure functions of
- * numbers (so their boundaries are unit-tested); {@link #run} adds the checks that need to look at
- * the new rows.
+ * The quality gates for a freshly built graph. The {@code BLOCKING} rules are pure functions of
+ * their inputs (so their boundaries are unit-tested); {@link #run} adds the checks that need to look
+ * at the new rows, and loads the rows the image license rule evaluates.
  *
  * <p>{@link #run} must be called inside the build transaction: it reads the uncommitted curated rows.
  */
@@ -21,16 +23,25 @@ public class QualityChecks {
     static final String ISOLATED_PLACES = "isolated_places";
     static final String HUB_TOPICS = "hub_topics";
     static final String SUMMARY = "summary";
+    static final String IMAGE_LICENSE_ALLOWED = "image_license_allowed";
+    static final String ENRICHMENT_COVERAGE = "enrichment_coverage";
 
     /** A topic linked from more than this many distinct items is a hub: probably too generic to be interesting. */
     static final int HUB_IN_DEGREE = 200;
 
     private static final int HUB_LISTED = 10;
 
-    private final JdbcClient jdbc;
+    private static final int IMAGE_OFFENDERS_LISTED = 10;
 
-    public QualityChecks(JdbcClient jdbc) {
+    /** The license fields of one {@code curated.item_image} row. */
+    record ImageRow(String qid, String licenseCode, boolean attributionRequired, String artist, String credit) {}
+
+    private final JdbcClient jdbc;
+    private final LicensePolicy licensePolicy;
+
+    public QualityChecks(JdbcClient jdbc, LicensePolicy licensePolicy) {
         this.jdbc = jdbc;
+        this.licensePolicy = licensePolicy;
     }
 
     /**
@@ -53,6 +64,56 @@ public class QualityChecks {
         return new QualityCheckResult(UNRESOLVED_LINK_RATIO, Severity.BLOCKING, passed, detail);
     }
 
+    /**
+     * Every image must have an allow-listed license and, when the license requires attribution, a
+     * non-blank artist or credit. The enrich job already enforces this before staging; this is the
+     * invariant that keeps a future bug in that path from ever promoting a licensing violation.
+     * Evaluated with the configured {@link LicensePolicy}, so the build and enrich agree by construction.
+     */
+    static QualityCheckResult imageLicenseAllowed(List<ImageRow> rows, LicensePolicy policy) {
+        List<String> offenders = new ArrayList<>();
+        for (ImageRow row : rows) {
+            String violation = violation(row, policy);
+            if (violation != null) {
+                offenders.add(row.qid() + " (" + violation + ")");
+            }
+        }
+        String detail = "images=%d violations=%d".formatted(rows.size(), offenders.size());
+        if (!offenders.isEmpty()) {
+            detail += ", first offenders: " + String.join(", ",
+                    offenders.subList(0, Math.min(IMAGE_OFFENDERS_LISTED, offenders.size())));
+        }
+        return new QualityCheckResult(IMAGE_LICENSE_ALLOWED, Severity.BLOCKING, offenders.isEmpty(), detail);
+    }
+
+    /** Why {@code row} breaks the license rules, or null if it does not. */
+    private static String violation(ImageRow row, LicensePolicy policy) {
+        if (!policy.allows(row.licenseCode())) {
+            return "license " + row.licenseCode();
+        }
+        if (row.attributionRequired() && isBlank(row.artist()) && isBlank(row.credit())) {
+            return "attribution missing";
+        }
+        return null;
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
+    }
+
+    /** Informational: the share of places and of topics with a summary and with an image. */
+    static QualityCheckResult enrichmentCoverage(GraphStats stats) {
+        String detail = "places: summary=%s image=%s; topics: summary=%s image=%s".formatted(
+                share(stats.placesWithSummary(), stats.places()), share(stats.placesWithImage(), stats.places()),
+                share(stats.topicsWithSummary(), stats.topics()), share(stats.topicsWithImage(), stats.topics()));
+        return new QualityCheckResult(ENRICHMENT_COVERAGE, Severity.INFO, true, detail);
+    }
+
+    private static String share(int part, int whole) {
+        String percent = whole == 0 ? "n/a" : String.format(Locale.ROOT, "%.1f%%", 100.0 * part / whole);
+        return "%d/%d (%s)".formatted(part, whole, percent);
+    }
+
     /** All checks, in a stable order. Reads the curated rows of the current (uncommitted) transaction. */
     public List<QualityCheckResult> run(GraphStats stats, int baselinePlaces, boolean acceptDrop,
             Long latestIngestRunId) {
@@ -61,7 +122,19 @@ public class QualityChecks {
                 unresolvedLinkRatio(stats.linksUnresolved(), stats.linksTotal()),
                 isolatedPlaces(stats.places()),
                 hubTopics(),
-                summary(stats, latestIngestRunId));
+                summary(stats, latestIngestRunId),
+                imageLicenseAllowed(imageRows(), licensePolicy),
+                enrichmentCoverage(stats));
+    }
+
+    private List<ImageRow> imageRows() {
+        return jdbc.sql("""
+                select qid, license_code, attribution_required, artist, credit
+                from curated.item_image
+                order by qid
+                """).query((rs, n) -> new ImageRow(rs.getString("qid"), rs.getString("license_code"),
+                        rs.getBoolean("attribution_required"), rs.getString("artist"), rs.getString("credit")))
+                .list();
     }
 
     private QualityCheckResult isolatedPlaces(int places) {
