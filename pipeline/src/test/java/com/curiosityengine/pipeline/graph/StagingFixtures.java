@@ -15,6 +15,8 @@ public class StagingFixtures {
     }
 
     public void clearAll() {
+        jdbc.sql("delete from staging.wikipedia_summary").update();
+        jdbc.sql("delete from staging.item_image").update();
         jdbc.sql("delete from curated.edge").update();
         jdbc.sql("delete from curated.item").update();
         jdbc.sql("delete from staging.place_link").update();
@@ -45,5 +47,17 @@ public class StagingFixtures {
     public void link(String src, String property, String dst) {
         jdbc.sql("insert into staging.place_link (src_qid, property, dst_qid) values (:s, :p, :d)")
                 .param("s", src).param("p", property).param("d", dst).update();
+    }
+
+    /** Sets {@code wikipedia_en_title} on a staged place or topic. */
+    public void wikipediaTitle(String qid, String title) {
+        jdbc.sql("update staging.place set wikipedia_en_title = :t where qid = :q").param("t", title).param("q", qid).update();
+        jdbc.sql("update staging.topic set wikipedia_en_title = :t where qid = :q").param("t", title).param("q", qid).update();
+    }
+
+    /** Sets {@code image_file} on a staged place or topic. */
+    public void imageFile(String qid, String file) {
+        jdbc.sql("update staging.place set image_file = :f where qid = :q").param("f", file).param("q", qid).update();
+        jdbc.sql("update staging.topic set image_file = :f where qid = :q").param("f", file).param("q", qid).update();
     }
 }
