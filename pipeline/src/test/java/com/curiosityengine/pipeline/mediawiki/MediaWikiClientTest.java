@@ -225,6 +225,31 @@ class MediaWikiClientTest {
     }
 
     @Test
+    void nonJson200IsUpstreamException() {
+        // A proxy or maintenance page can answer 200 with HTML.
+        server.on(WIKIPEDIA, r -> Response.ok("<html><body>Wikimedia maintenance</body></html>"));
+
+        assertThatThrownBy(() -> client.wikipediaRevisions(List.of("Space Needle")))
+                .isInstanceOf(UpstreamException.class)
+                .hasMessageContaining("HTTP 200")
+                .hasMessageContaining("not valid JSON")
+                .hasCauseInstanceOf(tools.jackson.core.JacksonException.class);
+    }
+
+    @Test
+    void normalizedThenRedirectedTitleMapsBack() {
+        // The API applies both steps in order: underscores normalized, then the redirect followed.
+        server.on(WIKIPEDIA, r -> Response.ok("""
+                {"batchcomplete":true,"query":{
+                 "normalized":[{"fromencoded":false,"from":"Seattle_Space_Needle","to":"Seattle Space Needle"}],
+                 "redirects":[{"from":"Seattle Space Needle","to":"Space Needle"}],
+                 "pages":[{"pageid":7,"ns":0,"title":"Space Needle","lastrevid":42}]}}"""));
+
+        assertThat(client.wikipediaRevisions(List.of("Seattle_Space_Needle")))
+                .containsExactly(entry("Seattle_Space_Needle", 42L));
+    }
+
+    @Test
     void batchSizeIsEnforced() {
         assertThatThrownBy(() -> client.wikipediaExtracts(titles(MediaWikiClient.EXTRACT_BATCH + 1)))
                 .isInstanceOf(IllegalArgumentException.class);

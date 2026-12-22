@@ -1,6 +1,7 @@
 package com.curiosityengine.pipeline.enrich;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -31,7 +32,13 @@ public class WikipediaSummaryParser {
         this.mapper = mapper;
     }
 
+    /**
+     * @param expectedQid the item whose sitelink led to this page; required, since a null would make
+     *     every page a sitelink mismatch
+     * @throws NullPointerException if {@code expectedQid} is null
+     */
     public EnrichParse<WikipediaSummary> parse(String pageJson, String expectedQid) {
+        Objects.requireNonNull(expectedQid, "expectedQid");
         JsonNode page = mapper.readTree(pageJson);
         if (page.path("missing").asBoolean(false) || page.has("invalid") || !page.has("pageid")) {
             return new EnrichParse.Rejected<>("wikipedia: page missing");
