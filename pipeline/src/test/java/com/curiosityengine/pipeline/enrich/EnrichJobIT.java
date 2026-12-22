@@ -99,7 +99,8 @@ class EnrichJobIT extends PostgresTestBase {
         EnrichResult result = job.run(false);
 
         assertThat(result.written()).isTrue();
-        assertThat(result.checks()).isEmpty();
+        assertThat(result.checks()).extracting(c -> c.name(), c -> c.passed())
+                .containsExactly(tuple("summary_count_drop", true), tuple("image_count_drop", true));
         assertThat(result.counts()).isEqualTo(new RunCounts(2, 2, 2, 0, 0, 0, 0, 0, 2));
         assertThat(rawCount("raw.wikipedia_page", "title", title)).isEqualTo(1);
         assertThat(rawCount("raw.commons_file", "file_name", file)).isEqualTo(1);
@@ -181,7 +182,8 @@ class EnrichJobIT extends PostgresTestBase {
         ARTICLES.put(title, new Article(40, 401, "Q999", "Now about something else."));
         FILES.put(file, "cc-by-nc-2.0");
 
-        EnrichResult result = job.run(false);
+        // 1 -> 0 rows per source trips the drop guard (EnrichJobDropGuardIT); accept it to test the rejections.
+        EnrichResult result = job.run(true);
 
         assertThat(result.counts().rejected()).isEqualTo(2);
         assertThat(jdbc.sql("select source, qid, reason from ops.rejected_record where run_id = :r order by source")
@@ -266,7 +268,8 @@ class EnrichJobIT extends PostgresTestBase {
         assertThat(staged.summaryCount()).isEqualTo(1);
         fx.wikipediaTitle("Q700", null);
 
-        EnrichResult result = job.run(false);
+        // 1 -> 0 summaries trips the drop guard (EnrichJobDropGuardIT); accept it to test the removal.
+        EnrichResult result = job.run(true);
 
         assertThat(staged.summaryCount()).isZero();
         assertThat(staged.imageCount()).isEqualTo(1);

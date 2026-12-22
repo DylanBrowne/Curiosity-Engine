@@ -1,5 +1,8 @@
 package com.curiosityengine.pipeline.enrich;
 
+import com.curiosityengine.pipeline.enrich.DropGuard.DropCheck;
+import com.curiosityengine.pipeline.graph.QualityCheckRepository;
+import com.curiosityengine.pipeline.graph.QualityCheckResult;
 import com.curiosityengine.pipeline.ingest.IngestRegionJob;
 import com.curiosityengine.pipeline.mediawiki.FetchedPage;
 import com.curiosityengine.pipeline.mediawiki.MediaWikiClient;
@@ -26,13 +29,19 @@ import org.springframework.stereotype.Component;
  * <p>Flow: record run start; load the targets; Wikipedia: check every title's current revision,
  * fetch only the extracts that are new or changed, store them in raw; Commons: fetch the metadata
  * of every distinct file (it has no cheap revision check) and let raw drop identical payloads;
- * <b>parse</b> every target's latest raw payload in memory; <b>write</b> staging; record success.
+ * <b>parse</b> every target's latest raw payload in memory; run the {@link DropGuard}; <b>write</b>
+ * staging; record success.
  *
  * <p><b>Parse before write.</b> The parse phase makes no write at all: parsed rows and would-be
- * rejections are collected as data, and only the write phase touches {@code staging.*} and
- * {@code ops.rejected_record}. A run that fails while fetching or parsing therefore leaves staging
- * exactly as the last good run left it; raw keeps what it fetched, so the next run does not
- * refetch it.
+ * rejections are collected as data, and only the write phase touches {@code staging.*}. A run that
+ * fails while fetching or parsing therefore leaves staging exactly as the last good run left it;
+ * raw keeps what it fetched, so the next run does not refetch it.
+ *
+ * <p><b>Drop guard.</b> Between parse and write, each source's would-be row count is checked
+ * against its current staging count; the results are saved in {@code ops.quality_check_result} on
+ * every run. If a check fails, the would-be rejections are recorded in {@code ops.rejected_record}
+ * for diagnosis, the run is marked FAILED naming the failed checks, and staging is not touched.
+ * Only {@code run(true)} ({@code --accept-drop}) gets past a failing check.
  *
  * <p><b>Failure and re-runs.</b> As in {@link IngestRegionJob}, there is no job-wide transaction.
  * A failure marks the run FAILED with the counts so far. Staging is always re-derived from raw, so
@@ -55,10 +64,12 @@ public class EnrichJob {
     private final StagedEnrichmentRepository staging;
     private final StagedPlaceRepository rejections;
     private final PipelineRunRepository runs;
+    private final QualityCheckRepository qualityChecks;
 
     public EnrichJob(EnrichmentTargets targets, MediaWikiClient mediaWiki, RawWikipediaRepository rawWikipedia,
             RawCommonsRepository rawCommons, WikipediaSummaryParser summaryParser, CommonsImageParser imageParser,
-            StagedEnrichmentRepository staging, StagedPlaceRepository rejections, PipelineRunRepository runs) {
+            StagedEnrichmentRepository staging, StagedPlaceRepository rejections, PipelineRunRepository runs,
+            QualityCheckRepository qualityChecks) {
         this.targets = targets;
         this.mediaWiki = mediaWiki;
         this.rawWikipedia = rawWikipedia;
@@ -68,12 +79,14 @@ public class EnrichJob {
         this.staging = staging;
         this.rejections = rejections;
         this.runs = runs;
+        this.qualityChecks = qualityChecks;
     }
 
     /**
      * Runs the enrichment and returns what it did.
      *
-     * @param acceptDrop override for the drop guard; unused until the guard exists
+     * @param acceptDrop let the run write staging even if a drop-guard check fails ({@code --accept-drop})
+     * @return the result; {@code written} is false when the drop guard stopped the run, which is then FAILED
      * @throws RuntimeException whatever stopped the run, after it has been recorded as FAILED
      */
     public EnrichResult run(boolean acceptDrop) {
@@ -94,11 +107,21 @@ public class EnrichJob {
                     summaries.parsed().size(), summaries.rejected().size(),
                     images.parsed().size(), images.rejected().size());
 
+            List<DropCheck> drops = List.of(
+                    new DropCheck(DropGuard.SUMMARY_COUNT_DROP, staging.summaryCount(), summaries.parsed().size()),
+                    new DropCheck(DropGuard.IMAGE_COUNT_DROP, staging.imageCount(), images.parsed().size()));
+            List<QualityCheckResult> checks = drops.stream().map(d -> DropGuard.check(d, acceptDrop)).toList();
+            qualityChecks.saveAll(runId, checks);
+            List<DropCheck> failed = drops.stream().filter(d -> !DropGuard.check(d, acceptDrop).passed()).toList();
+            if (!failed.isEmpty()) {
+                return stopByGuard(runId, failed, checks, summaries, images, counter);
+            }
+
             writeStaging(summaries, images, runId, counter);
             RunCounts counts = counter.snapshot();
             runs.succeed(runId, counts);
             log.info("Run {} succeeded: {}", runId, counts);
-            return new EnrichResult(runId, true, List.of(), counts);
+            return new EnrichResult(runId, true, checks, counts);
         } catch (RuntimeException e) {
             try {
                 runs.fail(runId, counter.snapshot(), e.toString());
@@ -189,6 +212,22 @@ public class EnrichJob {
     }
 
     /**
+     * Ends a run the drop guard stopped: records the would-be rejections (an {@code ops} write, so the
+     * cause of the drop can be diagnosed) and marks the run FAILED with the counts so far. Nothing is
+     * upserted, so {@code enriched} is 0; staging is not touched.
+     */
+    private EnrichResult stopByGuard(long runId, List<DropCheck> failed, List<QualityCheckResult> checks,
+            Derived<WikipediaSummary> summaries, Derived<ItemImage> images, Counter counter) {
+        recordRejections(summaries, RejectionSource.WIKIPEDIA, runId, counter);
+        recordRejections(images, RejectionSource.COMMONS, runId, counter);
+        RunCounts counts = counter.snapshot();
+        String message = DropGuard.failureMessage(failed);
+        runs.fail(runId, counts, message);
+        log.error("Run {} stopped by the drop guard, staging left unchanged: {}", runId, message);
+        return new EnrichResult(runId, false, checks, counts);
+    }
+
+    /**
      * Makes staging match the parse results: upserts the parsed rows, deletes the rejected ones and
      * records why, then deletes rows whose item is no longer a target.
      */
@@ -210,6 +249,10 @@ public class EnrichJob {
                 counter.enriched++;
             }
         });
+        recordRejections(derived, source, runId, counter);
+    }
+
+    private <T> void recordRejections(Derived<T> derived, String source, long runId, Counter counter) {
         derived.rejected().forEach((qid, reason) -> {
             rejections.recordRejection(runId, source, qid, reason);
             counter.rejected++;
