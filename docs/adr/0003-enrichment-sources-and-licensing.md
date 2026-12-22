@@ -64,6 +64,7 @@ the allow-list, which gains `^fal$` and `^attribution$`. Images licensed this wa
 attribution: `{{Attribution}}` files arrive without the `AttributionRequired` flag, though credit is
 that license's one condition. A rule that derives codes from any name was rejected: it would turn
 "CC BY-SA 3.0 IGO" into `cc-by-sa-3.0-igo`, which the CC BY-SA pattern would silently admit.
+Dylan then decided CC BY-SA 3.0 IGO stays excluded too, so it is deliberately absent from the map.
 
 | | Option | Trade-off |
 |---|---|---|

@@ -156,8 +156,8 @@ topics have a summary 79.5% (364 / 458) and an image 53.5% (245). Image licenses
 and 129 others on the allow-list. The 20 `license not allowed (none)` files carry no machine-readable
 license code on Commons (their short names are GFDL, Free Art License, "Attribution", and one
 CC BY-SA 3.0 IGO). After that run the Free Art License and "Attribution" were admitted through
-`curiosity.enrich.license-codes-by-short-name` (they always require attribution); GFDL and IGO stay
-excluded. See ADR 0003, Decision 3. The re-run after that change (2 min 21 s, 0 new raw rows) staged
+`curiosity.enrich.license-codes-by-short-name` (they always require attribution); GFDL and
+CC BY-SA 3.0 IGO stay excluded by decision. See ADR 0003, Decision 3. The re-run after that change (2 min 21 s, 0 new raw rows) staged
 9 more images (2 Free Art License, 7 "Attribution"): 2,964 images, `image_license_allowed` passed
 with 0 violations, and image coverage rose to 32.9% of places and 54.1% of topics. 11 items stay
 rejected as `license not allowed (none)` (GFDL and IGO files).
