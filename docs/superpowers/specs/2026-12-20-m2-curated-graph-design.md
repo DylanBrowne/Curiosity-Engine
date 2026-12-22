@@ -32,7 +32,7 @@ Ingest becomes **incremental** and **retires** items that disappeared.
 ## Non-goals (M2)
 
 - Merging items across sources. That moves to M3, where the second source arrives; there's nothing
-  to merge yet. The roadmap row is updated.
+  to merge yet. The roadmap row is updated. (Later, at M3 design, it moved again to M3b with OSM.)
 - Multi-hop expansion, scoring, or ranking. The graph stores facts; M6 decides what to show.
 - Overlapping regions. Regions must not overlap (see "Retirement"); none do today.
 

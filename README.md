@@ -19,7 +19,8 @@ summaries and Commons images, into PostgreSQL through layered `raw` → `staging
   instead of failing the run.
 - An `enrich` job adds each item's English Wikipedia intro and a Commons image, with license and
   attribution stored per record. Only allow-listed image licenses are kept.
-- It is tested against real PostGIS with Testcontainers and a fake Wikidata server.
+- It is tested against real PostGIS with Testcontainers and a local fake server for Wikidata,
+  Wikipedia and Commons.
 
 The first live run loaded 8,279 Puget Sound places.
 

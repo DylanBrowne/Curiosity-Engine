@@ -1,6 +1,6 @@
 # M3 — Enrichment: Wikipedia Summaries and Commons Images: Design
 
-- Status: Implemented on branch `m3-enrichment` (live run done 2026-12-22, numbers in README). Approved by Dylan, 2026-12-22, with the drop-guard requirements in section 5 ("Drop-guard requirements"). The builder check is done and its findings are folded in.
+- Status: Accepted — built and merged to `main` (2026-12-22, merge 9d9ae5c); live runs done, numbers in the README. After the first live run Dylan also admitted the Free Art License and Commons "Attribution" (not GFDL); see ADR 0003, Decision 3. Approved by Dylan, 2026-12-22, with the drop-guard requirements in section 5 ("Drop-guard requirements"). The builder check is done and its findings are folded in.
 - Date: 2026-12-22
 - Builds on: `docs/superpowers/specs/2026-12-20-m2-curated-graph-design.md` (M2 curated graph)
 - Decisions to record in: `docs/adr/0003-enrichment-sources-and-licensing.md` (written with the plan)
