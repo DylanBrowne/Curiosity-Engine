@@ -58,7 +58,7 @@ class NeighborIngestIT extends PostgresTestBase {
 
         RunCounts counts = job.run("it-nb-architect");
 
-        assertThat(counts).isEqualTo(new RunCounts(1, 2, 2, 1, 0, 0, 0, 1));
+        assertThat(counts).isEqualTo(new RunCounts(1, 2, 2, 1, 0, 0, 0, 1, 0));
         assertThat(jdbc.sql("select label from staging.topic where qid = 'Q19001'").query(String.class).single())
                 .isEqualTo("An Architect");
         assertThat(jdbc.sql("select region_code from raw.wikidata_entity where qid = 'Q19001'")

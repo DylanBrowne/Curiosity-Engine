@@ -232,4 +232,86 @@ class GraphBuilderIT extends PostgresTestBase {
         assertThat(stats.places()).isEqualTo(1);
         assertThat(edgeCount("part_of")).isZero();
     }
+
+    @Test
+    void buildCopiesSummariesAndImagesForCuratedItems() {
+        place("Q1001", 47.0, -122.0);
+        place("Q1002", 48.0, -122.0);
+        topic("Q2001");
+        link("Q1001", "P84", "Q2001");
+        fixtures.summary("Q1001", "", runId);
+        fixtures.summary("Q2001", "", runId);
+        fixtures.image("Q1001", "cc-by-sa-4.0", runId);
+
+        GraphStats stats = rebuild();
+
+        var summary = jdbc.sql("""
+                select title, extract, source_url, revision_id, license from curated.item_summary where qid = 'Q1001'
+                """).query().singleRow();
+        assertThat(summary).containsEntry("title", "Title Q1001").containsEntry("extract", "Extract Q1001")
+                .containsEntry("source_url", "https://en.wikipedia.org/wiki/Title_Q1001")
+                .containsEntry("revision_id", 42L).containsEntry("license", "CC-BY-SA-4.0");
+        var image = jdbc.sql("""
+                select file_name, thumb_url, original_url, description_url, license_code, license_name, license_url,
+                       attribution_required, artist, credit
+                from curated.item_image where qid = 'Q1001'
+                """).query().singleRow();
+        assertThat(image).containsEntry("file_name", "Q1001.jpg")
+                .containsEntry("thumb_url", "https://upload.example.org/thumb/Q1001.jpg")
+                .containsEntry("original_url", "https://upload.example.org/Q1001.jpg")
+                .containsEntry("description_url", "https://commons.example.org/File:Q1001.jpg")
+                .containsEntry("license_code", "cc-by-sa-4.0").containsEntry("license_name", "Some license")
+                .containsEntry("license_url", "https://example.org/license")
+                .containsEntry("attribution_required", true).containsEntry("artist", "Jane Doe")
+                .containsEntry("credit", "Own work");
+        assertThat(jdbc.sql("select qid from curated.item_summary order by qid").query(String.class).list())
+                .containsExactly("Q1001", "Q2001");
+        assertThat(stats.summaries()).isEqualTo(2);
+        assertThat(stats.images()).isEqualTo(1);
+        assertThat(stats.placesWithSummary()).isEqualTo(1);
+        assertThat(stats.placesWithImage()).isEqualTo(1);
+        assertThat(stats.topicsWithSummary()).isEqualTo(1);
+        assertThat(stats.topicsWithImage()).isZero();
+    }
+
+    @Test
+    void enrichmentForNonCuratedQidIsNotCopied() {
+        place("Q1001", 47.0, -122.0);
+        place("Q1002", 48.0, -122.0);
+        retire("Q1002");
+        topic("Q2002"); // staged but linked from no current place
+        fixtures.summary("Q1002", "", runId);
+        fixtures.image("Q1002", "pd", runId);
+        fixtures.summary("Q2002", "", runId);
+        fixtures.image("Q2002", "pd", runId);
+
+        GraphStats stats = rebuild();
+
+        assertThat(jdbc.sql("select count(*) from curated.item_summary").query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from curated.item_image").query(Integer.class).single()).isZero();
+        assertThat(stats.summaries()).isZero();
+        assertThat(stats.images()).isZero();
+    }
+
+    @Test
+    void rebuildReplacesEnrichment() {
+        place("Q1001", 47.0, -122.0);
+        place("Q1002", 48.0, -122.0);
+        fixtures.summary("Q1001", " v1", runId);
+        fixtures.summary("Q1002", " v1", runId);
+        fixtures.image("Q1002", "cc0", runId);
+        rebuild();
+
+        jdbc.sql("delete from staging.wikipedia_summary").update();
+        fixtures.summary("Q1001", " v2", runId);
+        retire("Q1002");
+        runId = runs.start("build-graph", null);
+        GraphStats stats = rebuild();
+
+        assertThat(jdbc.sql("select qid || ':' || extract from curated.item_summary").query(String.class).list())
+                .containsExactly("Q1001:Extract Q1001 v2");
+        assertThat(jdbc.sql("select count(*) from curated.item_image").query(Integer.class).single()).isZero();
+        assertThat(stats.summaries()).isEqualTo(1);
+        assertThat(stats.images()).isZero();
+    }
 }

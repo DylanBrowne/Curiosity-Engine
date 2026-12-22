@@ -86,6 +86,7 @@ public class PipelineRunRepository {
                 set status = :status, finished_at = now(),
                     discovered = :discovered, fetched = :fetched, raw_inserted = :raw, staged_upserted = :staged,
                     rejected = :rejected, skipped = :skipped, retired = :retired, topics_staged = :topics,
+                    enriched = :enriched,
                     error_message = :error
                 where id = :id and status = 'RUNNING'""")
                 .param("status", status.name())
@@ -97,6 +98,7 @@ public class PipelineRunRepository {
                 .param("skipped", counts == null ? null : counts.skipped())
                 .param("retired", counts == null ? null : counts.retired())
                 .param("topics", counts == null ? null : counts.topicsStaged())
+                .param("enriched", counts == null ? null : counts.enriched())
                 .param("error", errorMessage)
                 .param("id", runId)
                 .update();
@@ -111,7 +113,8 @@ public class PipelineRunRepository {
         RunCounts counts = raw == null
                 ? null
                 : new RunCounts(rs.getInt("discovered"), rs.getInt("fetched"), raw, rs.getInt("staged_upserted"),
-                        rs.getInt("rejected"), rs.getInt("skipped"), rs.getInt("retired"), rs.getInt("topics_staged"));
+                        rs.getInt("rejected"), rs.getInt("skipped"), rs.getInt("retired"), rs.getInt("topics_staged"),
+                        rs.getInt("enriched"));
         return new PipelineRun(
                 rs.getLong("id"),
                 rs.getString("job_name"),

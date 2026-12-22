@@ -6,6 +6,7 @@ import com.curiosityengine.pipeline.region.RegionCatalog;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.staging.ParseResult;
+import com.curiosityengine.pipeline.staging.RejectionSource;
 import com.curiosityengine.pipeline.staging.StagedPlace;
 import com.curiosityengine.pipeline.staging.StagedPlaceRepository;
 import com.curiosityengine.pipeline.staging.WikidataPlaceParser;
@@ -121,7 +122,7 @@ public class IngestRegionJob {
      * change: the Query Service can lag behind the entity API, and refetching would only re-store
      * what we already hold.
      */
-    static boolean needsFetch(Long discoveredRevision, Long storedRevision) {
+    public static boolean needsFetch(Long discoveredRevision, Long storedRevision) {
         return discoveredRevision == null || storedRevision == null || discoveredRevision > storedRevision;
     }
 
@@ -165,7 +166,7 @@ public class IngestRegionJob {
     /** A rejected item's latest revision is invalid, so it must not linger in staging from an earlier run. */
     private void reject(String qid, String reason, long runId, Counter counter) {
         staging.delete(qid);
-        staging.recordRejection(runId, qid, reason);
+        staging.recordRejection(runId, RejectionSource.WIKIDATA, qid, reason);
         counter.rejected++;
     }
 
@@ -196,7 +197,7 @@ public class IngestRegionJob {
 
         RunCounts snapshot() {
             return new RunCounts(discovered, fetched, rawInserted, stagedUpserted, rejected, skipped, retired,
-                    topicsStaged);
+                    topicsStaged, 0);
         }
     }
 }

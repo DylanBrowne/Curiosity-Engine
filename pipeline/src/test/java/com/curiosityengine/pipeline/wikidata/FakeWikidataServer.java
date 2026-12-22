@@ -20,7 +20,11 @@ import java.util.function.Function;
  */
 public final class FakeWikidataServer implements AutoCloseable {
 
-    public record Request(String method, String path, Map<String, String> query, String userAgent) {}
+    /**
+     * @param query    the query string, decoded into a map
+     * @param rawQuery the query string exactly as sent, for asserting on its encoding
+     */
+    public record Request(String method, String path, Map<String, String> query, String userAgent, String rawQuery) {}
 
     public record Response(int status, String body, Map<String, String> headers) {
         public static Response ok(String body) {
@@ -62,7 +66,8 @@ public final class FakeWikidataServer implements AutoCloseable {
                     exchange.getRequestMethod(),
                     exchange.getRequestURI().getPath(),
                     parseQuery(exchange.getRequestURI().getRawQuery()),
-                    exchange.getRequestHeaders().getFirst("User-Agent"));
+                    exchange.getRequestHeaders().getFirst("User-Agent"),
+                    exchange.getRequestURI().getRawQuery());
             requests.add(request);
             Response response = handler.apply(request);
             byte[] body = response.body().getBytes(StandardCharsets.UTF_8);

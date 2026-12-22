@@ -32,21 +32,24 @@ public class StagedPlaceRepository {
     public boolean upsert(StagedPlace p, String regionCode, long runId) {
         int changed = jdbc.sql("""
                 insert into staging.place (qid, region_code, label, label_lang, description, latitude, longitude,
-                                           instance_of, wikipedia_en_title, osm_relation_id, source_run_id, updated_at)
+                                           instance_of, wikipedia_en_title, osm_relation_id, image_file,
+                                           source_run_id, updated_at)
                 values (:qid, :region, :label, :labelLang, :description, :lat, :lon,
-                        :instanceOf, :wiki, :osm, :runId, now())
+                        :instanceOf, :wiki, :osm, :image, :runId, now())
                 on conflict (qid) do update set
                     region_code = excluded.region_code, label = excluded.label, label_lang = excluded.label_lang,
                     description = excluded.description, latitude = excluded.latitude, longitude = excluded.longitude,
                     instance_of = excluded.instance_of, wikipedia_en_title = excluded.wikipedia_en_title,
-                    osm_relation_id = excluded.osm_relation_id, source_run_id = excluded.source_run_id,
+                    osm_relation_id = excluded.osm_relation_id, image_file = excluded.image_file,
+                    source_run_id = excluded.source_run_id,
                     updated_at = now()
                 where (place.region_code, place.label, place.label_lang, place.description, place.latitude,
-                       place.longitude, place.instance_of, place.wikipedia_en_title, place.osm_relation_id)
+                       place.longitude, place.instance_of, place.wikipedia_en_title, place.osm_relation_id,
+                       place.image_file)
                       is distinct from
                       (excluded.region_code, excluded.label, excluded.label_lang, excluded.description,
                        excluded.latitude, excluded.longitude, excluded.instance_of, excluded.wikipedia_en_title,
-                       excluded.osm_relation_id)""")
+                       excluded.osm_relation_id, excluded.image_file)""")
                 .param("qid", p.qid())
                 .param("region", regionCode)
                 .param("label", p.label())
@@ -57,6 +60,7 @@ public class StagedPlaceRepository {
                 .param("instanceOf", p.instanceOf().toArray(String[]::new))
                 .param("wiki", p.wikipediaEnTitle())
                 .param("osm", p.osmRelationId())
+                .param("image", p.imageFile())
                 .param("runId", runId)
                 .update();
         boolean linksChanged = replaceLinks(p);
@@ -145,12 +149,16 @@ public class StagedPlaceRepository {
         return deleted + inserted > 0;
     }
 
-    /** Records why an entity was rejected in this run; recording the same rejection twice is a no-op. */
-    public void recordRejection(long runId, String qid, String reason) {
+    /**
+     * Records why a source rejected an entity in this run; recording the same rejection twice is a no-op.
+     * {@code source} is one of the {@link RejectionSource} constants.
+     */
+    public void recordRejection(long runId, String source, String qid, String reason) {
         jdbc.sql("""
-                insert into ops.rejected_record (run_id, qid, reason) values (:runId, :qid, :reason)
-                on conflict (run_id, qid) do nothing""")
+                insert into ops.rejected_record (run_id, source, qid, reason) values (:runId, :source, :qid, :reason)
+                on conflict (run_id, source, qid) do nothing""")
                 .param("runId", runId)
+                .param("source", source)
                 .param("qid", qid)
                 .param("reason", reason)
                 .update();

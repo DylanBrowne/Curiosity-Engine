@@ -15,6 +15,11 @@ public class StagingFixtures {
     }
 
     public void clearAll() {
+        // Curated enrichment first: it references curated.item.
+        jdbc.sql("delete from curated.item_summary").update();
+        jdbc.sql("delete from curated.item_image").update();
+        jdbc.sql("delete from staging.wikipedia_summary").update();
+        jdbc.sql("delete from staging.item_image").update();
         jdbc.sql("delete from curated.edge").update();
         jdbc.sql("delete from curated.item").update();
         jdbc.sql("delete from staging.place_link").update();
@@ -45,5 +50,42 @@ public class StagingFixtures {
     public void link(String src, String property, String dst) {
         jdbc.sql("insert into staging.place_link (src_qid, property, dst_qid) values (:s, :p, :d)")
                 .param("s", src).param("p", property).param("d", dst).update();
+    }
+
+    /** Sets {@code wikipedia_en_title} on a staged place or topic. */
+    public void wikipediaTitle(String qid, String title) {
+        jdbc.sql("update staging.place set wikipedia_en_title = :t where qid = :q").param("t", title).param("q", qid).update();
+        jdbc.sql("update staging.topic set wikipedia_en_title = :t where qid = :q").param("t", title).param("q", qid).update();
+    }
+
+    /** Sets {@code image_file} on a staged place or topic. */
+    public void imageFile(String qid, String file) {
+        jdbc.sql("update staging.place set image_file = :f where qid = :q").param("f", file).param("q", qid).update();
+        jdbc.sql("update staging.topic set image_file = :f where qid = :q").param("f", file).param("q", qid).update();
+    }
+
+    /** Stages a Wikipedia summary for {@code qid}; the extract is {@code "Extract " + qid + suffix}. */
+    public void summary(String qid, String suffix, long runId) {
+        jdbc.sql("""
+                insert into staging.wikipedia_summary (qid, title, page_id, revision_id, extract, source_url,
+                                                       license, source_run_id)
+                values (:q, :t, 1, 42, :e, :u, 'CC-BY-SA-4.0', :r)
+                """).param("q", qid).param("t", "Title " + qid).param("e", "Extract " + qid + suffix)
+                .param("u", "https://en.wikipedia.org/wiki/Title_" + qid).param("r", runId).update();
+    }
+
+    /** Stages a Commons image for {@code qid} with the given license code, attribution required, artist set. */
+    public void image(String qid, String licenseCode, long runId) {
+        jdbc.sql("""
+                insert into staging.item_image (qid, file_name, thumb_url, original_url, description_url,
+                                                license_code, license_name, license_url, attribution_required,
+                                                artist, credit, source_run_id)
+                values (:q, :f, :thumb, :orig, :desc, :code, 'Some license', 'https://example.org/license',
+                        true, 'Jane Doe', 'Own work', :r)
+                """).param("q", qid).param("f", qid + ".jpg")
+                .param("thumb", "https://upload.example.org/thumb/" + qid + ".jpg")
+                .param("orig", "https://upload.example.org/" + qid + ".jpg")
+                .param("desc", "https://commons.example.org/File:" + qid + ".jpg")
+                .param("code", licenseCode).param("r", runId).update();
     }
 }

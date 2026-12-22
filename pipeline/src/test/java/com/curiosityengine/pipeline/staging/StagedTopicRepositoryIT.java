@@ -40,15 +40,31 @@ class StagedTopicRepositoryIT extends PostgresTestBase {
 
     @Test
     void upsertUpdatesChangedTopic() {
-        topics.upsert(new StagedTopic(QID, "Style", "en", null, List.of("Q1"), null), runId);
+        topics.upsert(new StagedTopic(QID, "Style", "en", null, List.of("Q1"), null, null), runId);
         long secondRun = runs.start("test", "topic-test-region");
 
         // null -> value must count as a change (is distinct from, not <>)
-        assertThat(topics.upsert(new StagedTopic(QID, "Style", "en", "a style", List.of("Q1"), null), secondRun)).isTrue();
+        assertThat(topics.upsert(new StagedTopic(QID, "Style", "en", "a style", List.of("Q1"), null, null), secondRun)).isTrue();
 
         var row = jdbc.sql("select description, source_run_id from staging.topic where qid = :q").param("q", QID)
                 .query().singleRow();
         assertThat(row).containsEntry("description", "a style").containsEntry("source_run_id", secondRun);
+    }
+
+    @Test
+    void upsertDetectsImageFileChange() {
+        topics.upsert(topic("Pic"), runId);
+        long secondRun = runs.start("test", "topic-test-region");
+
+        assertThat(topics.upsert(withImage(topic("Pic"), "A.jpg"), secondRun)).isTrue();
+        assertThat(topics.upsert(withImage(topic("Pic"), "A.jpg"), secondRun)).isFalse();
+        assertThat(jdbc.sql("select image_file from staging.topic where qid = :q").param("q", QID)
+                .query(String.class).single()).isEqualTo("A.jpg");
+    }
+
+    private static StagedTopic withImage(StagedTopic t, String file) {
+        return new StagedTopic(t.qid(), t.label(), t.labelLang(), t.description(), t.instanceOf(),
+                t.wikipediaEnTitle(), file);
     }
 
     @Test
@@ -60,6 +76,6 @@ class StagedTopicRepositoryIT extends PostgresTestBase {
     }
 
     private static StagedTopic topic(String label) {
-        return new StagedTopic(QID, label, "en", "a person", List.of("Q5"), "Wiki Title");
+        return new StagedTopic(QID, label, "en", "a person", List.of("Q5"), "Wiki Title", null);
     }
 }
