@@ -56,7 +56,13 @@ class DropGuardTest {
     @Test
     void failureMessageShape() {
         assertThat(DropGuard.failureMessage(List.of(new DropCheck("summary_count_drop", 3900, 1200))))
-                .isEqualTo("summary_count_drop: 1200 of 3900 (31%) < 80%");
+                .isEqualTo("summary_count_drop: 1200 of 3900 (30%) < 80%");
+    }
+
+    @Test
+    void failureMessagePercentageIsFlooredSoItNeverReads80() {
+        assertThat(DropGuard.failureMessage(List.of(new DropCheck("image_count_drop", 10000, 7999))))
+                .isEqualTo("image_count_drop: 7999 of 10000 (79%) < 80%");
     }
 
     @Test

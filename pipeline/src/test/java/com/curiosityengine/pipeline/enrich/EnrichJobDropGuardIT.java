@@ -31,8 +31,9 @@ import tools.jackson.databind.node.ObjectNode;
  * The enrich drop guard end to end (spec §5, Dylan's drop-guard requirements 1–5). Each test first
  * runs a successful enrichment of {@value #PAGES} articles, then bumps the revision of some of them
  * to a blank extract, so the second run re-fetches them and parses them as
- * {@code wikipedia: empty extract}. There are no image targets: the image check sees 0 current and
- * 0 next, and passes as a first run.
+ * {@code wikipedia: empty extract}. Unless a test adds images, there are no image targets: the image
+ * check sees 0 current and 0 next, and passes as a first run. Image tests relicense files to a
+ * license off the allow-list, which gives them a new payload that parses as a rejection.
  */
 class EnrichJobDropGuardIT extends PostgresTestBase {
 
@@ -45,6 +46,8 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
     record Article(long pageId, long revision, String qid, String extract) {}
 
     static final Map<String, Article> ARTICLES = new ConcurrentHashMap<>();
+    /** Commons files by name, valued by their License code. */
+    static final Map<String, String> FILES = new ConcurrentHashMap<>();
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -74,8 +77,9 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
         fixtureRun = runs.start("enrich-drop-guard-it-fixture");
         suffix = " " + UUID.randomUUID();
         ARTICLES.clear();
+        FILES.clear();
         SERVER.on(WIKIPEDIA, EnrichJobDropGuardIT::wikipedia);
-        SERVER.on(COMMONS, request -> Response.status(500)); // no image targets: never called
+        SERVER.on(COMMONS, EnrichJobDropGuardIT::commons);
     }
 
     @Test
@@ -173,6 +177,57 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
                 "current=10 next=7 min=8; overridden by --accept-drop"));
     }
 
+    @Test
+    void imageDropBelow80PercentFailsAndPreservesImageStaging() {
+        createArticles();
+        addImages();
+        EnrichResult seed = job.run(false);
+        assertThat(staged.imageCount()).isEqualTo(PAGES);
+        List<Map<String, Object>> summariesBefore = summaries();
+        List<Map<String, Object>> imagesBefore = images();
+        disallowLicenses(3);
+
+        EnrichResult result = job.run(false);
+
+        assertThat(result.written()).isFalse();
+        Map<String, Object> run = run(result.runId());
+        assertThat(run).containsEntry("status", "FAILED").containsEntry("discovered", 2 * PAGES)
+                .containsEntry("rejected", 3).containsEntry("enriched", 0)
+                .containsEntry("error_message", "image_count_drop: 7 of 10 (70%) < 80%");
+        assertThat(checks(result.runId())).containsExactly(
+                tuple("image_count_drop", "BLOCKING", false, "current=10 next=7 min=8"),
+                tuple("summary_count_drop", "BLOCKING", true, "current=10 next=10 min=8"));
+        assertThat(rejections(result.runId())).containsExactly(
+                tuple("commons", "Q1", "commons: license not allowed (cc-by-nc-2.0)"),
+                tuple("commons", "Q2", "commons: license not allowed (cc-by-nc-2.0)"),
+                tuple("commons", "Q3", "commons: license not allowed (cc-by-nc-2.0)"));
+        assertThat(images()).isEqualTo(imagesBefore).hasSize(PAGES)
+                .allSatisfy(row -> assertThat(row).containsEntry("source_run_id", seed.runId()));
+        assertThat(summaries()).isEqualTo(summariesBefore);
+    }
+
+    @Test
+    void bothDropsFailAndAreNamedInTheErrorMessage() {
+        createArticles();
+        addImages();
+        job.run(false);
+        List<Map<String, Object>> summariesBefore = summaries();
+        List<Map<String, Object>> imagesBefore = images();
+        blankExtracts(3);
+        disallowLicenses(3);
+
+        EnrichResult result = job.run(false);
+
+        assertThat(result.written()).isFalse();
+        assertThat(run(result.runId())).containsEntry("status", "FAILED").containsEntry("rejected", 6)
+                .containsEntry("enriched", 0)
+                .containsEntry("error_message",
+                        "summary_count_drop: 7 of 10 (70%) < 80%; image_count_drop: 7 of 10 (70%) < 80%");
+        assertThat(checks(result.runId())).extracting(t -> t.toList().get(2)).containsExactly(false, false);
+        assertThat(summaries()).isEqualTo(summariesBefore);
+        assertThat(images()).isEqualTo(imagesBefore);
+    }
+
     // --- scenario -------------------------------------------------------------------------------
 
     private String title(int i) {
@@ -185,6 +240,25 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
             fx.place(qid, i, i, fixtureRun);
             fx.wikipediaTitle(qid, title(i));
             ARTICLES.put(title(i), new Article(i, 1000 + i, qid, "Intro " + i + "."));
+        }
+    }
+
+    private String file(int i) {
+        return "Guarded " + i + suffix + ".jpg";
+    }
+
+    /** Gives every article's item an image under an allowed license. */
+    private void addImages() {
+        for (int i = 1; i <= PAGES; i++) {
+            fx.imageFile("Q" + i, file(i));
+            FILES.put(file(i), "pd");
+        }
+    }
+
+    /** Upstream relicenses the files of Q1..Qn to a license off the allow-list. */
+    private void disallowLicenses(int n) {
+        for (int i = 1; i <= n; i++) {
+            FILES.put(file(i), "cc-by-nc-2.0");
         }
     }
 
@@ -223,6 +297,29 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
                 page.put("extract", article.extract());
                 page.putObject("pageprops").put("wikibase_item", article.qid());
             }
+        }
+        return Response.ok(JSON.writeValueAsString(root));
+    }
+
+    private static Response commons(Request request) {
+        ObjectNode root = JSON.createObjectNode().put("batchcomplete", true);
+        ArrayNode pages = root.putObject("query").putArray("pages");
+        for (String title : request.query().get("titles").split("\\|")) {
+            String license = FILES.get(title.substring("File:".length()));
+            ObjectNode page = pages.addObject().put("ns", 6).put("title", title);
+            if (license == null) {
+                page.put("missing", true);
+                continue;
+            }
+            String path = title.substring("File:".length()).replace(' ', '_');
+            ObjectNode info = page.putArray("imageinfo").addObject()
+                    .put("thumburl", "https://upload.example/thumb/" + path)
+                    .put("url", "https://upload.example/" + path)
+                    .put("descriptionurl", "https://commons.example/wiki/File:" + path);
+            ObjectNode meta = info.putObject("extmetadata");
+            meta.putObject("License").put("value", license);
+            meta.putObject("Artist").put("value", "A. Photographer");
+            meta.putObject("AttributionRequired").put("value", license.equals("pd") ? "false" : "true");
         }
         return Response.ok(JSON.writeValueAsString(root));
     }

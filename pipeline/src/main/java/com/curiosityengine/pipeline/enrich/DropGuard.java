@@ -54,11 +54,14 @@ final class DropGuard {
         return new QualityCheckResult(c.name(), Severity.BLOCKING, c.holds() || acceptDrop, detail);
     }
 
-    /** The run's error message, for example {@code summary_count_drop: 1200 of 3900 (31%) < 80%}. */
+    /**
+     * The run's error message, for example {@code summary_count_drop: 1200 of 3900 (30%) < 80%}. The
+     * percentage is floored, so a failing check never reads {@code (80%) < 80%}.
+     */
     static String failureMessage(List<DropCheck> failed) {
         return failed.stream()
                 .map(c -> String.format(Locale.ROOT, "%s: %d of %d (%d%%) < 80%%", c.name(), c.next(), c.current(),
-                        Math.round(100.0 * c.next() / c.current())))
+                        100L * c.next() / c.current())) // floored: 79.99% must not print as 80%
                 .collect(Collectors.joining("; "));
     }
 }

@@ -92,6 +92,7 @@ public class EnrichJob {
     public EnrichResult run(boolean acceptDrop) {
         long runId = runs.start(JOB_NAME);
         Counter counter = new Counter();
+        String guardMessage = null; // set once the drop guard has stopped the run
         try {
             List<Target> summaryTargets = targets.wikipedia();
             List<Target> imageTargets = targets.images();
@@ -114,7 +115,8 @@ public class EnrichJob {
             qualityChecks.saveAll(runId, checks);
             List<DropCheck> failed = drops.stream().filter(d -> !DropGuard.check(d, acceptDrop).passed()).toList();
             if (!failed.isEmpty()) {
-                return stopByGuard(runId, failed, checks, summaries, images, counter);
+                guardMessage = DropGuard.failureMessage(failed);
+                return stopByGuard(runId, guardMessage, checks, summaries, images, counter);
             }
 
             writeStaging(summaries, images, runId, counter);
@@ -124,7 +126,9 @@ public class EnrichJob {
             return new EnrichResult(runId, true, checks, counts);
         } catch (RuntimeException e) {
             try {
-                runs.fail(runId, counter.snapshot(), e.toString());
+                // If the guard stopped the run, its verdict stays first: recording it is what failed.
+                String message = guardMessage == null ? e.toString() : guardMessage + "; then " + e;
+                runs.fail(runId, counter.snapshot(), message);
             } catch (RuntimeException recordingFailed) {
                 // Often the same outage (database down). Keep the real cause on top.
                 e.addSuppressed(recordingFailed);
@@ -214,14 +218,14 @@ public class EnrichJob {
     /**
      * Ends a run the drop guard stopped: records the would-be rejections (an {@code ops} write, so the
      * cause of the drop can be diagnosed) and marks the run FAILED with the counts so far. Nothing is
-     * upserted, so {@code enriched} is 0; staging is not touched.
+     * upserted, so {@code enriched} is 0; staging is not touched. If recording throws, the caller's
+     * catch marks the run FAILED with {@code message} first.
      */
-    private EnrichResult stopByGuard(long runId, List<DropCheck> failed, List<QualityCheckResult> checks,
+    private EnrichResult stopByGuard(long runId, String message, List<QualityCheckResult> checks,
             Derived<WikipediaSummary> summaries, Derived<ItemImage> images, Counter counter) {
         recordRejections(summaries, RejectionSource.WIKIPEDIA, runId, counter);
         recordRejections(images, RejectionSource.COMMONS, runId, counter);
         RunCounts counts = counter.snapshot();
-        String message = DropGuard.failureMessage(failed);
         runs.fail(runId, counts, message);
         log.error("Run {} stopped by the drop guard, staging left unchanged: {}", runId, message);
         return new EnrichResult(runId, false, checks, counts);
