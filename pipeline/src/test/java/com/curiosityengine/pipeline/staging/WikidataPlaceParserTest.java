@@ -27,7 +27,7 @@ class WikidataPlaceParserTest {
         assertThat(place.instanceOf()).contains("Q1440300");
         assertThat(place.wikipediaEnTitle()).isEqualTo("Space Needle");
         assertThat(place.osmRelationId()).isNull();
-        assertThat(place.imageFile()).isEqualTo("Space Needle 2011-07-04.jpg");
+        assertThat(place.imageFile()).isEqualTo("Seattle, October 6, 2023 - 60.jpg");
     }
 
     @Test

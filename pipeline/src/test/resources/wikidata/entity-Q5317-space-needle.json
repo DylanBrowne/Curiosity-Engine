@@ -43,13 +43,15 @@
         "mainsnak": {
           "snaktype": "value",
           "property": "P18",
+          "hash": "42c1c6485b6d1adecd020999d57efa900bcf3240",
           "datavalue": {
-            "value": "Space Needle 2011-07-04.jpg",
+            "value": "Seattle, October 6, 2023 - 60.jpg",
             "type": "string"
           },
           "datatype": "commonsMedia"
         },
         "type": "statement",
+        "id": "Q5317$67DD1079-91ED-4FB7-994F-9B0277A3182E",
         "rank": "normal"
       }
     ],
