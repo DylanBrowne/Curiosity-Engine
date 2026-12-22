@@ -1,6 +1,7 @@
 # M3b — OpenStreetMap: Outlines, Visit Info and Cross-Checks (Phase 1): Design
 
-- Status: Draft, waiting for Dylan's approval. The builder check is done and its findings are folded in.
+- Status: Accepted. Approved by Dylan, 2026-12-22, including hiding doubtful links (section 6) and
+  outline-first for the main feature (section 7). The builder check is done and its findings are folded in.
 - Date: 2026-12-22
 - Builds on: `docs/superpowers/specs/2026-12-22-m3-enrichment-design.md` (M3 enrichment)
 - Licensing decided in: `docs/adr/0004-osm-odbl-boundary.md` (accepted). Its rules 1–8 bind this design.
@@ -237,8 +238,8 @@ A link is kept in staging but **not shown** (not copied to curated) in two cases
 | **IDs disagree:** the feature Wikidata names carries a `wikidata` tag naming a different item | 11 |
 | **Too far:** a point or area feature is more than 10 km from the Wikidata point | 18, on 14 places |
 
-**(my call, please check)** Dylan agreed that cross-checks are warnings that never block. This keeps
-that: neither case fails a run or blocks a build. But showing the school's page with hours from a
+**(Dylan approved, 2026-12-22)** Dylan first agreed that cross-checks are warnings that never block. This
+keeps that: neither case fails a run or blocks a build. But showing the school's page with hours from a
 building 155 km away would break the first anti-goal. M3 set the precedent by rejecting a Wikipedia
 article whose item does not match. After this rule, 16 places are left with no shown link.
 
@@ -255,7 +256,7 @@ Then the order is:
 3. relation, then way, then node;
 4. lowest ID, so the result is stable.
 
-**(my call, please check)** The version Dylan saw put "Wikidata names it" first. Putting the outline
+**(Dylan approved, 2026-12-22)** The first version Dylan saw put "Wikidata names it" first. Putting the outline
 first gives 30 more places an outline: there, Wikidata names a point but OSM tags an area with the
 same QID. No place loses its opening hours. Nine lose a smaller field, usually wheelchair access at a
 light-rail station, and nine gain one.
