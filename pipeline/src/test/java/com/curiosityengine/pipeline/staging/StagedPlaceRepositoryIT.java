@@ -43,13 +43,26 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
     @Test
     void nullToValueIsAChange() {
         // Guards "is distinct from": with "<>", null <> 'x' is null (not true), so this update would be skipped.
-        StagedPlace withoutDescription = new StagedPlace(qid, "Lake", "en", null, 47.6, -122.3, List.of(), null, null, List.of());
-        StagedPlace withDescription = new StagedPlace(qid, "Lake", "en", "a lake", 47.6, -122.3, List.of(), null, null, List.of());
+        StagedPlace withoutDescription = new StagedPlace(qid, "Lake", "en", null, 47.6, -122.3, List.of(), null, null, null, List.of());
+        StagedPlace withDescription = new StagedPlace(qid, "Lake", "en", "a lake", 47.6, -122.3, List.of(), null, null, null, List.of());
         staged.upsert(withoutDescription, "test-region", runId);
 
         assertThat(staged.upsert(withDescription, "test-region", runId)).isTrue();
         assertThat(jdbc.sql("select description from staging.place where qid = :q").param("q", qid)
                 .query(String.class).single()).isEqualTo("a lake");
+    }
+
+    @Test
+    void upsertDetectsImageFileChange() {
+        StagedPlace base = place(qid, "Pic");
+        StagedPlace withImage = new StagedPlace(qid, "Pic", "en", base.description(), base.latitude(), base.longitude(),
+                base.instanceOf(), base.wikipediaEnTitle(), null, "A.jpg", List.of());
+        staged.upsert(base, "test-region", runId);
+
+        assertThat(staged.upsert(withImage, "test-region", runId)).isTrue();
+        assertThat(staged.upsert(withImage, "test-region", runId)).isFalse();
+        assertThat(jdbc.sql("select image_file from staging.place where qid = :q").param("q", qid)
+                .query(String.class).single()).isEqualTo("A.jpg");
     }
 
     @Test
@@ -66,7 +79,7 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
 
     @Test
     void storesArraysAndNullables() {
-        staged.upsert(new StagedPlace(qid, "宇宙針", "ja", null, 47.6, -122.3, List.of("Q1440300", "Q570116"), null, null, List.of()),
+        staged.upsert(new StagedPlace(qid, "宇宙針", "ja", null, 47.6, -122.3, List.of("Q1440300", "Q570116"), null, null, null, List.of()),
                 "test-region", runId);
 
         var row = jdbc.sql("select label, description, wikipedia_en_title, array_length(instance_of, 1) as n "
@@ -211,11 +224,11 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
 
     private static StagedPlace withLinks(String qid, String... targets) {
         List<PlaceLink> links = java.util.Arrays.stream(targets).map(t -> new PlaceLink("P84", t)).toList();
-        return new StagedPlace(qid, "Linked", "en", null, 47.6, -122.3, List.of(), null, null, links);
+        return new StagedPlace(qid, "Linked", "en", null, 47.6, -122.3, List.of(), null, null, null, links);
     }
 
     private static StagedPlace place(String qid, String label) {
         return new StagedPlace(qid, label, "en", "observation tower", 47.6204, -122.3491,
-                List.of("Q1440300"), "Space Needle", null, List.of());
+                List.of("Q1440300"), "Space Needle", null, null, List.of());
     }
 }

@@ -38,6 +38,21 @@
     }
   },
   "claims": {
+    "P18": [
+      {
+        "mainsnak": {
+          "snaktype": "value",
+          "property": "P18",
+          "datavalue": {
+            "value": "Space Needle 2011-07-04.jpg",
+            "type": "string"
+          },
+          "datatype": "commonsMedia"
+        },
+        "type": "statement",
+        "rank": "normal"
+      }
+    ],
     "P31": [
       {
         "mainsnak": {

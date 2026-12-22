@@ -1,5 +1,6 @@
 package com.curiosityengine.pipeline.staging;
 
+import static com.curiosityengine.pipeline.staging.WikidataJson.bestStringValue;
 import static com.curiosityengine.pipeline.staging.WikidataJson.itemIds;
 import static com.curiosityengine.pipeline.staging.WikidataJson.pickByLanguage;
 import static com.curiosityengine.pipeline.staging.WikidataJson.textOrNull;
@@ -12,7 +13,7 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Turns raw Wikidata entity JSON into a {@link StagedTopic}. Pure: no I/O.
  *
- * <p>Label, description, types (P31) and English Wikipedia title follow the same rules as
+ * <p>Label, description, types (P31), English Wikipedia title and image (P18) follow the same rules as
  * {@link WikidataPlaceParser}; no coordinates are needed. No label: rejected.
  */
 @Component
@@ -38,6 +39,7 @@ public class WikidataTopicParser {
                 label.get().path("language").asString(),
                 pickByLanguage(entity.path("descriptions")).map(d -> d.path("value").asString()).orElse(null),
                 itemIds(entity.path("claims").path("P31")),
-                textOrNull(entity.path("sitelinks").path("enwiki").path("title"))));
+                textOrNull(entity.path("sitelinks").path("enwiki").path("title")),
+                bestStringValue(entity.path("claims").path("P18"))));
     }
 }

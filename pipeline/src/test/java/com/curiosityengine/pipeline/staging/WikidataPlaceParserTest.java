@@ -27,6 +27,28 @@ class WikidataPlaceParserTest {
         assertThat(place.instanceOf()).contains("Q1440300");
         assertThat(place.wikipediaEnTitle()).isEqualTo("Space Needle");
         assertThat(place.osmRelationId()).isNull();
+        assertThat(place.imageFile()).isEqualTo("Space Needle 2011-07-04.jpg");
+    }
+
+    @Test
+    void imageFileFromPreferredP18() {
+        String claims = ",\"P18\":[" + file("normal", "Old.jpg") + "," + file("preferred", "New photo.jpg") + "]";
+
+        assertThat(parsePlace(claims).imageFile()).isEqualTo("New photo.jpg");
+    }
+
+    @Test
+    void imageFileNullWhenAbsentOrDeprecated() {
+        assertThat(parsePlace("").imageFile()).isNull();
+        assertThat(parsePlace(",\"P18\":[" + file("deprecated", "Bad.jpg") + "]").imageFile()).isNull();
+    }
+
+    @Test
+    void imageFileIgnoresStatementWithoutStringValue() {
+        String somevalue = "{\"mainsnak\":{\"snaktype\":\"somevalue\",\"property\":\"P18\"},\"rank\":\"normal\"}";
+
+        assertThat(parsePlace(",\"P18\":[" + somevalue + "," + file("normal", "Ok.jpg") + "]").imageFile())
+                .isEqualTo("Ok.jpg");
     }
 
     @Test
@@ -216,6 +238,12 @@ class WikidataPlaceParserTest {
         String json = entity("Q9", "{\"en\":{\"language\":\"en\",\"value\":\"Place\"}}",
                 coord("normal", 10.5, 10.5), extraClaims);
         return ((Parsed) parser.parse(json)).place();
+    }
+
+    private static String file(String rank, String name) {
+        return """
+                {"mainsnak":{"snaktype":"value","property":"P18","datavalue":{"value":"%s","type":"string"}},"rank":"%s"}"""
+                .formatted(name, rank);
     }
 
     private static String item(String property, String target, String rank) {

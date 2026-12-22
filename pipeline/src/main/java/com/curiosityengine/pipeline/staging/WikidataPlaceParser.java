@@ -1,6 +1,7 @@
 package com.curiosityengine.pipeline.staging;
 
 import static com.curiosityengine.pipeline.staging.WikidataJson.bestStatement;
+import static com.curiosityengine.pipeline.staging.WikidataJson.bestStringValue;
 import static com.curiosityengine.pipeline.staging.WikidataJson.itemIds;
 import static com.curiosityengine.pipeline.staging.WikidataJson.pickByLanguage;
 import static com.curiosityengine.pipeline.staging.WikidataJson.textOrNull;
@@ -25,7 +26,9 @@ import tools.jackson.databind.ObjectMapper;
  *       one. {@code deprecated} statements and statements without a concrete value are ignored.
  *       Only valid Earth coordinates count: numeric latitude/longitude in range, globe Earth (Q2)
  *       or unstated. None at all: "no coordinates"; only invalid ones: "invalid coordinates".
- *   <li>Types (P31), English Wikipedia title, and OSM relation (P402) are optional.
+ *   <li>Types (P31), English Wikipedia title, OSM relation (P402), and image (P18) are optional.
+ *       The image is the Commons file name (no {@code File:} prefix) of the preferred-rank
+ *       statement, else the first normal-rank one; deprecated and non-string statements are ignored.
  *   <li>Links: for each property in {@link LinkProperties#EDGE_TYPES}, the item values of the
  *       preferred-rank statements if there are any, else of the normal-rank ones (the rule behind
  *       SPARQL's {@code wdt:}, which drops historical values). {@code somevalue}/{@code novalue},
@@ -71,6 +74,7 @@ public class WikidataPlaceParser {
                 bestStatement(entity.path("claims").path("P402"), s -> true)
                         .map(s -> s.path("mainsnak").path("datavalue").path("value").asString())
                         .orElse(null),
+                bestStringValue(entity.path("claims").path("P18")),
                 links(entity)));
     }
 

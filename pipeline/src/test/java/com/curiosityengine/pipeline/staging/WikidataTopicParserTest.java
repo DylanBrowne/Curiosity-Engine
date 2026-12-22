@@ -23,7 +23,34 @@ class WikidataTopicParserTest {
         StagedTopic topic = ((Parsed) parser.parse(json)).topic();
 
         assertThat(topic).isEqualTo(new StagedTopic("Q6256301", "John Graham Jr.", "en", "American architect",
-                java.util.List.of("Q5"), "John Graham Jr."));
+                java.util.List.of("Q5"), "John Graham Jr.", null));
+    }
+
+    @Test
+    void imageFileFromPreferredP18() {
+        StagedTopic topic = parseWithP18(file("normal", "Old.jpg") + "," + file("preferred", "New photo.jpg"));
+
+        assertThat(topic.imageFile()).isEqualTo("New photo.jpg");
+    }
+
+    @Test
+    void imageFileNullWhenAbsentOrDeprecated() {
+        assertThat(parseWithP18("").imageFile()).isNull();
+        assertThat(parseWithP18(file("deprecated", "Bad.jpg")).imageFile()).isNull();
+    }
+
+    private StagedTopic parseWithP18(String statements) {
+        String claims = statements.isEmpty() ? "" : "\"P18\":[" + statements + "]";
+        String json = """
+                {"type":"item","id":"Q7","labels":{"en":{"language":"en","value":"Topic"}},
+                 "descriptions":{},"claims":{%s},"sitelinks":{}}""".formatted(claims);
+        return ((Parsed) parser.parse(json)).topic();
+    }
+
+    private static String file(String rank, String name) {
+        return """
+                {"mainsnak":{"snaktype":"value","property":"P18","datavalue":{"value":"%s","type":"string"}},"rank":"%s"}"""
+                .formatted(name, rank);
     }
 
     @Test

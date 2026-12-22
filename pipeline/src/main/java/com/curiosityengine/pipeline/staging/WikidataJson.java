@@ -98,6 +98,16 @@ final class WikidataJson {
         return preferred.isEmpty() ? normal : preferred;
     }
 
+    /**
+     * The string value of the best statement (preferred, else first normal; see {@link #bestStatement}),
+     * or null. Used for P18 (image), whose value is a Commons file name without the {@code File:} prefix.
+     */
+    static String bestStringValue(JsonNode statements) {
+        return bestStatement(statements, s -> s.path("mainsnak").path("datavalue").path("value").isString())
+                .map(s -> s.path("mainsnak").path("datavalue").path("value").asString())
+                .orElse(null);
+    }
+
     static String textOrNull(JsonNode node) {
         return node.isMissingNode() || node.isNull() ? null : node.asString();
     }
