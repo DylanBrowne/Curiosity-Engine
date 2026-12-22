@@ -5,8 +5,8 @@
 A discovery app that widens people's interests by showing unfamiliar places, culture, and knowledge
 as a web of connected discoveries, built on an open-data ingestion pipeline.
 
-**What's here today:** a Java 25 / Spring Boot batch pipeline that ingests Wikidata into PostgreSQL
-through layered `raw` → `staging` → `curated` storage.
+**What's here today:** a Java 25 / Spring Boot batch pipeline that ingests Wikidata, plus Wikipedia
+summaries and Commons images, into PostgreSQL through layered `raw` → `staging` → `curated` storage.
 - Ingest is incremental by Wikidata revision ID, so an unchanged re-run makes no entity calls for places. Neighbor
   targets that were deleted or redirected upstream are re-checked each run.
 - Items that disappear upstream are retired.
@@ -17,12 +17,15 @@ through layered `raw` → `staging` → `curated` storage.
   replaces a good one.
 - Every run is logged, raw history is append-only, and bad records are rejected with a reason
   instead of failing the run.
+- An `enrich` job adds each item's English Wikipedia intro and a Commons image, with license and
+  attribution stored per record. Only allow-listed image licenses are kept.
 - It is tested against real PostGIS with Testcontainers and a fake Wikidata server.
 
 The first live run loaded 8,279 Puget Sound places.
 
 - Design: [`docs/superpowers/specs/2026-12-19-curiosity-engine-design.md`](docs/superpowers/specs/2026-12-19-curiosity-engine-design.md)
 - M2 (curated graph) design: [`docs/superpowers/specs/2026-12-20-m2-curated-graph-design.md`](docs/superpowers/specs/2026-12-20-m2-curated-graph-design.md)
+- M3 (enrichment) design: [`docs/superpowers/specs/2026-12-22-m3-enrichment-design.md`](docs/superpowers/specs/2026-12-22-m3-enrichment-design.md)
 - Architecture decisions: [`docs/adr/`](docs/adr/)
 
 ## Prerequisites
@@ -42,9 +45,9 @@ docker compose up -d        # local Postgres+PostGIS on port 5432 (re-run after 
 
 | Module | What it does |
 |---|---|
-| `pipeline/` | Batch jobs: `ingest` (Wikidata → `raw` → `staging`) and `build-graph` (`staging` → `curated`), with a run log and quality-check results in `ops` |
+| `pipeline/` | Batch jobs: `ingest` (Wikidata → `raw` → `staging`), `enrich` (Wikipedia and Commons → `raw` → `staging`) and `build-graph` (`staging` → `curated`), with a run log and quality-check results in `ops` |
 
-## Running an ingest
+## Running the pipeline
 
 Wikimedia asks automated clients to identify themselves. Set your own User-Agent with contact info
 (a project URL or email), in your environment, not in committed files:
@@ -54,12 +57,54 @@ Wikimedia asks automated clients to identify themselves. Set your own User-Agent
 export CURIOSITY_HTTP_USERAGENT="CuriosityEngine/0.1 (https://github.com/<you>/curiosity-engine; <contact>)"
 docker compose up -d
 ./gradlew :pipeline:bootRun --args="ingest --region=puget-sound"
+./gradlew :pipeline:bootRun --args="enrich"                 # add --accept-drop to accept an intended shrink
 ./gradlew :pipeline:bootRun --args="build-graph"            # add --accept-drop to promote an intended shrink
 ```
 
-Exit codes: `0` success, `1` the run failed or the build was blocked by a quality gate (see
-`ops.pipeline_runs` and `ops.quality_check_result`), `2` bad arguments.
+Run them in this order: `ingest` → `enrich` → `build-graph`. Nothing enforces it, but each step reads
+what the previous one wrote:
+- `enrich` picks its targets (items with a Wikipedia sitelink or a P18 image) from staging, so it
+  finds nothing before the first `ingest`.
+- `build-graph` copies enrichment staging into `curated`. If you `ingest` and then `build-graph`
+  without `enrich`, the graph is rebuilt from fresh places but the summaries and images are whatever
+  the last `enrich` left in staging, which can be stale or missing for new items.
+
+Exit codes: `0` success, `1` the run failed or was blocked (a quality gate in `build-graph`, or the
+drop guard in `enrich`; see `ops.pipeline_runs` and `ops.quality_check_result`), `2` bad arguments.
 Re-running is always safe. Unchanged items are not fetched again, and staging is re-derived from raw.
+
+### Enrich and the drop guard
+
+`enrich` fetches the English Wikipedia intro and the Commons image metadata for every current place
+and linked topic that has them. Wikipedia is incremental by revision: an unchanged re-run fetches no
+extracts. Commons is fetched each run and raw drops identical payloads. Every summary is
+CC-BY-SA-4.0. An image is kept only if its license is on the allow-list
+(`curiosity.enrich.allowed-image-licenses`) and its required attribution is present; otherwise it
+is rejected with a reason.
+
+Before writing staging, `enrich` parses everything in memory and checks, per source, that at least
+80% of the rows staged now would remain (`summary_count_drop`, `image_count_drop`). If a check
+fails, the run is FAILED, **staging is left exactly as it was**, and the CLI exits `1`:
+
+```
+Enrichment not written; blocked by: summary_count_drop: 1200 of 3900 (30%) < 80%
+```
+
+Numbers are plain, and the percentage is rounded down. The same text is the run's `error_message`.
+The first run (nothing staged yet) always passes.
+
+Look at why first: query the run's `ops.rejected_record` rows (below), which are recorded even when the
+guard stops the run. If the drop is real and intended, for example Wikipedia really removed many
+articles, or you tightened the license allow-list on purpose, re-run with `--accept-drop`:
+
+```bash
+./gradlew :pipeline:bootRun --args="enrich --accept-drop"
+```
+
+`--accept-drop` skips only the 80% drop guard, and the check's `detail` records
+`overridden by --accept-drop`. Parsing, the license allow-list, the attribution rule, and the
+`image_license_allowed` check in `build-graph` still apply. It is the only override; there is no
+config setting that disables the guard.
 
 First live run (2026-12-19, Puget Sound, 42 tiles): 8,279 items stored in raw and staged, 0 rejected,
 0 skipped, 3 min 28 s. An immediate re-run stored 0 new raw rows and changed 0 staged rows; it took
@@ -119,7 +164,31 @@ where run_id = (select max(id) from ops.pipeline_runs where job_name = 'build-gr
 -- what links to the Space Needle, and what is near it
 select e.edge_type, i.label, e.distance_m from curated.edge e join curated.item i on i.qid = e.dst_qid
 where e.src_qid = 'Q5317' order by e.edge_type, e.distance_m;
+
+-- staged Wikipedia summaries
+select qid, title, revision_id, left(extract, 120) as start, license from staging.wikipedia_summary
+order by updated_at desc limit 10;
+
+-- staged images, with license and attribution
+select qid, file_name, license_code, attribution_required, artist from staging.item_image
+order by updated_at desc limit 10;
+
+-- enrichment rejections by source and reason (latest enrich run)
+select source, reason, count(*) from ops.rejected_record
+where run_id = (select max(id) from ops.pipeline_runs where job_name = 'enrich')
+group by source, reason order by count(*) desc;
+
+-- the latest enrich run, including enriched count and any guard failure
+select id, status, fetched, raw_inserted, enriched, rejected, finished_at - started_at as duration, error_message
+from ops.pipeline_runs where job_name = 'enrich' order by id desc limit 3;
+
+-- Space Needle: curated summary and image
+select s.extract, i.license_code, i.attribution_required, i.artist
+from curated.item_summary s left join curated.item_image i using (qid) where s.qid = 'Q5317';
 ```
+
+A transient blank extract stays until the article's next edit (see Known limitations). To force a
+refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`.
 
 ## How the pipeline works
 
@@ -138,16 +207,24 @@ where e.src_qid = 'Q5317' order by e.edge_type, e.distance_m;
    reason. Items no longer discovered are retired, but only after a fully successful run.
 5. **Neighbors**: the items those links point to are fetched (again only when their revision
    changed) and staged as topics.
-6. **Graph** (`build-graph`): rebuilds `curated.item` and `curated.edge` in one REPEATABLE READ
-   transaction.
+6. **Enrich** (`enrich`): fetches Wikipedia intros and Commons image metadata into
+   `raw.wikipedia_page` and `raw.commons_file`, parses them in memory, applies the drop guard, then
+   writes `staging.wikipedia_summary` and `staging.item_image`. Items that fail a rule are removed
+   from staging and recorded in `ops.rejected_record` with their `source`.
+7. **Graph** (`build-graph`): rebuilds `curated.item` and `curated.edge` in one REPEATABLE READ
+   transaction, plus `curated.item_summary` and `curated.item_image` from enrichment staging.
    - Each place gets up to 8 `nearby` edges to places within 1.5 km, found with a PostGIS KNN query.
-   - Two blocking checks: the place count may not drop more than 20%, and at most 10% of links
+   - Two blocking checks on the graph: the place count may not drop more than 20%, and at most 10% of links
      from current places may point at a target that is not a curated item (rejected, missing or
      redirected upstream, or not yet staged).
-   - Two warnings: isolated places, and hub topics.
+   - A third blocking check, `image_license_allowed`: every curated image must have an allow-listed
+     license and its required attribution.
+   - Warnings: isolated places, and hub topics. `enrichment_coverage` reports how many places and
+     topics have a summary and an image.
    - If a blocking check fails, the build rolls back and the last good graph stays. The check
      results are recorded either way.
-   See [ADR 0002](docs/adr/0002-curated-graph-postgis-and-transactional-build.md).
+   See [ADR 0002](docs/adr/0002-curated-graph-postgis-and-transactional-build.md) and, for
+   enrichment, [ADR 0003](docs/adr/0003-enrichment-sources-and-licensing.md).
 
 ## Known limitations
 
@@ -163,3 +240,10 @@ where e.src_qid = 'Q5317' order by e.edge_type, e.distance_m;
 - **A run killed mid-way stays `RUNNING`** in `ops.pipeline_runs`; nothing closes it yet.
 - **A Wikidata query timeout fails the run** (HTTP 500 is not retried). Use a smaller `tile-degrees`.
 - **Skipped items are counted, not listed.** Only rejections get a row with a reason.
+- **A transient blank Wikipedia extract is sticky.** It stays until the article's next edit. Delete
+  that title's latest `raw.wikipedia_page` row and re-run `enrich`.
+- **Redirect retargeting is not detected,** and the Commons query does not follow redirects: a
+  renamed file is rejected as `commons: file missing` until Wikidata's P18 is updated.
+- **Attribution and extract are plain text that may contain a literal `<`.** The M5 frontend must
+  escape them.
+- Details and the A→B→A same-revision staleness case: [ADR 0003](docs/adr/0003-enrichment-sources-and-licensing.md).

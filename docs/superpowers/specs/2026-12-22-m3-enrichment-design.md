@@ -1,6 +1,6 @@
 # M3 — Enrichment: Wikipedia Summaries and Commons Images: Design
 
-- Status: Approved by Dylan, 2026-12-22, with the drop-guard requirements in section 5 ("Drop-guard requirements"). The builder check is done and its findings are folded in.
+- Status: Implemented on branch `m3-enrichment` (live run pending). Approved by Dylan, 2026-12-22, with the drop-guard requirements in section 5 ("Drop-guard requirements"). The builder check is done and its findings are folded in.
 - Date: 2026-12-22
 - Builds on: `docs/superpowers/specs/2026-12-20-m2-curated-graph-design.md` (M2 curated graph)
 - Decisions to record in: `docs/adr/0003-enrichment-sources-and-licensing.md` (written with the plan)
@@ -133,7 +133,8 @@ change without their Wikidata item changing.
   templates and translations, so a template edit can change it with no new file revision. Such a
   payload is stored as a new raw row. That is accurate history, not a bug: what we would show
   changed. The zero-insert goal is therefore strict for Wikipedia and "near zero" for Commons. The
-  hash stays over the payload as received. *(Deviation from a literal reading of A; flagged for
+  dedupe hash is computed over the payload with the volatile `touched` field removed; the payload
+  itself is stored as received. *(Deviation from a literal reading of A; flagged for
   Dylan below.)*
 
 ### 3. Raw layer
@@ -295,7 +296,7 @@ safe.
 5. **Record a failed run accurately.** A guard failure leaves:
    - `ops.pipeline_runs` status FAILED, with the fetch and raw counts so far, `enriched = 0`, and
      an `error_message` naming the failed checks with their numbers (for example,
-     `summary_count_drop: 1,200 of 3,900 (31%) < 80%`);
+     `summary_count_drop: 1,200 of 3,900 (30%) < 80%`);
    - both checks' results in `ops.quality_check_result`;
    - the would-be rejections in `ops.rejected_record`, so the cause of the drop can be diagnosed.
      These are `ops` rows, not staging. *(My call.)*

@@ -48,7 +48,7 @@ Paths below abbreviate:
   - the rule is `next >= ceil(0.8 × current)` in integer arithmetic, `(current * 4 + 4) / 5`, the same as `QualityChecks.placeCountDrop`;
   - the check passes when `current == 0`;
   - `--accept-drop` makes it pass, with `detail` containing `overridden by --accept-drop`.
-- **Failure message:** a run stopped by the guard ends with this `error_message` shape: `summary_count_drop: 1200 of 3900 (31%) < 80%`. Checks are joined by `; `.
+- **Failure message:** a run stopped by the guard ends with this `error_message` shape: `summary_count_drop: 1200 of 3900 (30%) < 80%`. Checks are joined by `; `.
 - **Staging:** no `staging.*` write happens before the guard passes (spec §5, "Drop-guard requirements" 1–2).
 - **Commits:** one commit per task on branch `m3-enrichment`, each ending with the `Co-Authored-By` line. Never push without asking Dylan.
 - **Build:** `./gradlew build` must be green at the end of every task. Docker must be running for the ITs.
@@ -339,7 +339,7 @@ Paths below abbreviate:
     - `detail` = `current=%d next=%d min=%d`, plus `; overridden by --accept-drop` when the override changed the outcome.
   - `static String DropGuard.failureMessage(List<DropCheck> failed)`, in the Global Constraints shape.
     - The percentage is `Math.round(100.0 * next / current)`.
-    - Numbers are plain, with no thousands separator: `summary_count_drop: 1200 of 3900 (31%) < 80%`.
+    - Numbers are plain, with no thousands separator: `summary_count_drop: 1200 of 3900 (30%) < 80%`.
   - `EnrichJob.run(acceptDrop)` inserts the guard between the parse and write phases.
     - `current` = `summaryCount()` / `imageCount()`; `next` = the parsed counts.
     - Results are saved with `saveAll` on **every** run, passed or not.
@@ -361,7 +361,7 @@ Paths below abbreviate:
   | 10 | 7 | true | true, detail contains `overridden by --accept-drop` |
   | 3 | 2 | false | false (ceil(2.4) = 3) |
 
-  Plus `failureMessageShape`: `summary_count_drop: 1200 of 3900 (31%) < 80%`.
+  Plus `failureMessageShape`: `summary_count_drop: 1200 of 3900 (30%) < 80%`.
 - [ ] **Step 2: Failing integration tests**, `EnrichJobDropGuardIT`. Each one seeds 10 staged summaries from a previous successful run, then serves a fake where N of them return a blank extract:
   - `below80PercentFailsAndPreservesStaging` (7 valid):
     - `written == false`;
