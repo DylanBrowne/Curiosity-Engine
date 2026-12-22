@@ -3,7 +3,6 @@ package com.curiosityengine.pipeline.raw;
 import com.curiosityengine.pipeline.mediawiki.FetchedPage;
 import java.sql.Timestamp;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -55,28 +54,13 @@ public class RawCommonsRepository {
     }
 
     /**
-     * The payload to derive staging from, per file name: highest {@code lastrevid} first (rows without
-     * a revision last), then newest fetch, then highest id. Files with no stored row are left out.
+     * The payload to derive staging from, per file name, chosen by the rule in {@link LatestPayloads}.
+     * Files with no stored row are left out.
      *
      * @return file name to payload as JSON text
      */
     public Map<String, String> latestPayloads(Collection<String> fileNames) {
-        if (fileNames.isEmpty()) {
-            return Map.of();
-        }
-        Map<String, String> payloads = new HashMap<>();
-        jdbc.sql("""
-                select distinct on (file_name) file_name, payload::text as payload
-                from raw.commons_file
-                where file_name = any(:names)
-                order by file_name, lastrevid desc nulls last, fetched_at desc, id desc""")
-                .param("names", fileNames.toArray(String[]::new))
-                .query((rs, rowNum) -> {
-                    payloads.put(rs.getString("file_name"), rs.getString("payload"));
-                    return null;
-                })
-                .list();
-        return payloads;
+        return LatestPayloads.read(jdbc, "raw.commons_file", "file_name", fileNames);
     }
 
     /** The page JSON with the volatile {@code touched} field removed, for hashing only. */

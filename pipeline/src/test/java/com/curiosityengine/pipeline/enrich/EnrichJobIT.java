@@ -4,55 +4,38 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.curiosityengine.pipeline.enrich.FakeMediaWiki.Article;
 import com.curiosityengine.pipeline.graph.StagingFixtures;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer.Request;
-import com.curiosityengine.pipeline.wikidata.FakeWikidataServer.Response;
 import com.curiosityengine.pipeline.wikidata.UpstreamException;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
- * End-to-end: real job, real Postgres, one fake server playing English Wikipedia and Commons.
- * The fake answers from an in-memory "wiki" that each test scripts, in the response shape of the
- * recorded fixtures under {@code resources/mediawiki/}. Raw tables are append-only and shared, so
+ * End-to-end: real job, real Postgres, and {@link FakeMediaWiki} playing English Wikipedia and
+ * Commons from an in-memory "wiki" that each test scripts. Raw tables are append-only and shared, so
  * every title and file name carries a per-test suffix.
  */
 class EnrichJobIT extends PostgresTestBase {
 
-    static final String WIKIPEDIA = "/wikipedia/api.php";
-    static final String COMMONS = "/commons/api.php";
+    static final String WIKIPEDIA = FakeMediaWiki.WIKIPEDIA;
+    static final String COMMONS = FakeMediaWiki.COMMONS;
     static final FakeWikidataServer SERVER = new FakeWikidataServer();
-    static final ObjectMapper JSON = JsonMapper.builder().build();
-
-    /** A Wikipedia article as the fake serves it. */
-    record Article(long pageId, long revision, String qid, String extract) {}
-
-    static final Map<String, Article> ARTICLES = new ConcurrentHashMap<>();
-    /** Commons files by name, valued by their License code. Absent means missing. */
-    static final Map<String, String> FILES = new ConcurrentHashMap<>();
-    static final AtomicBoolean DOWN = new AtomicBoolean();
-    /** Titles the revision check still finds but the extracts response leaves out (deleted in between). */
-    static final Set<String> VANISHED = ConcurrentHashMap.newKeySet();
+    static final FakeMediaWiki WIKI = new FakeMediaWiki(SERVER);
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -76,18 +59,19 @@ class EnrichJobIT extends PostgresTestBase {
     String suffix;
     int requestsAtStart;
 
+    /** The fixture run stands in for the ingest that staged the places; close it like a real run. */
+    @AfterEach
+    void finishFixtureRun() {
+        runs.succeed(fixtureRun);
+    }
+
     @BeforeEach
     void setUp() {
         fx = new StagingFixtures(jdbc);
         fx.clearAll();
         fixtureRun = runs.start("enrich-it-fixture");
         suffix = " " + UUID.randomUUID();
-        ARTICLES.clear();
-        FILES.clear();
-        VANISHED.clear();
-        DOWN.set(false);
-        SERVER.on(WIKIPEDIA, EnrichJobIT::wikipedia);
-        SERVER.on(COMMONS, EnrichJobIT::commons);
+        WIKI.reset();
         requestsAtStart = SERVER.requests().size();
     }
 
@@ -98,8 +82,8 @@ class EnrichJobIT extends PostgresTestBase {
         fx.place("Q100", 47.6, -122.3, fixtureRun);
         fx.wikipediaTitle("Q100", title);
         fx.imageFile("Q100", file);
-        ARTICLES.put(title, new Article(7, 100, "Q100", "An observation tower."));
-        FILES.put(file, "pd");
+        WIKI.articles.put(title, new Article(7, 100, "Q100", "An observation tower."));
+        WIKI.files.put(file, "pd");
 
         EnrichResult result = job.run(false);
 
@@ -129,8 +113,8 @@ class EnrichJobIT extends PostgresTestBase {
         fx.place("Q200", 1, 1, fixtureRun);
         fx.wikipediaTitle("Q200", title);
         fx.imageFile("Q200", file);
-        ARTICLES.put(title, new Article(8, 200, "Q200", "Text."));
-        FILES.put(file, "cc0");
+        WIKI.articles.put(title, new Article(8, 200, "Q200", "Text."));
+        WIKI.files.put(file, "cc0");
         job.run(false);
         int requestsBefore = SERVER.requests().size();
 
@@ -152,10 +136,10 @@ class EnrichJobIT extends PostgresTestBase {
         fx.place("Q301", 2, 2, fixtureRun);
         fx.wikipediaTitle("Q300", changed);
         fx.wikipediaTitle("Q301", same);
-        ARTICLES.put(changed, new Article(30, 300, "Q300", "Old intro."));
-        ARTICLES.put(same, new Article(31, 310, "Q301", "Stable intro."));
+        WIKI.articles.put(changed, new Article(30, 300, "Q300", "Old intro."));
+        WIKI.articles.put(same, new Article(31, 310, "Q301", "Stable intro."));
         EnrichResult first = job.run(false);
-        ARTICLES.put(changed, new Article(30, 301, "Q300", "New intro."));
+        WIKI.articles.put(changed, new Article(30, 301, "Q300", "New intro."));
         int requestsBefore = SERVER.requests().size();
 
         EnrichResult second = job.run(false);
@@ -178,14 +162,14 @@ class EnrichJobIT extends PostgresTestBase {
         fx.place("Q400", 1, 1, fixtureRun);
         fx.wikipediaTitle("Q400", title);
         fx.imageFile("Q400", file);
-        ARTICLES.put(title, new Article(40, 400, "Q400", "Fine at first."));
-        FILES.put(file, "pd");
+        WIKI.articles.put(title, new Article(40, 400, "Q400", "Fine at first."));
+        WIKI.files.put(file, "pd");
         job.run(false);
         assertThat(staged.summaryCount()).isEqualTo(1);
         assertThat(staged.imageCount()).isEqualTo(1);
         // Upstream changes: the article now belongs to another item, the file is relicensed.
-        ARTICLES.put(title, new Article(40, 401, "Q999", "Now about something else."));
-        FILES.put(file, "cc-by-nc-2.0");
+        WIKI.articles.put(title, new Article(40, 401, "Q999", "Now about something else."));
+        WIKI.files.put(file, "cc-by-nc-2.0");
 
         // 1 -> 0 rows per source trips the drop guard (EnrichJobDropGuardIT); accept it to test the rejections.
         EnrichResult result = job.run(true);
@@ -215,8 +199,8 @@ class EnrichJobIT extends PostgresTestBase {
         fx.wikipediaTitle("Q501", gone);
         fx.imageFile("Q500", file);
         fx.imageFile("Q502", missingFile);
-        ARTICLES.put(present, new Article(50, 500, "Q500", "Here."));
-        FILES.put(file, "cc-by-sa-3.0-de");
+        WIKI.articles.put(present, new Article(50, 500, "Q500", "Here."));
+        WIKI.files.put(file, "cc-by-sa-3.0-de");
         // A summary left by an earlier run for the page that has since disappeared.
         staged.upsertSummary("Q501", new WikipediaSummary(gone, 51, 1, "Stale.", "https://x", "CC-BY-SA-4.0"), fixtureRun);
 
@@ -247,7 +231,7 @@ class EnrichJobIT extends PostgresTestBase {
         fx.place("Q601", 2, 2, fixtureRun);
         fx.imageFile("Q600", file);
         fx.imageFile("Q601", file);
-        FILES.put(file, "cc-by-4.0");
+        WIKI.files.put(file, "cc-by-4.0");
 
         EnrichResult result = job.run(false);
 
@@ -267,8 +251,8 @@ class EnrichJobIT extends PostgresTestBase {
         fx.place("Q700", 1, 1, fixtureRun);
         fx.wikipediaTitle("Q700", title);
         fx.imageFile("Q700", file);
-        ARTICLES.put(title, new Article(70, 700, "Q700", "Soon gone."));
-        FILES.put(file, "pd");
+        WIKI.articles.put(title, new Article(70, 700, "Q700", "Soon gone."));
+        WIKI.files.put(file, "pd");
         job.run(false);
         assertThat(staged.summaryCount()).isEqualTo(1);
         fx.wikipediaTitle("Q700", null);
@@ -289,13 +273,13 @@ class EnrichJobIT extends PostgresTestBase {
         fx.place("Q800", 1, 1, fixtureRun);
         fx.wikipediaTitle("Q800", title);
         fx.imageFile("Q800", file);
-        ARTICLES.put(title, new Article(80, 800, "Q800", "Before the outage."));
-        FILES.put(file, "pd");
+        WIKI.articles.put(title, new Article(80, 800, "Q800", "Before the outage."));
+        WIKI.files.put(file, "pd");
         job.run(false);
         List<Map<String, Object>> summariesBefore = jdbc.sql("select * from staging.wikipedia_summary order by qid").query().listOfRows();
         List<Map<String, Object>> imagesBefore = jdbc.sql("select * from staging.item_image order by qid").query().listOfRows();
         long lastRunBefore = latestEnrichRunId();
-        DOWN.set(true);
+        WIKI.down.set(true);
 
         assertThatThrownBy(() -> job.run(false)).isInstanceOf(UpstreamException.class);
 
@@ -315,11 +299,11 @@ class EnrichJobIT extends PostgresTestBase {
         String file = "Deleted" + suffix + ".jpg";
         fx.place("Q900", 1, 1, fixtureRun);
         fx.imageFile("Q900", file);
-        FILES.put(file, "pd");
+        WIKI.files.put(file, "pd");
         job.run(false);
         assertThat(staged.imageCount()).isEqualTo(1);
         // Commons deletes the file; its missing page has no lastrevid, unlike the stored present one.
-        FILES.remove(file);
+        WIKI.files.remove(file);
 
         // 1 -> 0 images trips the drop guard (EnrichJobDropGuardIT); accept it to test the deletion.
         EnrichResult result = job.run(true);
@@ -336,77 +320,18 @@ class EnrichJobIT extends PostgresTestBase {
         String title = "Vanishing" + suffix;
         fx.place("Q910", 1, 1, fixtureRun);
         fx.wikipediaTitle("Q910", title);
-        ARTICLES.put(title, new Article(91, 910, "Q910", "Here for now."));
+        WIKI.articles.put(title, new Article(91, 910, "Q910", "Here for now."));
         job.run(false);
         assertThat(staged.summaryCount()).isEqualTo(1);
         // A new revision is seen by the check, then the page is deleted before the extracts request.
-        ARTICLES.put(title, new Article(91, 911, "Q910", "Never fetched."));
-        VANISHED.add(title);
+        WIKI.articles.put(title, new Article(91, 911, "Q910", "Never fetched."));
+        WIKI.vanished.add(title);
 
         // 1 -> 0 summaries trips the drop guard; accept it to test the rejection.
         EnrichResult result = job.run(true);
 
         assertThat(staged.summaryCount()).isZero();
         assertThat(rejections(result.runId())).containsExactly(tuple("wikipedia", "Q910", "wikipedia: page missing"));
-    }
-
-    // --- fake MediaWiki -------------------------------------------------------------------------
-
-    private static Response wikipedia(Request request) {
-        if (DOWN.get()) {
-            return Response.status(503);
-        }
-        boolean extracts = request.query().get("prop").startsWith("extracts");
-        ObjectNode root = JSON.createObjectNode().put("batchcomplete", true);
-        ArrayNode pages = root.putObject("query").putArray("pages");
-        for (String title : request.query().get("titles").split("\\|")) {
-            Article article = ARTICLES.get(title);
-            if (extracts && VANISHED.contains(title)) {
-                continue;
-            }
-            ObjectNode page = pages.addObject();
-            if (article == null) {
-                page.put("ns", 0).put("title", title).put("missing", true);
-                continue;
-            }
-            page.put("pageid", article.pageId()).put("ns", 0).put("title", title);
-            if (extracts) {
-                page.put("extract", article.extract());
-            }
-            page.put("lastrevid", article.revision());
-            if (extracts) {
-                page.putObject("pageprops").put("wikibase_item", article.qid());
-            }
-        }
-        return Response.ok(JSON.writeValueAsString(root));
-    }
-
-    private static Response commons(Request request) {
-        if (DOWN.get()) {
-            return Response.status(503);
-        }
-        ObjectNode root = JSON.createObjectNode().put("batchcomplete", true);
-        ArrayNode pages = root.putObject("query").putArray("pages");
-        for (String title : request.query().get("titles").split("\\|")) {
-            String license = FILES.get(title.substring("File:".length()));
-            ObjectNode page = pages.addObject().put("ns", 6).put("title", title);
-            if (license == null) {
-                page.put("missing", true);
-                continue;
-            }
-            String path = title.substring("File:".length()).replace(' ', '_');
-            ObjectNode info = page.putArray("imageinfo").addObject()
-                    .put("thumburl", "https://upload.example/thumb/" + path)
-                    .put("url", "https://upload.example/" + path)
-                    .put("descriptionurl", "https://commons.example/wiki/File:" + path);
-            ObjectNode meta = info.putObject("extmetadata");
-            meta.putObject("License").put("value", license);
-            meta.putObject("LicenseShortName").put("value", license.toUpperCase());
-            meta.putObject("Artist").put("value", "<a href=\"//commons.example/User:A\">A. Photographer</a>");
-            meta.putObject("AttributionRequired").put("value", license.equals("pd") || license.equals("cc0") ? "false" : "true");
-            page.put("lastrevid", 1000 + Math.abs(license.hashCode() % 1000));
-        }
-        return Response.ok(JSON.writeValueAsString(root));
     }
 
     // --- assertions helpers ---------------------------------------------------------------------
