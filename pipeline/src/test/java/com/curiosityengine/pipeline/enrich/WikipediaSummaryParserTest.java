@@ -79,4 +79,17 @@ class WikipediaSummaryParserTest {
         var summary = ((EnrichParse.Parsed<WikipediaSummary>) parser.parse(page.toString(), "Q5317")).value();
         assertThat(summary.sourceUrl()).isEqualTo("https://en.wikipedia.org/wiki/Children%E2%80%99s_Museum");
     }
+
+    @Test
+    void sourceUrlKeepsSlashAndPathCharsLiteral() {
+        assertThat(WikipediaSummaryParser.sourceUrl("AC/DC")).isEqualTo("https://en.wikipedia.org/wiki/AC/DC");
+        assertThat(WikipediaSummaryParser.sourceUrl("Pike Place Market (Seattle)"))
+                .isEqualTo("https://en.wikipedia.org/wiki/Pike_Place_Market_(Seattle)");
+    }
+
+    @Test
+    void sourceUrlEncodesReservedChars() {
+        assertThat(WikipediaSummaryParser.sourceUrl("Who? 100% #1"))
+                .isEqualTo("https://en.wikipedia.org/wiki/Who%3F_100%25_%231");
+    }
 }

@@ -1,6 +1,5 @@
 package com.curiosityengine.pipeline.enrich;
 
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -55,6 +54,26 @@ public class WikipediaSummaryParser {
     }
 
     static String sourceUrl(String title) {
-        return ARTICLE_BASE + URLEncoder.encode(title.replace(' ', '_'), StandardCharsets.UTF_8);
+        StringBuilder path = new StringBuilder(ARTICLE_BASE);
+        String[] segments = title.replace(' ', '_').split("/", -1);
+        for (int i = 0; i < segments.length; i++) {
+            if (i > 0) {
+                path.append('/');
+            }
+            appendEncodedSegment(path, segments[i]);
+        }
+        return path.toString();
+    }
+
+    /** Percent-encodes UTF-8 bytes, keeping the characters RFC 3986 allows unescaped in a path segment. */
+    private static void appendEncodedSegment(StringBuilder out, String segment) {
+        for (byte b : segment.getBytes(StandardCharsets.UTF_8)) {
+            char c = (char) (b & 0xFF);
+            if (b >= 0 && (Character.isLetterOrDigit(c) || "-._~!$&'()*+,;=:@".indexOf(c) >= 0)) {
+                out.append(c);
+            } else {
+                out.append('%').append(String.format("%02X", b & 0xFF));
+            }
+        }
     }
 }
