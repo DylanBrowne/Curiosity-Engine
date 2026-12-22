@@ -2,16 +2,23 @@ package com.curiosityengine.pipeline.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.curiosityengine.pipeline.enrich.EnrichJob;
+import com.curiosityengine.pipeline.enrich.EnrichResult;
 import com.curiosityengine.pipeline.graph.BuildGraphJob;
+import com.curiosityengine.pipeline.graph.QualityCheckResult;
+import com.curiosityengine.pipeline.graph.Severity;
 import com.curiosityengine.pipeline.graph.StagingFixtures;
 import com.curiosityengine.pipeline.ingest.IngestRegionJob;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
+import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.region.RegionCatalog;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -33,6 +40,7 @@ class PipelineCommandIT extends PostgresTestBase {
 
     @Autowired IngestRegionJob job;
     @Autowired BuildGraphJob buildGraphJob;
+    @Autowired EnrichJob enrichJob;
     @Autowired PipelineRunRepository runs;
     @Autowired JdbcClient jdbc;
     @Autowired RegionCatalog regions;
@@ -40,7 +48,7 @@ class PipelineCommandIT extends PostgresTestBase {
     private final ByteArrayOutputStream err = new ByteArrayOutputStream();
 
     private PipelineCommand command() {
-        return new PipelineCommand(job, buildGraphJob, regions, new PrintStream(err, true, StandardCharsets.UTF_8));
+        return new PipelineCommand(job, enrichJob, buildGraphJob, regions, new PrintStream(err, true, StandardCharsets.UTF_8));
     }
 
     private String errText() {
@@ -74,7 +82,7 @@ class PipelineCommandIT extends PostgresTestBase {
         command.run(new DefaultApplicationArguments("foo"));
 
         assertThat(command.getExitCode()).isEqualTo(2);
-        assertThat(errText()).contains("Usage: ingest --region=<code> | build-graph [--accept-drop]");
+        assertThat(errText()).contains("Usage: ingest --region=<code> | enrich [--accept-drop] | build-graph [--accept-drop]");
     }
 
     @Test
@@ -160,5 +168,79 @@ class PipelineCommandIT extends PostgresTestBase {
         accepted.run(new DefaultApplicationArguments("build-graph", "--accept-drop"));
 
         assertThat(accepted.getExitCode()).isZero();
+    }
+
+    @Test
+    void enrichWithUnknownOptionIsBadArguments() {
+        PipelineCommand command = command();
+
+        command.run(new DefaultApplicationArguments("enrich", "--force"));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("Usage");
+    }
+
+    @Test
+    void enrichAcceptDropWithValueIsBadArguments() {
+        PipelineCommand command = command();
+
+        command.run(new DefaultApplicationArguments("enrich", "--accept-drop=yes"));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("Usage");
+    }
+
+    @Test
+    void usageListsEnrich() {
+        PipelineCommand command = command();
+
+        command.run(new DefaultApplicationArguments());
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("enrich [--accept-drop]");
+    }
+
+    @Test
+    void enrichBlockedExitsOne() {
+        EnrichJob stub = Mockito.mock(EnrichJob.class);
+        Mockito.when(stub.run(false)).thenReturn(new EnrichResult(1L, false, List.of(
+                new QualityCheckResult("summary_count_drop", Severity.BLOCKING, false,
+                        "1200 of 3900 (31%) < 80%"),
+                new QualityCheckResult("image_count_drop", Severity.BLOCKING, true, "ok")),
+                RunCounts.ZERO));
+        PipelineCommand command = new PipelineCommand(job, stub, buildGraphJob, regions,
+                new PrintStream(err, true, StandardCharsets.UTF_8));
+
+        command.run(new DefaultApplicationArguments("enrich"));
+
+        assertThat(command.getExitCode()).isEqualTo(1);
+        assertThat(errText()).contains(
+                "Enrichment not written; blocked by: summary_count_drop (1200 of 3900 (31%) < 80%)")
+                .doesNotContain("image_count_drop");
+    }
+
+    @Test
+    void enrichAcceptDropIsPassedToTheJob() {
+        EnrichJob stub = Mockito.mock(EnrichJob.class);
+        Mockito.when(stub.run(true)).thenReturn(new EnrichResult(2L, true, List.of(), RunCounts.ZERO));
+        PipelineCommand command = new PipelineCommand(job, stub, buildGraphJob, regions,
+                new PrintStream(err, true, StandardCharsets.UTF_8));
+
+        command.run(new DefaultApplicationArguments("enrich", "--accept-drop"));
+
+        assertThat(command.getExitCode()).isZero();
+    }
+
+    @Test
+    void enrichFailureExitsOne() {
+        EnrichJob stub = Mockito.mock(EnrichJob.class);
+        Mockito.when(stub.run(false)).thenThrow(new IllegalStateException("boom"));
+        PipelineCommand command = new PipelineCommand(job, stub, buildGraphJob, regions,
+                new PrintStream(err, true, StandardCharsets.UTF_8));
+
+        command.run(new DefaultApplicationArguments("enrich"));
+
+        assertThat(command.getExitCode()).isEqualTo(1);
+        assertThat(errText()).contains("Enrich failed: java.lang.IllegalStateException: boom");
     }
 }
