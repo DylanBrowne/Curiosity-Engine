@@ -1,6 +1,7 @@
 package com.curiosityengine.pipeline.ingest;
 
 import com.curiosityengine.pipeline.raw.RawEntityRepository;
+import com.curiosityengine.pipeline.staging.RejectionSource;
 import com.curiosityengine.pipeline.staging.StagedPlaceRepository;
 import com.curiosityengine.pipeline.staging.StagedTopic;
 import com.curiosityengine.pipeline.staging.StagedTopicRepository;
@@ -86,7 +87,7 @@ public class NeighborIngestStep {
                     case TopicParseResult.Rejected rejection -> {
                         // The latest revision is invalid, so the topic must not linger from an earlier run.
                         topics.delete(rejection.qid());
-                        places.recordRejection(runId, rejection.qid(), rejection.reason());
+                        places.recordRejection(runId, RejectionSource.WIKIDATA, rejection.qid(), rejection.reason());
                         rejected++;
                     }
                 }

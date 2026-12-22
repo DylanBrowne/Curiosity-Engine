@@ -79,12 +79,23 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
 
     @Test
     void recordRejectionIsIdempotentPerRun() {
-        staged.recordRejection(runId, qid, "no coordinates");
-        staged.recordRejection(runId, qid, "no coordinates");
+        staged.recordRejection(runId, RejectionSource.WIKIDATA, qid, "no coordinates");
+        staged.recordRejection(runId, RejectionSource.WIKIDATA, qid, "no coordinates");
 
         Integer n = jdbc.sql("select count(*) from ops.rejected_record where run_id = :r and qid = :q")
                 .param("r", runId).param("q", qid).query(Integer.class).single();
         assertThat(n).isEqualTo(1);
+    }
+
+    @Test
+    void sameQidRejectedBySeveralSourcesInOneRun() {
+        staged.recordRejection(runId, RejectionSource.WIKIPEDIA, qid, "wikipedia: page missing");
+        staged.recordRejection(runId, RejectionSource.COMMONS, qid, "commons: file missing");
+        staged.recordRejection(runId, RejectionSource.WIKIPEDIA, qid, "wikipedia: page missing");
+
+        Integer n = jdbc.sql("select count(*) from ops.rejected_record where run_id = :r and qid = :q")
+                .param("r", runId).param("q", qid).query(Integer.class).single();
+        assertThat(n).isEqualTo(2);
     }
 
     @Test

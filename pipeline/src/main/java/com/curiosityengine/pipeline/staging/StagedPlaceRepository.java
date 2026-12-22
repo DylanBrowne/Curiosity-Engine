@@ -145,12 +145,16 @@ public class StagedPlaceRepository {
         return deleted + inserted > 0;
     }
 
-    /** Records why an entity was rejected in this run; recording the same rejection twice is a no-op. */
-    public void recordRejection(long runId, String qid, String reason) {
+    /**
+     * Records why a source rejected an entity in this run; recording the same rejection twice is a no-op.
+     * {@code source} is one of the {@link RejectionSource} constants.
+     */
+    public void recordRejection(long runId, String source, String qid, String reason) {
         jdbc.sql("""
-                insert into ops.rejected_record (run_id, qid, reason) values (:runId, :qid, :reason)
-                on conflict (run_id, qid) do nothing""")
+                insert into ops.rejected_record (run_id, source, qid, reason) values (:runId, :source, :qid, :reason)
+                on conflict (run_id, source, qid) do nothing""")
                 .param("runId", runId)
+                .param("source", source)
                 .param("qid", qid)
                 .param("reason", reason)
                 .update();
