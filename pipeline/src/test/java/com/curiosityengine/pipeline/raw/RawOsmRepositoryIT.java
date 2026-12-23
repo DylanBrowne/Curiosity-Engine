@@ -98,22 +98,6 @@ class RawOsmRepositoryIT extends PostgresTestBase {
         assertThat(extract(otherRegion, url)).isNotEqualTo(extract(region, url));
     }
 
-    @Test
-    void otherExtractUrlsLeavesOutTheCurrentFile() {
-        URI older = url("261101");
-        URI old = url("261115");
-        URI current = url("261201");
-        raw.recordExtract(region, old, "bbb", SNAPSHOT, FIRST_FETCH, runId);
-        raw.recordExtract(region, older, "aaa", SNAPSHOT, FIRST_FETCH, runId);
-        raw.recordExtract(region, older, "aaa2", SNAPSHOT, SECOND_FETCH, runId);
-        // The current URL was also published once with another checksum.
-        raw.recordExtract(region, current, "ccc", SNAPSHOT, SECOND_FETCH, runId);
-        long currentId = raw.recordExtract(region, current, "ddd", SNAPSHOT, THIRD_FETCH, runId);
-        extract(region + "-other", url("261008"));
-
-        assertThat(raw.otherExtractUrls(region, currentId)).containsExactly(older, old);
-    }
-
     private long extract(String regionCode, URI url) {
         return raw.recordExtract(regionCode, url, "aaa", SNAPSHOT, FIRST_FETCH, runId);
     }

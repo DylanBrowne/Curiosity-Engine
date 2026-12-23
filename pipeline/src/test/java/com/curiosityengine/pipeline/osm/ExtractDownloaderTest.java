@@ -1,7 +1,6 @@
 package com.curiosityengine.pipeline.osm;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer;
@@ -21,6 +20,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -34,6 +34,7 @@ class ExtractDownloaderTest {
     private static final String LATEST = "/us/washington-latest.osm.pbf";
     private static final String DATED_NAME = "washington-261221.osm.pbf";
     private static final String DATED = "/us/" + DATED_NAME;
+    private static final String CHECKSUM_NAME = DATED_NAME + ".md5";
     private static final String CONTENT = "pretend this is 350 MB";
     private static final String CONTENT_MD5 = md5(CONTENT);
 
@@ -72,7 +73,8 @@ class ExtractDownloaderTest {
         assertThat(extract.sourceUrl()).isEqualTo(server.uri(DATED));
         assertThat(extract.md5()).isEqualTo(CONTENT_MD5);
         assertThat(extract.obtainedAt()).isBetween(before, Instant.now());
-        assertThat(cachedFiles()).containsExactly(DATED_NAME);
+        assertThat(cachedFiles()).containsExactly(DATED_NAME, CHECKSUM_NAME);
+        assertThat(cacheDir.resolve(CHECKSUM_NAME)).hasContent(CONTENT_MD5 + "  " + DATED_NAME + "\n");
     }
 
     @Test
@@ -87,6 +89,7 @@ class ExtractDownloaderTest {
         assertThat(extract.md5()).isEqualTo(CONTENT_MD5);
         assertThat(extract.obtainedAt()).isBetween(before, Instant.now());
         assertThat(downloads()).isEmpty();
+        assertThat(cachedFiles()).as("not marked as downloaded by us").containsExactly(DATED_NAME);
     }
 
     @Test
@@ -97,7 +100,19 @@ class ExtractDownloaderTest {
 
         assertThat(extract.path()).hasContent(CONTENT);
         assertThat(downloads()).hasSize(1);
-        assertThat(cachedFiles()).containsExactly(DATED_NAME);
+        assertThat(cachedFiles()).containsExactly(DATED_NAME, CHECKSUM_NAME);
+    }
+
+    @Test
+    void failedReplacementKeepsTheChecksumFileOfTheOldCopy() throws IOException {
+        // Without it, the damaged copy would look like a file that a person put there, and stay for good.
+        cache(DATED_NAME, "damaged");
+        cache(CHECKSUM_NAME, "from the first download");
+        server.on(DATED, r -> r.method().equals("HEAD") ? Response.status(200) : Response.ok("damaged again"));
+
+        assertThatThrownBy(() -> downloader.fetch(server.uri(LATEST))).isInstanceOf(UpstreamException.class);
+
+        assertThat(cachedFiles()).containsExactly(DATED_NAME, CHECKSUM_NAME);
     }
 
     @Test
@@ -191,28 +206,53 @@ class ExtractDownloaderTest {
     }
 
     @Test
-    void deleteCachedRemovesOnlyThatFile() throws IOException {
-        cache(DATED_NAME, CONTENT);
-        cache("washington-261220.osm.pbf", "older");
+    void deletesOnlyOlderExtractsOfTheSameAreaThatHaveAChecksumFile() throws IOException {
+        for (String extract : List.of("washington-261220.osm.pbf", "washington-251231.osm.pbf", // older
+                DATED_NAME, "washington-261222.osm.pbf", // the current one and a newer one
+                "oregon-261220.osm.pbf", "east-washington-261220.osm.pbf", "washington-east-261220.osm.pbf")) {
+            cache(extract, "extract");
+            cache(extract + ".md5", "checksum");
+        }
+        cache("washington-261219.osm.pbf", "put there by a person");
+        cache("washington-261218.osm.pbf.md5", "its extract is gone");
+        cache("washington-latest.osm.pbf.md5", "not dated");
         cache("notes.txt", "mine");
 
-        downloader.deleteCached(server.uri(DATED));
+        downloader.deleteOlderThan(current());
 
-        assertThat(cachedFiles()).containsExactlyInAnyOrder("washington-261220.osm.pbf", "notes.txt");
-        assertThatCode(() -> downloader.deleteCached(server.uri(DATED))).as("already gone").doesNotThrowAnyException();
+        assertThat(cachedFiles()).containsExactly(
+                "east-washington-261220.osm.pbf", "east-washington-261220.osm.pbf.md5",
+                "notes.txt",
+                "oregon-261220.osm.pbf", "oregon-261220.osm.pbf.md5",
+                "washington-261219.osm.pbf",
+                DATED_NAME, CHECKSUM_NAME,
+                "washington-261222.osm.pbf", "washington-261222.osm.pbf.md5",
+                "washington-east-261220.osm.pbf", "washington-east-261220.osm.pbf.md5",
+                "washington-latest.osm.pbf.md5");
     }
 
     @Test
-    void deleteCachedRejectsAnythingButADatedExtract() throws IOException {
-        cache("notes.txt", "mine");
+    void extractThatCannotBeDeletedKeepsItsChecksumFileForTheNextTry() throws IOException {
+        // A folder with a file in it cannot be deleted like a file. Its name sorts before the other old extract.
+        Files.createDirectories(cacheDir.resolve("washington-261219.osm.pbf").resolve("in the way"));
+        cache("washington-261219.osm.pbf.md5", "checksum");
+        cache("washington-261220.osm.pbf", "older");
+        cache("washington-261220.osm.pbf.md5", "checksum");
 
-        for (String url : List.of("https://example.test/notes.txt", "https://example.test/..%2Fx-261221.osm.pbf",
-                "https://example.test/", "https://example.test", "mailto:x-261221.osm.pbf")) {
-            assertThatThrownBy(() -> downloader.deleteCached(URI.create(url))).as(url)
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
+        downloader.deleteOlderThan(current());
 
-        assertThat(cachedFiles()).containsExactly("notes.txt");
+        assertThat(cachedFiles()).containsExactly("washington-261219.osm.pbf", "washington-261219.osm.pbf.md5");
+    }
+
+    @Test
+    void deletingFromAFolderThatCannotBeReadDoesNotThrow() {
+        downloader.deleteOlderThan(current());
+
+        assertThat(cacheDir).as("there was nothing to read").doesNotExist();
+    }
+
+    private ExtractFile current() {
+        return new ExtractFile(cacheDir.resolve(DATED_NAME), server.uri(DATED), CONTENT_MD5, Instant.now());
     }
 
     private void cache(String name, String content) throws IOException {
@@ -220,10 +260,10 @@ class ExtractDownloaderTest {
         Files.writeString(cacheDir.resolve(name), content);
     }
 
-    /** Names of everything in the cache directory, so a leftover {@code download.part} is noticed too. */
+    /** Names of everything in the cache directory, sorted, so a leftover {@code download.part} is noticed too. */
     private List<String> cachedFiles() {
         String[] names = cacheDir.toFile().list();
-        return names == null ? List.of() : List.of(names);
+        return names == null ? List.of() : Arrays.stream(names).sorted().toList();
     }
 
     /** Requests for the extract itself, as opposed to its checksum or the HEAD request. */

@@ -14,10 +14,12 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -29,6 +31,9 @@ import org.springframework.stereotype.Component;
  * download and record, so that a run can be traced to the exact snapshot it used. Its MD5 checksum
  * is published beside it. A file gets its dated name only after its checksum has been verified, so
  * a download that breaks off is never mistaken for an extract.
+ *
+ * <p>Beside each extract it downloads, this class writes a checksum file like the published one. It
+ * marks the extract as ours to delete once a newer one has been used.
  */
 @Component
 class ExtractDownloader {
@@ -36,11 +41,14 @@ class ExtractDownloader {
     private static final Logger log = LoggerFactory.getLogger(ExtractDownloader.class);
 
     /**
-     * What a dated extract is called. The name comes from a redirect and is used as a file name, so
-     * this also keeps it from pointing outside the cache directory.
+     * What a dated extract is called. The date is yymmdd, so dates can be compared as text. The name
+     * comes from a redirect and is used as a file name, so this also keeps it from pointing outside the
+     * cache directory.
      */
-    private static final Pattern DATED_NAME = Pattern.compile("^[a-z0-9-]+-\\d{6}\\.osm\\.pbf$");
+    private static final Pattern DATED_NAME = Pattern.compile("^(?<area>[a-z0-9-]+)-(?<date>\\d{6})\\.osm\\.pbf$");
     private static final Pattern LEADING_MD5 = Pattern.compile("^[0-9a-fA-F]{32}");
+
+    private static final String CHECKSUM_SUFFIX = ".md5";
 
     /** Always the same name, so what a crash leaves behind is overwritten by the next download. */
     private static final String PARTIAL_NAME = "download.part";
@@ -67,7 +75,7 @@ class ExtractDownloader {
         URI datedUrl = http.resolve(latestUrl);
         String name = datedName(datedUrl).orElseThrow(() -> new UpstreamException(
                 "HEAD", latestUrl, 200, "did not lead to a dated extract but to " + datedUrl, null));
-        String md5 = publishedMd5(datedUrl.resolve(name + ".md5"));
+        String md5 = publishedMd5(datedUrl.resolve(name + CHECKSUM_SUFFIX));
         Path cached = properties.cacheDir().resolve(name);
         try {
             if (Files.exists(cached) && md5Of(cached).equals(md5)) {
@@ -82,26 +90,58 @@ class ExtractDownloader {
     }
 
     /**
-     * Deletes the cached copy of an extract, if there is one.
+     * Frees the space of the older extracts of the same area that this class downloaded. They are the ones
+     * with a checksum file beside them. An extract without one was put there by a person and stays.
      *
-     * @param sourceUrl the dated address the extract came from
-     * @throws IllegalArgumentException if that is not the address of a dated extract
-     * @throws UncheckedIOException     if the file exists but cannot be deleted
+     * <p>Never throws, because the run that calls this has already been recorded as SUCCEEDED. A file that
+     * cannot be deleted is logged, and keeps its checksum file so that the next run tries it again.
      */
-    void deleteCached(URI sourceUrl) {
-        String name = datedName(sourceUrl).orElseThrow(
-                () -> new IllegalArgumentException("Not the address of a dated extract: " + sourceUrl));
-        Path cached = properties.cacheDir().resolve(name);
-        try {
-            Files.deleteIfExists(cached);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Could not delete " + cached, e);
+    void deleteOlderThan(ExtractFile current) {
+        String currentName = current.path().getFileName().toString();
+        List<String> older;
+        try (Stream<Path> files = Files.list(properties.cacheDir())) {
+            older = files.map(file -> file.getFileName().toString())
+                    .filter(name -> name.endsWith(CHECKSUM_SUFFIX))
+                    .map(name -> name.substring(0, name.length() - CHECKSUM_SUFFIX.length()))
+                    .filter(name -> isOlder(name, currentName))
+                    .sorted()
+                    .toList();
+        } catch (IOException | RuntimeException e) {
+            log.warn("Could not read {}, so older extracts stay in it", properties.cacheDir(), e);
+            return;
         }
+        older.forEach(this::deleteWithChecksum);
+    }
+
+    /** Whether both are dated extracts of one area, the first with the older date. */
+    private static boolean isOlder(String name, String currentName) {
+        Matcher candidate = DATED_NAME.matcher(name);
+        Matcher current = DATED_NAME.matcher(currentName);
+        return candidate.matches() && current.matches()
+                && candidate.group("area").equals(current.group("area"))
+                && candidate.group("date").compareTo(current.group("date")) < 0;
+    }
+
+    /** The extract may be gone already, if an earlier run was stopped between the two files. */
+    private void deleteWithChecksum(String name) {
+        Path extract = properties.cacheDir().resolve(name);
+        try {
+            Files.deleteIfExists(extract);
+            Files.deleteIfExists(checksumFile(extract));
+        } catch (IOException | RuntimeException e) {
+            log.warn("Could not delete the older extract {}", extract, e);
+        }
+    }
+
+    private static Path checksumFile(Path extract) {
+        return extract.resolveSibling(extract.getFileName() + CHECKSUM_SUFFIX);
     }
 
     private void download(URI datedUrl, String expectedMd5, Path cached) throws IOException {
         Files.createDirectories(properties.cacheDir());
         Path partial = properties.cacheDir().resolve(PARTIAL_NAME);
+        Path checksumFile = checksumFile(cached);
+        boolean replacesOurs = Files.exists(checksumFile);
         try {
             log.info("Downloading {}", datedUrl);
             http.download(datedUrl, partial, properties.downloadTimeout());
@@ -110,10 +150,15 @@ class ExtractDownloader {
                 throw new UpstreamException(datedUrl, 200,
                         "MD5 is %s but %s was published".formatted(actualMd5, expectedMd5), null);
             }
+            // First, so that a run stopped in between never leaves an extract that is not marked.
+            Files.writeString(checksumFile, expectedMd5 + "  " + cached.getFileName() + "\n");
             Files.move(partial, cached, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException | RuntimeException e) {
             try {
                 Files.deleteIfExists(partial);
+                if (!replacesOurs) { // else the old copy is still there, and still ours
+                    Files.deleteIfExists(checksumFile);
+                }
             } catch (IOException cleanupFailure) {
                 e.addSuppressed(cleanupFailure);
             }

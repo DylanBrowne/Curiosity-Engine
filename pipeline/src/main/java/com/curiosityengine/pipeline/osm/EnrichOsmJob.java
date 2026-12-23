@@ -34,7 +34,7 @@ import org.springframework.util.FileSystemUtils;
  * <p>Flow: record run start; load the region's current places; download the extract, unless the cache
  * has it; filter it down to the features that may be ours; store those in raw; measure, link and
  * cross-check them in memory; record the findings; run the {@link DropGuard}; <b>write</b> staging in
- * one transaction; record success; delete the region's older extracts.
+ * one transaction; record success; delete the older extracts it downloaded.
  *
  * <p><b>Failure and re-runs.</b> A run that fails, or that the guard stops, leaves staging exactly as
  * it was. Only {@code run(region, true)} ({@code --accept-drop}) gets past the guard. There is no
@@ -146,7 +146,7 @@ public class EnrichOsmJob {
             RunCounts counts = counter.snapshot();
             runs.succeed(runId, counts);
             log.info("Run {} succeeded: {}", runId, counts);
-            deleteOlderExtracts(region, extractId, extract, runId);
+            downloader.deleteOlderThan(extract);
             return new EnrichResult(runId, true, List.of(check), counts);
         } catch (RuntimeException e) {
             try {
@@ -274,34 +274,6 @@ public class EnrichOsmJob {
                 .collect(Collectors.groupingBy(f -> f.kind().dbValue(), TreeMap::new, Collectors.counting()));
         log.info("Run {}: {} links shown, {} held back; findings: {}", runId,
                 linked.links().size() - linked.heldBack(), linked.heldBack(), findingsByKind);
-    }
-
-    /**
-     * Frees the space of extracts this region no longer uses. The run is already recorded as SUCCEEDED,
-     * so nothing here may throw. A file that stays is tried again by the next run.
-     *
-     * <p>The cache goes by file name. If the current file was once recorded under another address, such as
-     * that of a mirror, it is among the other URLs too and must be left alone.
-     */
-    private void deleteOlderExtracts(Region region, long currentExtractId, ExtractFile current, long runId) {
-        String currentFile = "/" + current.path().getFileName();
-        try {
-            for (URI url : raw.otherExtractUrls(region.code(), currentExtractId)) {
-                if (!url.getRawPath().endsWith(currentFile)) {
-                    deleteOlderExtract(url, runId);
-                }
-            }
-        } catch (RuntimeException e) {
-            log.warn("Run {}: could not look up the older extracts, so they stay in the cache", runId, e);
-        }
-    }
-
-    private void deleteOlderExtract(URI url, long runId) {
-        try {
-            downloader.deleteCached(url);
-        } catch (RuntimeException e) {
-            log.warn("Run {}: could not delete the cached copy of {}", runId, url, e);
-        }
     }
 
     /** Mutable tally for one run; snapshots are immutable {@link RunCounts}. */

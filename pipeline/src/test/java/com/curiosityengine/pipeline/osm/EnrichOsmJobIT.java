@@ -5,12 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 
 import com.curiosityengine.pipeline.enrich.EnrichResult;
 import com.curiosityengine.pipeline.graph.QualityCheckRepository;
 import com.curiosityengine.pipeline.graph.StagingFixtures;
-import com.curiosityengine.pipeline.raw.RawOsmRepository;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
@@ -22,7 +22,6 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +49,7 @@ import org.springframework.util.FileSystemUtils;
 /**
  * End to end: real job, real Postgres, a fake download server, and {@link FakeExtractFilter} in place of
  * osmium. An "extract" is a text file with the snapshot time and the features in it. All of them are
- * invented. The three spies do what the real beans do unless a test makes one fail.
+ * invented. The two spies do what the real beans do unless a test makes one fail.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class EnrichOsmJobIT extends PostgresTestBase {
@@ -105,7 +104,6 @@ class EnrichOsmJobIT extends PostgresTestBase {
         return FILTER;
     }
 
-    @MockitoSpyBean RawOsmRepository raw;
     @MockitoSpyBean PipelineRunRepository runs;
     @MockitoSpyBean QualityCheckRepository qualityChecks;
     @Autowired EnrichOsmJob job;
@@ -327,7 +325,7 @@ class EnrichOsmJobIT extends PostgresTestBase {
         assertThat(errorMessage()).contains(datedUrl("261222").toString()).contains("0".repeat(32));
         assertThat(FILTER.calls()).as("only the first run").hasSize(1);
         assertThat(recordedExtracts()).containsExactly(datedUrl("261221").toString());
-        assertThat(cachedNames()).containsExactly(extractName("261221"));
+        assertThat(cachedNames()).containsExactly(cachedExtracts("261221"));
     }
 
     @Test
@@ -359,7 +357,7 @@ class EnrichOsmJobIT extends PostgresTestBase {
                 .containsEntry("fetched", 0).containsEntry("enriched", 0);
         assertThat(errorMessage()).contains(datedUrl("261222").toString()).contains("no feature");
         assertThat(recordedExtracts()).containsExactly(datedUrl("261221").toString());
-        assertThat(cachedNames()).containsExactly(extractName("261221"), extractName("261222"));
+        assertThat(cachedNames()).containsExactly(cachedExtracts("261221", "261222"));
     }
 
     @Test
@@ -401,7 +399,7 @@ class EnrichOsmJobIT extends PostgresTestBase {
                 .containsEntry("fetched", 1).containsEntry("raw_inserted", 1).containsEntry("enriched", 0);
         assertThat(stagedOsmRows()).isEqualTo(before);
         assertThat(cachedNames()).as("both extracts and no run folder")
-                .containsExactly(extractName("261221"), extractName("261222"));
+                .containsExactly(cachedExtracts("261221", "261222"));
     }
 
     @Test
@@ -445,7 +443,7 @@ class EnrichOsmJobIT extends PostgresTestBase {
 
         assertThatThrownBy(() -> job.run(REGION, false)).isSameAs(failure).hasSuppressedException(databaseDown);
 
-        assertThat(cachedNames()).as("no run folder").containsExactly(extractName("261221"));
+        assertThat(cachedNames()).as("no run folder").containsExactly(cachedExtracts("261221"));
     }
 
     // --- files -----------------------------------------------------------------------------------
@@ -459,43 +457,60 @@ class EnrichOsmJobIT extends PostgresTestBase {
         assertThatThrownBy(() -> job.run(REGION, false)).hasMessage("filter broke");
 
         assertThat(cachedNames()).as("both extracts and no run folder")
-                .containsExactly(extractName("261221"), extractName("261222"));
+                .containsExactly(cachedExtracts("261221", "261222"));
 
         FILTER.failWith(null);
         assertThat(job.run(REGION, false).written()).isTrue();
 
         assertThat(downloadsOf("261222")).as("the retry used the cached file").isEqualTo(1);
-        assertThat(cachedNames()).containsExactly(extractName("261222"));
+        assertThat(cachedNames()).containsExactly(cachedExtracts("261222"));
     }
 
     @Test
-    void successDeletesOnlyThisRegionsOlderExtracts() throws IOException {
+    void extractOfAFailedRunIsDeletedByALaterSuccess() {
+        seedOnePlace();
+        publish("261222", feature("w8801", 3, BLOCK));
+        FILTER.failWith(new IllegalStateException("filter broke"));
+        assertThatThrownBy(() -> job.run(REGION, false)).hasMessage("filter broke");
+        FILTER.failWith(null);
+        publish("261223", feature("w8801", 3, BLOCK));
+
+        assertThat(job.run(REGION, false).written()).isTrue();
+
+        assertThat(recordedExtracts()).as("the failed run got no further than the download")
+                .containsExactly(datedUrl("261221").toString(), datedUrl("261223").toString());
+        assertThat(cachedNames()).containsExactly(cachedExtracts("261223"));
+    }
+
+    @Test
+    void successDeletesOnlyThisAreasOlderExtracts() throws IOException {
         seedOnePlace();
         Files.writeString(cacheDir().resolve("notes.txt"), "mine");
         Files.writeString(cacheDir().resolve("washington-261201.osm.pbf"), "not downloaded by a run");
         Files.createDirectory(cacheDir().resolve("run-notes"));
-        String othersExtract = "oregon-261220.osm.pbf";
-        Files.writeString(cacheDir().resolve(othersExtract), "used by the other region");
-        raw.recordExtract(OTHER_REGION, SERVER.uri("/us/" + othersExtract), "aaa", Instant.now(), Instant.now(),
-                fixtureRun);
+        for (String other : List.of("oregon-261220.osm.pbf", extractName("261231"))) {
+            Files.writeString(cacheDir().resolve(other), "another area, or newer");
+            Files.writeString(cacheDir().resolve(other + ".md5"), "downloaded by a run");
+        }
         publish("261222", feature("w8801", 3, BLOCK));
 
         job.run(REGION, false);
 
-        assertThat(cachedNames()).containsExactly("notes.txt", othersExtract, "run-notes",
-                "washington-261201.osm.pbf", extractName("261222"));
+        assertThat(cachedNames()).containsExactly("notes.txt", "oregon-261220.osm.pbf", "oregon-261220.osm.pbf.md5",
+                "run-notes", "washington-261201.osm.pbf", extractName("261222"), extractName("261222") + ".md5",
+                extractName("261231"), extractName("261231") + ".md5");
     }
 
     @Test
-    void currentExtractSurvivesIfItWasAlsoRecordedUnderAnotherAddress() {
+    void currentExtractSurvives() {
         seedOnePlace();
-        raw.recordExtract(REGION, SERVER.uri("/mirror/" + extractName("261222")), "aaa", Instant.now(), Instant.now(),
-                fixtureRun);
         publish("261222", feature("w8801", 3, BLOCK));
 
-        assertThat(job.run(REGION, false).written()).isTrue();
+        for (String run : List.of("the run that downloads it", "a run that finds it in the cache")) {
+            assertThat(job.run(REGION, false).written()).isTrue();
 
-        assertThat(cachedNames()).as("the older one is gone").containsExactly(extractName("261222"));
+            assertThat(cachedNames()).as(run).containsExactly(cachedExtracts("261222"));
+        }
     }
 
     @Test
@@ -504,31 +519,33 @@ class EnrichOsmJobIT extends PostgresTestBase {
         // A folder with a file in it cannot be deleted like a file. Its name sorts before the other old extract.
         Files.createDirectory(cacheDir().resolve(extractName("261220")));
         Files.writeString(cacheDir().resolve(extractName("261220")).resolve("file"), "in the way");
-        raw.recordExtract(REGION, datedUrl("261220"), "aaa", Instant.now(), Instant.now(), fixtureRun);
+        Files.writeString(cacheDir().resolve(extractName("261220") + ".md5"), "downloaded by a run");
         publish("261222", feature("w8801", 3, BLOCK));
 
         assertThat(job.run(REGION, false).written()).isTrue();
 
         assertThat(latestRun()).containsEntry("status", "SUCCEEDED").containsEntry("error_message", null);
         assertThat(cachedNames()).as("the other old extract is gone")
-                .containsExactly(extractName("261220"), extractName("261222"));
+                .containsExactly(cachedExtracts("261220", "261222"));
         assertThat(output.getOut().lines().filter(line -> line.contains("WARN") && line.contains("261220")))
                 .hasSize(1);
     }
 
     @Test
-    void databaseFailureAfterSuccessDoesNotFailTheRun() {
+    void unreadableCacheAfterSuccessDoesNotFailTheRun() {
         seedOnePlace();
         publish("261222", feature("w8801", 4, MOVED_BLOCK));
-        doThrow(new DataAccessResourceFailureException("database down")).when(raw)
-                .otherExtractUrls(anyString(), anyLong());
+        doAnswer(call -> {
+            FileSystemUtils.deleteRecursively(cacheDir());
+            return call.callRealMethod();
+        }).when(runs).succeed(anyLong(), any());
 
         EnrichResult result = job.run(REGION, false);
 
         assertThat(result.written()).isTrue();
+        assertThat(cacheDir()).as("there was no folder to read").doesNotExist();
         assertThat(latestRun()).containsEntry("id", result.runId()).containsEntry("status", "SUCCEEDED")
                 .containsEntry("error_message", null);
-        assertThat(cachedNames()).containsExactly(extractName("261221"), extractName("261222"));
     }
 
     @Test
@@ -545,7 +562,7 @@ class EnrichOsmJobIT extends PostgresTestBase {
         FakeExtractFilter.Call call = FILTER.calls().getFirst();
         assertThat(call.runDir()).isEqualTo(leftover.getParent()).hasFileName("run-" + result.runId());
         assertThat(call.filesBefore()).containsExactly(FilterFiles.FEATURE_PATTERNS, FilterFiles.RELATION_PATTERNS);
-        assertThat(cachedNames()).containsExactly(extractName("261221"));
+        assertThat(cachedNames()).containsExactly(cachedExtracts("261221"));
     }
 
     @Test
@@ -574,7 +591,8 @@ class EnrichOsmJobIT extends PostgresTestBase {
 
         assertThat(latestRun()).containsEntry("status", "FAILED");
         assertThat(errorMessage()).isEqualTo(failure.toString());
-        assertThat(cachedNames()).as("the folder could not be deleted").hasSize(2);
+        assertThat(cachedNames()).as("the folder could not be deleted")
+                .containsExactly("run-" + latestRun().get("id"), extractName("261221"), extractName("261221") + ".md5");
     }
 
     // --- drop guard ------------------------------------------------------------------------------
@@ -615,7 +633,7 @@ class EnrichOsmJobIT extends PostgresTestBase {
                 "Q8812|n8812|too_far", "Q8813|n8813|too_far", "Q8814|n8814|claim_not_found");
         assertThat(jdbc.sql("select count(*) from raw.osm_feature where run_id = :run").param("run", result.runId())
                 .query(Integer.class).single()).isEqualTo(3);
-        assertThat(cachedNames()).containsExactly(extractName("261221"), extractName("261222"));
+        assertThat(cachedNames()).containsExactly(cachedExtracts("261221", "261222"));
     }
 
     @Test
@@ -736,6 +754,12 @@ class EnrichOsmJobIT extends PostgresTestBase {
 
     private static String extractName(String date) {
         return "washington-" + date + ".osm.pbf";
+    }
+
+    /** What the cache holds after a run downloaded these extracts: each with its checksum file. */
+    private static String[] cachedExtracts(String... dates) {
+        return Stream.of(dates).flatMap(date -> Stream.of(extractName(date), extractName(date) + ".md5"))
+                .toArray(String[]::new);
     }
 
     private static String datedPath(String date) {

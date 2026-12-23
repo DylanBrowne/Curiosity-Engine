@@ -3,7 +3,6 @@ package com.curiosityengine.pipeline.raw;
 import java.net.URI;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -83,24 +82,5 @@ public class RawOsmRepository {
                 .param("runId", runId)
                 .update();
         return inserted == 1;
-    }
-
-    /**
-     * The URLs of the other extract files a region has used, each once, sorted. The current file's URL
-     * is left out, even where the region also used it with another checksum.
-     */
-    public List<URI> otherExtractUrls(String regionCode, long currentExtractId) {
-        return jdbc.sql("""
-                select distinct source_url from raw.osm_extract
-                where region_code = :region
-                  and source_url <> (select source_url from raw.osm_extract where id = :current)
-                order by source_url""")
-                .param("region", regionCode)
-                .param("current", currentExtractId)
-                .query(String.class)
-                .list()
-                .stream()
-                .map(URI::create)
-                .toList();
     }
 }
