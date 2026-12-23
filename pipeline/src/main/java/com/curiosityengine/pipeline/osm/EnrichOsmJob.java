@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +42,11 @@ import org.springframework.util.FileSystemUtils;
  * the findings help to explain a stopped run. The extract stays in the cache, so the next run does not
  * download it again. If only recording the success fails, staging has been written although the run is
  * FAILED; running the job again is always safe.
+ *
+ * <p><b>Error messages.</b> The run log is not part of the OpenStreetMap layer, so no feature data may get
+ * into it (ADR 0004, rule 2). The exception of a step that handles features can quote one, such as the
+ * line that could not be read or the row that broke a constraint. For those steps the run log only names
+ * the step and the kind of error. The program's own log has the rest.
  *
  * <p><b>Files.</b> Each run filters into a folder of its own in the cache directory, and deletes it
  * whatever happens. A file that cannot be deleted is only logged, because it says nothing about the data.
@@ -103,10 +109,12 @@ public class EnrichOsmJob {
             ExtractFile extract = downloader.fetch(latestExtractUrl);
             OsmSnapshot snapshot = readSnapshot(extract, places, runId);
             counter.fetched = snapshot.features().size();
-            long extractId = storeRaw(region, extract, snapshot, runId, counter);
+            long extractId = withoutQuoting("storing features in raw",
+                    () -> storeRaw(region, extract, snapshot, runId, counter));
 
             List<CandidateLink> candidates = OsmLinker.candidates(places, snapshot.features());
-            OsmDistances.Result measured = distances.measure(snapshot.features(), candidates);
+            OsmDistances.Result measured = withoutQuoting("measuring distances",
+                    () -> distances.measure(snapshot.features(), candidates));
             Map<String, OsmFeature> features =
                     withoutInvalidShapes(snapshot.features(), measured.invalidFeatureIds(), runId);
             LinkResult linked = linker.link(places, features, candidates, measured.distances());
@@ -114,7 +122,10 @@ public class EnrichOsmJob {
             counter.skipped = (int) linked.findings().stream()
                     .filter(finding -> finding.kind() == FindingKind.CLAIM_NOT_FOUND).count();
             logLinks(linked, runId);
-            findings.saveAll(runId, linked.findings());
+            withoutQuoting("storing findings", () -> {
+                findings.saveAll(runId, linked.findings());
+                return null;
+            });
 
             DropCheck drop = new DropCheck(DropGuard.OSM_LINK_COUNT_DROP, staging.shownPlaceCount(region.code()),
                     linked.shownPlaces());
@@ -130,11 +141,12 @@ public class EnrichOsmJob {
                 return new EnrichResult(runId, false, List.of(check), counts);
             }
 
-            counter.enriched = staging.replace(region.code(), extractId, features, linked.links(), runId);
+            counter.enriched = withoutQuoting("writing staging",
+                    () -> staging.replace(region.code(), extractId, features, linked.links(), runId));
             RunCounts counts = counter.snapshot();
             runs.succeed(runId, counts);
             log.info("Run {} succeeded: {}", runId, counts);
-            deleteOlderExtracts(region, extractId, runId);
+            deleteOlderExtracts(region, extractId, extract, runId);
             return new EnrichResult(runId, true, List.of(check), counts);
         } catch (RuntimeException e) {
             try {
@@ -147,6 +159,19 @@ public class EnrichOsmJob {
             }
             log.error("Run {} failed after {}", runId, counter.snapshot(), e);
             throw e;
+        }
+    }
+
+    /**
+     * Runs a step that handles features. If it fails, the exception that ends the run says which step it
+     * was but not what it said, because that can quote a feature. The original is kept as the cause.
+     */
+    private static <T> T withoutQuoting(String step, Supplier<T> action) {
+        try {
+            return action.get();
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("%s failed (%s); the log has the details"
+                    .formatted(step, e.getClass().getSimpleName()), e);
         }
     }
 
@@ -176,7 +201,8 @@ public class EnrichOsmJob {
         try {
             FilterPatterns.write(places.values().stream().flatMap(Set::stream).collect(Collectors.toSet()), runDir);
             filter.run(extract.path(), runDir);
-            snapshot = reader.read(runDir, OsmLinker.wanted(places));
+            snapshot = withoutQuoting("reading the filter's output",
+                    () -> reader.read(runDir, OsmLinker.wanted(places)));
         } finally {
             deleteRunDir(runDir, runId);
         }
@@ -253,11 +279,17 @@ public class EnrichOsmJob {
     /**
      * Frees the space of extracts this region no longer uses. The run is already recorded as SUCCEEDED,
      * so nothing here may throw. A file that stays is tried again by the next run.
+     *
+     * <p>The cache goes by file name. If the current file was once recorded under another address, such as
+     * that of a mirror, it is among the other URLs too and must be left alone.
      */
-    private void deleteOlderExtracts(Region region, long currentExtractId, long runId) {
+    private void deleteOlderExtracts(Region region, long currentExtractId, ExtractFile current, long runId) {
+        String currentFile = "/" + current.path().getFileName();
         try {
             for (URI url : raw.otherExtractUrls(region.code(), currentExtractId)) {
-                deleteOlderExtract(url, runId);
+                if (!url.getRawPath().endsWith(currentFile)) {
+                    deleteOlderExtract(url, runId);
+                }
             }
         } catch (RuntimeException e) {
             log.warn("Run {}: could not look up the older extracts, so they stay in the cache", runId, e);

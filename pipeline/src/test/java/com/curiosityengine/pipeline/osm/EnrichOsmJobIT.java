@@ -38,6 +38,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -362,6 +363,48 @@ class EnrichOsmJobIT extends PostgresTestBase {
     }
 
     @Test
+    void unreadableFilterOutputIsNotQuotedInTheRunLog() {
+        List<String> before = seedOnePlace();
+        publish("261222", "{\"type\":\"Feature\",\"properties\":{\"wikidata\":\"Q8801\",\"name\":\"Invented Secret\"");
+
+        assertThatThrownBy(() -> job.run(REGION, false))
+                .cause().as("there was something to leak").hasMessageContaining("Invented Secret");
+
+        assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("fetched", 0);
+        assertThat(errorMessage()).isEqualTo("java.lang.IllegalStateException: reading the filter's output failed"
+                + " (IllegalStateException); the log has the details");
+        assertThat(stagedOsmRows()).isEqualTo(before);
+    }
+
+    @Test
+    void failedStagingWriteChangesNothingAndIsNotQuotedInTheRunLog() {
+        List<String> before = seedOnePlace();
+        publish("261222", feature("w8801", 4, MOVED_BLOCK, "name", "Invented Secret"));
+
+        // Postgres quotes the whole row when it breaks a check. The table is shared, so the check has to go again.
+        jdbc.sql("""
+                alter table staging.osm_feature add constraint it_osm_refused_name
+                check (name is distinct from 'Invented Secret')""").update();
+        try {
+            assertThatThrownBy(() -> job.run(REGION, false))
+                    .cause().as("there was something to leak")
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("it_osm_refused_name")
+                    .hasMessageContaining("w8801").hasMessageContaining("Invented Secret");
+        } finally {
+            jdbc.sql("alter table staging.osm_feature drop constraint it_osm_refused_name").update();
+        }
+
+        assertThat(errorMessage()).isEqualTo("java.lang.IllegalStateException: writing staging failed"
+                + " (DataIntegrityViolationException); the log has the details");
+        assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("discovered", 1)
+                .containsEntry("fetched", 1).containsEntry("raw_inserted", 1).containsEntry("enriched", 0);
+        assertThat(stagedOsmRows()).isEqualTo(before);
+        assertThat(cachedNames()).as("both extracts and no run folder")
+                .containsExactly(extractName("261221"), extractName("261222"));
+    }
+
+    @Test
     void regionWithoutPlacesFails() {
         place("Q8801", "w8801");
         staging.retire("Q8801");
@@ -441,6 +484,18 @@ class EnrichOsmJobIT extends PostgresTestBase {
 
         assertThat(cachedNames()).containsExactly("notes.txt", othersExtract, "run-notes",
                 "washington-261201.osm.pbf", extractName("261222"));
+    }
+
+    @Test
+    void currentExtractSurvivesIfItWasAlsoRecordedUnderAnotherAddress() {
+        seedOnePlace();
+        raw.recordExtract(REGION, SERVER.uri("/mirror/" + extractName("261222")), "aaa", Instant.now(), Instant.now(),
+                fixtureRun);
+        publish("261222", feature("w8801", 3, BLOCK));
+
+        assertThat(job.run(REGION, false).written()).isTrue();
+
+        assertThat(cachedNames()).as("the older one is gone").containsExactly(extractName("261222"));
     }
 
     @Test
