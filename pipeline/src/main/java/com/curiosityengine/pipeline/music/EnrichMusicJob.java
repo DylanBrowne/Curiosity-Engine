@@ -53,7 +53,8 @@ import org.springframework.stereotype.Component;
  * So a venue or release that still fails after the retries is <em>skipped</em>: its latest raw row is used, if
  * there is one. One that MusicBrainz says it does not have (404) is <em>gone</em>, and its raw row is not used.
  * As soon as more than {@value #MAX_SKIPPED_PERCENT}% of the venues or of the releases are skipped, the run
- * fails without asking for the rest: during an outage that could take an hour.
+ * fails without asking for the rest: during an outage that could take an hour. It also fails if no venue has a
+ * usable record, even with {@code --accept-drop}.
  *
  * <p><b>Failure and re-runs.</b> A run that fails before the write, or that the guard stops, leaves staging
  * exactly as it was. Only {@code run(region, true)} ({@code --accept-drop}) gets past the guard. There is no
@@ -123,6 +124,11 @@ public class EnrichMusicJob {
                     region.displayName(), venueIds.size());
 
             Records<VenueRecord> venues = fetch(venueType, venueIds, runId, counter);
+            if (venues.byId().isEmpty()) {
+                // A wrong address answers 404 for every venue. That must not read as "every moment disappeared".
+                throw new IllegalStateException("none of the " + venueIds.size() + " MusicBrainz venues has a usable"
+                        + " record; check curiosity.musicbrainz.api-url");
+            }
             Records<ReleaseRecord> releases = fetch(releaseType, linkedReleases(venues), runId, counter);
 
             SortedMap<String, List<Moment>> candidates = new TreeMap<>();
@@ -132,7 +138,7 @@ public class EnrichMusicJob {
             Map<String, ArtistItem> artists = wikidata.artistItems(artistIds(candidates.values()));
             SortedMap<String, List<Moment>> moments = choose(candidates, artists);
             Map<String, String> artistQids = itemsOfArtists(moments, artists);
-            String summary = summary(moments, artistQids, venues);
+            SortedSet<String> artistItems = new TreeSet<>(artistQids.values());
 
             DropCheck drop = new DropCheck(DropGuard.MUSIC_PLACE_COUNT_DROP,
                     staging.placesWithMoments(region.code()), moments.size());
@@ -145,15 +151,22 @@ public class EnrichMusicJob {
                 RunCounts counts = counter.snapshot();
                 runs.fail(runId, counts, guardMessage);
                 log.error("Run {} stopped by the drop guard, staging left unchanged: {}. It found {}", runId,
-                        guardMessage, summary);
+                        guardMessage, summary(moments, "artists with a Wikidata item: " + artistItems.size(), venues));
                 return new EnrichResult(runId, false, List.of(check), counts);
             }
 
-            counter.add(topics.stage(new TreeSet<>(artistQids.values()), runId));
+            NeighborResult staged = topics.stage(artistItems, runId);
+            counter.add(staged);
+            if (staged.rejected() + staged.skipped() > 0) {
+                log.warn("Run {}: of {} artists with a Wikidata item, {} rejected, {} missing. Their moments stay,"
+                        + " without a link", runId, artistItems.size(), staged.rejected(), staged.skipped());
+            }
+            // Not topicsStaged, which leaves out the artists whose topic was already there.
+            int linked = artistItems.size() - staged.rejected() - staged.skipped();
             counter.enriched = staging.replace(region.code(), moments, artistQids, closingDates(places, venues), runId);
             RunCounts counts = counter.snapshot();
             runs.succeed(runId, counts);
-            log.info("Run {} succeeded: {}. {}", runId, counts, summary);
+            log.info("Run {} succeeded: {}. {}", runId, counts, summary(moments, "artists linked: " + linked, venues));
             return new EnrichResult(runId, true, List.of(check), counts);
         } catch (RuntimeException e) {
             try {
@@ -270,12 +283,12 @@ public class EnrichMusicJob {
                 .map(venue -> new VenueEnd(venue.endedOn(), MomentBuilder.SITE + "place/" + venue.mbid()));
     }
 
-    private static String summary(Map<String, List<Moment>> moments, Map<String, String> artistQids,
-            Records<VenueRecord> venues) {
+    /** @param artists what can be said about them, which depends on whether they were staged */
+    private static String summary(Map<String, List<Moment>> moments, String artists, Records<VenueRecord> venues) {
         Map<MomentKind, Long> byKind = moments.values().stream().flatMap(List::stream).collect(
                 Collectors.groupingBy(Moment::kind, () -> new EnumMap<>(MomentKind.class), Collectors.counting()));
-        return "places with moments: %d %s; artists linked: %d; venues skipped: %d; venues gone: %d".formatted(
-                moments.size(), byKind, artistQids.size(), venues.skipped(), venues.gone().size());
+        return "places with moments: %d %s; %s; venues skipped: %d; venues gone: %d".formatted(
+                moments.size(), byKind, artists, venues.skipped(), venues.gone().size());
     }
 
     /** One of the two kinds of record we read from MusicBrainz, and how to get, keep and read it. */

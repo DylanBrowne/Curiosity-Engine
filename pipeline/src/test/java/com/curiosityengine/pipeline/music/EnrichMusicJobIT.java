@@ -141,7 +141,7 @@ class EnrichMusicJobIT extends PostgresTestBase {
     }
 
     @Test
-    void unchangedRerunStoresAndChangesNothing() {
+    void unchangedRerunStoresAndChangesNothing(CapturedOutput output) {
         seedThreePlaces();
         job.run(REGION, false);
         List<String> before = stagedRows();
@@ -151,6 +151,8 @@ class EnrichMusicJobIT extends PostgresTestBase {
         assertThat(second.counts()).as("all is asked for again, and nothing is new")
                 .isEqualTo(new RunCounts(3, 4, 0, 0, 0, 0, 0, 0, 0));
         assertThat(stagedRows()).isEqualTo(before);
+        assertThat(output.getOut().lines().filter(line -> line.contains("artists linked: 2")))
+                .as("both runs, though the second staged no topic").hasSize(2);
     }
 
     @Test
@@ -372,7 +374,7 @@ class EnrichMusicJobIT extends PostgresTestBase {
     }
 
     @Test
-    void artistThatCannotBeStagedKeepsItsMoment() {
+    void artistThatCannotBeStagedKeepsItsMoment(CapturedOutput output) {
         place(1, 1);
         venue(1, OPEN, session("1961-01-01", 1), session("1962-01-01", 2));
         artist(1, 10, null);
@@ -390,6 +392,10 @@ class EnrichMusicJobIT extends PostgresTestBase {
         assertThat(rows("select qid from staging.topic")).isEmpty();
         assertThat(rows("select qid || ' ' || reason from ops.rejected_record where run_id = " + result.runId()))
                 .containsExactly("Q88102 no label");
+        assertThat(output).contains("artists linked: 0");
+        assertThat(output.getOut().lines()
+                .filter(line -> line.contains("WARN") && line.contains("1 rejected, 1 missing")))
+                .hasSize(1);
     }
 
     // --- a run that fails ------------------------------------------------------------------------
@@ -412,6 +418,25 @@ class EnrichMusicJobIT extends PostgresTestBase {
                 .containsEntry("discovered", 0);
         assertThat(errorMessage()).contains("no place has a MusicBrainz ID; run ingest first");
         assertThat(newRequests()).isEmpty();
+    }
+
+    /** With a wrong address every venue looks gone, which must not read as "every moment disappeared". */
+    @Test
+    void everyVenueGoneFailsEvenWithAcceptDrop() {
+        seedPlacesWithASession(5);
+        venue(2, closed("1968"), session("1963-06-20", 2));
+        job.run(REGION, false);
+        List<String> before = stagedRows();
+        assertThat(before).hasSize(6);
+        MUSICBRAINZ.venues.clear();
+
+        assertThatThrownBy(() -> job.run(REGION, true)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("5 MusicBrainz venues").hasMessageContaining("curiosity.musicbrainz.api-url");
+
+        assertThat(stagedRows()).isEqualTo(before);
+        assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("discovered", 5)
+                .containsEntry("fetched", 5).containsEntry("skipped", 0).containsEntry("enriched", 0);
+        assertThat(errorMessage()).contains("5 MusicBrainz venues");
     }
 
     @Test
@@ -463,7 +488,7 @@ class EnrichMusicJobIT extends PostgresTestBase {
     }
 
     @Test
-    void below80PercentIsNotWritten() {
+    void below80PercentIsNotWritten(CapturedOutput output) {
         List<String> before = seedTenPlacesAndLose(3);
 
         EnrichResult result = job.run(REGION, false);
@@ -479,6 +504,9 @@ class EnrichMusicJobIT extends PostgresTestBase {
         assertThat(latestRun()).containsEntry("id", result.runId()).containsEntry("status", "FAILED")
                 .containsEntry("error_message", "music_place_count_drop: 7 of 10 (70%) < 80%")
                 .containsEntry("raw_inserted", 1).containsEntry("enriched", 0);
+        assertThat(output.getOut().lines().filter(line -> line.contains("stopped by the drop guard")))
+                .as("no artist was staged").singleElement().asString()
+                .contains("artists with a Wikidata item: 1").doesNotContain("linked");
     }
 
     @Test
