@@ -3,14 +3,17 @@ package com.curiosityengine.pipeline.region;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.net.URI;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class RegionCatalogTest {
 
+    private static final URI EXTRACT = URI.create("https://example.test/washington-latest.osm.pbf");
+
     private final RegionCatalog catalog = new RegionCatalog(new RegionProperties(Map.of(
             "puget-sound", new RegionProperties.RegionConfig(
-                    "Puget Sound, WA", new BoundingBox(46.90, -123.30, 48.45, -121.80), 0.25))));
+                    "Puget Sound, WA", new BoundingBox(46.90, -123.30, 48.45, -121.80), 0.25, EXTRACT))));
 
     @Test
     void returnsConfiguredRegion() {
@@ -20,6 +23,7 @@ class RegionCatalogTest {
         assertThat(region.displayName()).isEqualTo("Puget Sound, WA");
         assertThat(region.bounds()).isEqualTo(new BoundingBox(46.90, -123.30, 48.45, -121.80));
         assertThat(region.tileDegrees()).isEqualTo(0.25);
+        assertThat(region.osmExtractUrl()).isEqualTo(EXTRACT);
     }
 
     @Test

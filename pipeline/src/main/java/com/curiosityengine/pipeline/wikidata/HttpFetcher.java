@@ -5,16 +5,25 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodySubscribers;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Polite HTTP GET for public data sources: identifies itself, spaces requests out, and retries
- * transient failures.
+ * Polite HTTP client for public data sources: identifies itself, spaces requests out, and retries
+ * transient failures. It reads text, resolves redirects and downloads files, all by the same rules.
  *
  * <ul>
  *   <li>Every request waits until at least {@code minDelayMs} has passed since the previous one.
@@ -56,26 +65,101 @@ public class HttpFetcher {
     }
 
     public String get(URI uri, String accept) {
-        HttpRequest request = HttpRequest.newBuilder(uri)
+        HttpRequest request = requestTo(uri, accept).GET().build();
+        return sendWithRetries(request,
+                r -> client.send(r, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))).body();
+    }
+
+    /**
+     * Follows the redirects from {@code uri} and returns the address they end at. Sends HEAD
+     * requests, so nothing is downloaded.
+     *
+     * @throws UpstreamException on a non-retryable status, or when retries are exhausted
+     */
+    public URI resolve(URI uri) {
+        HttpRequest request = requestTo(uri, "*/*").HEAD().build();
+        return sendWithRetries(request, r -> client.send(r, HttpResponse.BodyHandlers.discarding())).uri();
+    }
+
+    /**
+     * Streams the body of a successful GET to {@code target}, replacing any file there. If the
+     * download fails, no file is left at {@code target}.
+     *
+     * @param timeout limit for one attempt, from sending the request to the last byte
+     * @throws UpstreamException on a non-retryable status, or when retries are exhausted
+     */
+    public void download(URI uri, Path target, Duration timeout) {
+        HttpRequest request = requestTo(uri, "*/*").GET().build();
+        try {
+            sendWithRetries(request, r -> sendToFile(r, target, timeout));
+        } catch (RuntimeException e) {
+            try {
+                Files.deleteIfExists(target);
+            } catch (IOException cleanupFailure) {
+                e.addSuppressed(cleanupFailure);
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * One download attempt. The request's own timeout ends when the headers arrive, so it would
+     * wait forever for a body that stalls. Waiting on the whole exchange with a limit does not.
+     */
+    private HttpResponse<Path> sendToFile(HttpRequest request, Path target, Duration timeout)
+            throws IOException, InterruptedException {
+        // A cancelled attempt can live on for a moment: writing to its file, or only now opening it.
+        // So every attempt gets a new file, and the response may open that file but not create one.
+        Files.deleteIfExists(target);
+        Files.createFile(target);
+        CompletableFuture<HttpResponse<Path>> exchange = client.sendAsync(request, response ->
+                isSuccess(response.statusCode())
+                        ? BodySubscribers.ofFile(target, StandardOpenOption.WRITE)
+                        : BodySubscribers.replacing(null));
+        try {
+            return exchange.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            throw new HttpTimeoutException("download not finished within " + timeout);
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof IOException ioFailure) {
+                throw ioFailure;
+            }
+            throw new IllegalStateException("Unexpected failure downloading " + request.uri(), e.getCause());
+        } finally {
+            exchange.cancel(true); // stops the transfer after a timeout or interrupt; otherwise it has already ended
+        }
+    }
+
+    private HttpRequest.Builder requestTo(URI uri, String accept) {
+        return HttpRequest.newBuilder(uri)
                 .timeout(REQUEST_TIMEOUT)
                 .header("User-Agent", properties.userAgent())
-                .header("Accept", accept)
-                .GET()
-                .build();
+                .header("Accept", accept);
+    }
 
+    /** One attempt at a request. */
+    @FunctionalInterface
+    private interface Attempt<T> {
+        HttpResponse<T> send(HttpRequest request) throws IOException, InterruptedException;
+    }
+
+    /** Returns the first successful response, applying the class's politeness and retry rules. */
+    private <T> HttpResponse<T> sendWithRetries(HttpRequest request, Attempt<T> sender) {
+        String method = request.method();
+        URI uri = request.uri();
         for (int attempt = 1; ; attempt++) {
             boolean last = attempt >= properties.maxAttempts();
             long waitMs;
             try {
                 awaitPoliteGap();
-                HttpResponse<String> response =
-                        client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                HttpResponse<T> response = sender.send(request);
                 int status = response.statusCode();
-                if (status >= 200 && status < 300) {
-                    return response.body();
+                if (isSuccess(status)) {
+                    return response;
                 }
                 if (!RETRYABLE.contains(status) || last) {
-                    throw new UpstreamException(uri, status, "attempt %d of %d".formatted(attempt, properties.maxAttempts()), null);
+                    throw new UpstreamException(method, uri, status,
+                            "attempt %d of %d".formatted(attempt, properties.maxAttempts()), null);
                 }
                 waitMs = response.headers().firstValue("Retry-After")
                         .flatMap(HttpFetcher::parseRetryAfterSeconds)
@@ -84,16 +168,20 @@ public class HttpFetcher {
                 log.warn("HTTP {} from {}; retrying in {} ms (attempt {} of {})", status, uri, waitMs, attempt, properties.maxAttempts());
             } catch (IOException e) {
                 if (last) {
-                    throw new UpstreamException(uri, -1, e.toString(), e);
+                    throw new UpstreamException(method, uri, -1, e.toString(), e);
                 }
                 waitMs = backoffMs(attempt);
                 log.warn("I/O error from {}: {}; retrying in {} ms", uri, e.toString(), waitMs);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                throw new UpstreamException(uri, -1, "interrupted", e);
+                throw new UpstreamException(method, uri, -1, "interrupted", e);
             }
             sleep(waitMs);
         }
+    }
+
+    private static boolean isSuccess(int status) {
+        return status >= 200 && status < 300;
     }
 
     private synchronized void awaitPoliteGap() throws InterruptedException {

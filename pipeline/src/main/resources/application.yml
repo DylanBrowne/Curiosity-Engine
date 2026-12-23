@@ -21,6 +21,8 @@ curiosity:
         north: 48.45
         east: -121.80
       tile-degrees: 0.25
+      # OpenStreetMap extract covering the region. Redirects to a dated file, which is what gets recorded.
+      osm-extract-url: https://download.geofabrik.de/north-america/us/washington-latest.osm.pbf
   graph:
     nearby-k: 8
     nearby-radius-m: 1500

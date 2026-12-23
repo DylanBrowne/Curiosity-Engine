@@ -12,6 +12,9 @@ out/
 .env
 application-local.yml
 
+# Downloaded OpenStreetMap extracts
+.osm-cache/
+
 # Agent scratch space
 .superpowers/
 .claude/settings.local.json
