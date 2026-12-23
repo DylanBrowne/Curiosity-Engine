@@ -31,13 +31,14 @@ class GeoJsonLineParser {
         try {
             feature = mapper.readTree(line);
         } catch (JacksonException e) {
-            throw bad("not JSON", line);
+            throw new IllegalStateException(message("not JSON (" + excerpt(e.getOriginalMessage()) + ")", line), e);
         }
         JsonNode properties = feature.path("properties");
         JsonNode id = properties.path("@id");
         JsonNode version = properties.path("@version");
         if (!"Feature".equals(feature.path("type").asString("")) || !id.isIntegralNumber()
-                || !version.isIntegralNumber()) {
+                || !id.canConvertToLong() || id.asLong() <= 0 || !version.isIntegralNumber()
+                || !version.canConvertToInt()) {
             throw bad("not an OpenStreetMap feature", line);
         }
         OsmType type = type(properties.path("@type").asString(""), line);
@@ -45,6 +46,9 @@ class GeoJsonLineParser {
         SortedMap<String, String> tags = new TreeMap<>();
         for (Map.Entry<String, JsonNode> property : properties.properties()) {
             if (!ATTRIBUTES.contains(property.getKey())) {
+                if (!property.getValue().isString()) {
+                    throw bad("tag value that is not text", line);
+                }
                 tags.put(property.getKey(), property.getValue().asString());
             }
         }
@@ -79,6 +83,15 @@ class GeoJsonLineParser {
     }
 
     private static IllegalStateException bad(String reason, String line) {
-        return new IllegalStateException(reason + ": " + line.substring(0, Math.min(200, line.length())));
+        return new IllegalStateException(message(reason, line));
+    }
+
+    private static String message(String reason, String line) {
+        return reason + ": " + excerpt(line);
+    }
+
+    /** The first 200 characters, which is as much of a bad input as an error message shows. */
+    static String excerpt(String text) {
+        return text.substring(0, Math.min(200, text.length()));
     }
 }

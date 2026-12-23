@@ -31,7 +31,7 @@ class OplRelationParser {
             return geoJson.parse(toGeoJson(line));
         } catch (IllegalArgumentException | DateTimeParseException e) {
             throw new IllegalStateException("not an OPL relation (" + e.getMessage() + "): "
-                    + line.substring(0, Math.min(200, line.length())), e);
+                    + GeoJsonLineParser.excerpt(line), e);
         }
     }
 
@@ -50,13 +50,17 @@ class OplRelationParser {
             }
         }
         String time = fields.get('t');
+        long id = Long.parseLong(fields.get('r'));
+        if (id <= 0) {
+            throw new IllegalArgumentException("ID is not positive");
+        }
 
         ObjectNode feature = mapper.createObjectNode();
         feature.put("type", "Feature");
         feature.putNull("geometry");
         ObjectNode properties = feature.putObject("properties");
         properties.put("@type", OsmType.RELATION.osmName());
-        properties.put("@id", Long.parseLong(fields.get('r')));
+        properties.put("@id", id);
         properties.put("@version", Integer.parseInt(fields.get('v')));
         properties.put("@timestamp", time.isEmpty() ? 0 : Instant.parse(time).getEpochSecond());
         tags(fields.get('T')).forEach(properties::put);

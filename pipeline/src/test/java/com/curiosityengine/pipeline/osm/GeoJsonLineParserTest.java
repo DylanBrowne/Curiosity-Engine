@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 class GeoJsonLineParserTest {
@@ -51,7 +52,27 @@ class GeoJsonLineParserTest {
 
         assertThatThrownBy(() -> parser.parse(cut))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining(cut);
+                .hasMessageContaining(cut)
+                .hasMessageContaining("Unexpected end-of-input")
+                .hasCauseInstanceOf(JacksonException.class);
+    }
+
+    @Test
+    void valuesOutOfRangeOrOfTheWrongKindFail() {
+        String good = line("node", "\"type\":\"Point\",\"coordinates\":[10.5,20.25]");
+
+        for (String text : new String[] {
+                good.replace("\"@id\":7", "\"@id\":99999999999999999999"),
+                good.replace("\"@id\":7", "\"@id\":0"),
+                good.replace("\"@id\":7", "\"@id\":-7"),
+                good.replace("\"@version\":3", "\"@version\":3000000000"),
+                good.replace("\"Invented Hall\"", "5"),
+                good.replace("\"Invented Hall\"", "null"),
+                good.replace("\"Invented Hall\"", "{\"a\":1}")}) {
+            assertThatThrownBy(() -> parser.parse(text))
+                    .isExactlyInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(text.substring(0, 100));
+        }
     }
 
     @Test

@@ -4,12 +4,16 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** The values we take from a feature's tags, cleaned. A field is null if there is nothing usable. */
 record OsmTagFields(String name, String openingHours, String website, String wheelchair, String housenumber,
         String street, String unit, String city, String state, String postcode) {
 
     private static final Set<String> WHEELCHAIR_VALUES = Set.of("yes", "no", "limited", "designated");
+
+    /** Two addresses in one value parse as one URI, which would be a dead link. */
+    private static final Pattern SECOND_ADDRESS = Pattern.compile(";\\s*https?://", Pattern.CASE_INSENSITIVE);
 
     static OsmTagFields from(Map<String, String> tags) {
         String website = webAddress(text(tags, "website"));
@@ -35,9 +39,9 @@ record OsmTagFields(String name, String openingHours, String website, String whe
         return value.isEmpty() ? null : value;
     }
 
-    /** The value if it is an http or https address with a host, else null. It will be shown as a link. */
+    /** The value if it is one http or https address with a host, else null. It will be shown as a link. */
     private static String webAddress(String value) {
-        if (value == null) {
+        if (value == null || SECOND_ADDRESS.matcher(value).find()) {
             return null;
         }
         try {

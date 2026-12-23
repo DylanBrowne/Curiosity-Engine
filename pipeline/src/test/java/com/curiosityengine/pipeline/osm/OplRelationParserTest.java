@@ -49,7 +49,11 @@ class OplRelationParserTest {
                 "r5 v2 dV c0 t2020-01-01T00:00:00Z i0 u Tname=Invented",
                 "r5 v2 dV c0 t2020-01-01T00:00:00Z i0 u Tname=a%20 M",
                 "r5 v2 dV c0 t2020-01-01T00:00:00Z i0 u Tname M",
-                "w5 v2 dV c0 t2020-01-01T00:00:00Z i0 u Tname=a M"}) {
+                "w5 v2 dV c0 t2020-01-01T00:00:00Z i0 u Tname=a M",
+                "r0 v2 dV c0 t i0 u Tname=a M",
+                "r-5 v2 dV c0 t i0 u Tname=a M",
+                "r99999999999999999999 v2 dV c0 t i0 u Tname=a M",
+                "r5 v3000000000 dV c0 t i0 u Tname=a M"}) {
             assertThatThrownBy(() -> parser.parse(line))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining(line);

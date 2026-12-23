@@ -10,14 +10,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 class OsmTagFieldsTest {
 
     @ParameterizedTest
-    @ValueSource(strings = {"https://a.org", "http://a.org/path?x=1", "HTTPS://a.org"})
+    @ValueSource(strings = {"https://a.org", "http://a.org/path?x=1", "HTTPS://a.org", "https://a.org/page;id=1"})
     void keepsWebAddresses(String url) {
         assertThat(OsmTagFields.from(Map.of("website", url)).website()).isEqualTo(url);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"javascript:alert(1)", "www.a.org", "https://a.org; https://b.org",
-            "https://a.org;https://b.org", "ftp://a.org", "https:///path", "https:a.org", " "})
+            "https://a.org;https://b.org", "https://a.org/;https://b.org",
+            "https://a.org/x; HTTP://b.org", "ftp://a.org", "https:///path", "https:a.org", " "})
     void dropsOtherWebsites(String value) {
         assertThat(OsmTagFields.from(Map.of("website", value)).website()).isNull();
     }
@@ -30,6 +31,12 @@ class OsmTagFieldsTest {
                 .isEqualTo("https://c.org");
         assertThat(OsmTagFields.from(Map.of("website", "https://a.org", "contact:website", "https://c.org"))
                 .website()).isEqualTo("https://a.org");
+    }
+
+    @Test
+    void twoAddressesFallBackToContactWebsite() {
+        assertThat(OsmTagFields.from(Map.of("website", "https://a.org/;https://b.org",
+                "contact:website", "https://c.org")).website()).isEqualTo("https://c.org");
     }
 
     @ParameterizedTest

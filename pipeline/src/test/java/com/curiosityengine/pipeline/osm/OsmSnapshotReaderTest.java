@@ -2,6 +2,7 @@ package com.curiosityengine.pipeline.osm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -43,6 +44,20 @@ class OsmSnapshotReaderTest {
         assertThat(snapshot.snapshotAt()).isEqualTo(Instant.parse("2020-01-02T03:04:05Z"));
         assertThat(snapshot.features().keySet()).containsExactly("n1", "r3", "w2");
         assertThat(snapshot.features().get("w2").shape()).isEqualTo(Shape.AREA);
+    }
+
+    @Test
+    void duplicateShapeRuleDoesNotDependOnFileOrder() throws IOException {
+        write(FilterFiles.FEATURES,
+                way(1, LINE, "highway", "path"), way(1, AREA, "highway", "path"),
+                way(2, AREA, "building", "yes"), way(2, LINE, "building", "yes"));
+        write(FilterFiles.RELATIONS);
+
+        OsmSnapshot snapshot = reader.read(runDir, f -> true);
+
+        // The path keeps its line and the building its area. Both are checked at once, so a failure shows both.
+        assertThat(snapshot.features().values()).extracting(OsmFeature::featureId, OsmFeature::shape)
+                .containsExactly(tuple("w1", Shape.LINE), tuple("w2", Shape.AREA));
     }
 
     @Test
@@ -111,6 +126,11 @@ class OsmSnapshotReaderTest {
     private static String feature(String type, long id, String geometry) {
         return "{\"type\":\"Feature\",\"geometry\":" + geometry + ",\"properties\":{\"@type\":\"" + type
                 + "\",\"@id\":" + id + ",\"@version\":1,\"@timestamp\":0,\"name\":\"a\"}}";
+    }
+
+    private static String way(long id, String geometry, String key, String value) {
+        return "{\"type\":\"Feature\",\"geometry\":" + geometry + ",\"properties\":{\"@type\":\"way\",\"@id\":"
+                + id + ",\"@version\":1,\"@timestamp\":0,\"" + key + "\":\"" + value + "\"}}";
     }
 
     private static String relation(long id, String tags) {

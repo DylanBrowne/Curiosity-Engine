@@ -87,7 +87,7 @@ class OsmSnapshotReader {
             return Instant.parse(text);
         } catch (DateTimeParseException e) {
             throw new IllegalStateException(file.getFileName() + " is not a timestamp: \""
-                    + text.substring(0, Math.min(200, text.length())) + "\"", e);
+                    + GeoJsonLineParser.excerpt(text) + "\"", e);
         }
     }
 }
