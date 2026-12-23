@@ -143,26 +143,28 @@ config setting that disables the guard.
 ### MusicBrainz: `enrich-music`
 
 `enrich-music` gives places a reason to visit. For each current place in the region that has a MusicBrainz
-place ID, it fetches that venue and each release the venue links to, and stores a record in `raw` only if
-its content changed. It can add three kinds of moment:
+place ID, it fetches that venue and each release the venue lists as recorded there, and stores a record in
+`raw` only if its content changed. It can add three kinds of moment:
 
 - a **release**: an official release recorded there, as in
-  `“A Love Supreme: Live in Seattle” by John Coltrane was recorded here on 2 October 1965.`
+  `“A Love Supreme: Live in Seattle” by John Coltrane was recorded here on 2 October 1965.` One made at
+  several places reads `was partly recorded here`.
 - a **session**: an artist's recordings there on one date, as in `Ahmad Jamal recorded here on 20 June 1963.`
 - an **event** held there, as its title and date.
 
 Dates that are in the future or after the venue closed are left out, and so are cancelled events and
 moments dated after the artist died. A place keeps at most three moments, chosen in this order:
 1. releases, then sessions, then events. Events are used only if there is no release or session;
-2. the artist with more Wikipedia language editions;
+2. the artist whose Wikidata item has more sitelinks (pages on Wikipedia and its sister sites);
 3. the earlier date, with undated releases last;
 4. the MusicBrainz ID, so that the result is stable.
 
-No artist appears twice at one place, the same sentence is not repeated, and at most one release without a
-named artist is kept. An artist with exactly one Wikidata item for their MusicBrainz ID becomes a topic.
-Any other stays plain text. The job also stores when a venue closed, if all of the place's venues did.
+Each artist counts for at most one moment at a place (in a joint credit, one artist counts), the same
+sentence is not repeated, and at most one release with no artist to link is kept. An artist with exactly one
+Wikidata item for their MusicBrainz ID becomes a topic. Any other stays plain text. The job also stores when
+a venue closed, if all of the place's venues closed and MusicBrainz gives a date.
 
-The run takes several minutes: it makes one request per venue and per linked release, at least 2 s apart,
+The run takes several minutes: it makes one request per venue and per release recorded there, at least 2 s apart,
 and MusicBrainz often answers 503 when busy, which means waiting and asking again. Settings
 (`curiosity.musicbrainz.*`), all with defaults:
 
