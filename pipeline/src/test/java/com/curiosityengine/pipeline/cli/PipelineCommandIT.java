@@ -2,6 +2,7 @@ package com.curiosityengine.pipeline.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.curiosityengine.pipeline.books.EnrichBooksJob;
 import com.curiosityengine.pipeline.enrich.EnrichJob;
 import com.curiosityengine.pipeline.enrich.EnrichResult;
 import com.curiosityengine.pipeline.graph.BuildGraphJob;
@@ -46,11 +47,19 @@ class PipelineCommandIT extends PostgresTestBase {
         registry.add("curiosity.regions.it-cli-osm.tile-degrees", () -> "1");
         registry.add("curiosity.regions.it-cli-osm.osm-extract-url",
                 () -> "https://example.invalid/it-cli-latest.osm.pbf");
+        registry.add("curiosity.regions.it-cli-books.display-name", () -> "it-cli-books");
+        registry.add("curiosity.regions.it-cli-books.bounds.south", () -> "14");
+        registry.add("curiosity.regions.it-cli-books.bounds.west", () -> "14");
+        registry.add("curiosity.regions.it-cli-books.bounds.north", () -> "15");
+        registry.add("curiosity.regions.it-cli-books.bounds.east", () -> "15");
+        registry.add("curiosity.regions.it-cli-books.tile-degrees", () -> "1");
+        registry.add("curiosity.regions.it-cli-books.open-library-place-suffix", () -> "(test.)");
     }
 
     @Autowired IngestRegionJob job;
     @Autowired BuildGraphJob buildGraphJob;
     @Autowired EnrichMusicJob enrichMusicJob;
+    @Autowired EnrichBooksJob enrichBooksJob;
     @Autowired EnrichJob enrichJob;
     @Autowired EnrichOsmJob enrichOsmJob;
     @Autowired PipelineRunRepository runs;
@@ -60,7 +69,7 @@ class PipelineCommandIT extends PostgresTestBase {
     private final ByteArrayOutputStream err = new ByteArrayOutputStream();
 
     private PipelineCommand command() {
-        return new PipelineCommand(job, enrichMusicJob, enrichJob, enrichOsmJob, buildGraphJob, regions,
+        return new PipelineCommand(job, enrichMusicJob, enrichBooksJob, enrichJob, enrichOsmJob, buildGraphJob, regions,
                 new PrintStream(err, true, StandardCharsets.UTF_8));
     }
 
@@ -96,7 +105,8 @@ class PipelineCommandIT extends PostgresTestBase {
 
         assertThat(command.getExitCode()).isEqualTo(2);
         assertThat(errText()).contains("Usage: ingest --region=<code> "
-                + "| enrich-music --region=<code> [--accept-drop] | enrich [--accept-drop] "
+                + "| enrich-music --region=<code> [--accept-drop] | enrich-books --region=<code> [--accept-drop] "
+                + "| enrich [--accept-drop] "
                 + "| enrich-osm --region=<code> [--accept-drop] | build-graph [--accept-drop]");
     }
 
@@ -217,7 +227,7 @@ class PipelineCommandIT extends PostgresTestBase {
 
     /** A command whose enrich-music job is a mock, so that no test here can call MusicBrainz. */
     private PipelineCommand commandWith(EnrichMusicJob stub) {
-        return new PipelineCommand(job, stub, enrichJob, enrichOsmJob, buildGraphJob, regions,
+        return new PipelineCommand(job, stub, enrichBooksJob, enrichJob, enrichOsmJob, buildGraphJob, regions,
                 new PrintStream(err, true, StandardCharsets.UTF_8));
     }
 
@@ -299,6 +309,103 @@ class PipelineCommandIT extends PostgresTestBase {
         assertThat(errText()).contains("enrich-music --region=<code> [--accept-drop]");
     }
 
+    /** A command whose enrich-books job is a mock, so that no test here can call Open Library. */
+    private PipelineCommand commandWith(EnrichBooksJob stub) {
+        return new PipelineCommand(job, enrichMusicJob, stub, enrichJob, enrichOsmJob, buildGraphJob, regions,
+                new PrintStream(err, true, StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void enrichBooksRequiresRegion() {
+        EnrichBooksJob stub = Mockito.mock(EnrichBooksJob.class);
+        PipelineCommand command = commandWith(stub);
+
+        command.run(new DefaultApplicationArguments("enrich-books"));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("Usage");
+        Mockito.verifyNoInteractions(stub);
+    }
+
+    @Test
+    void enrichBooksRejectsBadOptions() {
+        List<List<String>> cases = List.of(
+                List.of("enrich-books", "--region=it-cli-books", "--force"),
+                List.of("enrich-books", "--region=it-cli-books", "--accept-drop=false"),
+                List.of("enrich-books", "--region=atlantis"));
+        EnrichBooksJob stub = Mockito.mock(EnrichBooksJob.class);
+        for (List<String> arguments : cases) {
+            PipelineCommand command = commandWith(stub);
+
+            command.run(new DefaultApplicationArguments(arguments.toArray(String[]::new)));
+
+            assertThat(command.getExitCode()).as("%s", arguments).isEqualTo(2);
+        }
+        Mockito.verifyNoInteractions(stub);
+    }
+
+    @Test
+    void enrichBooksRegionWithoutSuffixExitsTwo() {
+        EnrichBooksJob stub = Mockito.mock(EnrichBooksJob.class);
+        PipelineCommand command = commandWith(stub);
+
+        command.run(new DefaultApplicationArguments("enrich-books", "--region=it-cli"));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("curiosity.regions.it-cli.open-library-place-suffix");
+        Mockito.verifyNoInteractions(stub);
+    }
+
+    @Test
+    void enrichBooksPassesRegionAndAcceptDrop() {
+        EnrichBooksJob stub = Mockito.mock(EnrichBooksJob.class);
+        Mockito.when(stub.run("it-cli-books", true))
+                .thenReturn(new EnrichResult(7L, true, List.of(), RunCounts.ZERO));
+        PipelineCommand command = commandWith(stub);
+
+        command.run(new DefaultApplicationArguments("enrich-books", "--region=it-cli-books", "--accept-drop"));
+
+        assertThat(command.getExitCode()).isZero();
+        Mockito.verify(stub).run("it-cli-books", true);
+    }
+
+    @Test
+    void enrichBooksBlockedExitsOne() {
+        EnrichBooksJob stub = Mockito.mock(EnrichBooksJob.class);
+        Mockito.when(stub.run("it-cli-books", false)).thenReturn(new EnrichResult(8L, false, List.of(
+                new QualityCheckResult("book_item_count_drop", Severity.BLOCKING, false, "10 of 40 (25%) < 80%")),
+                RunCounts.ZERO));
+        PipelineCommand command = commandWith(stub);
+
+        command.run(new DefaultApplicationArguments("enrich-books", "--region=it-cli-books"));
+
+        assertThat(command.getExitCode()).isEqualTo(1);
+        assertThat(errText()).contains("Books not written; blocked by: book_item_count_drop (10 of 40 (25%) < 80%)");
+    }
+
+    /** An IllegalArgumentException from the job is a failed run, not a bad argument. */
+    @Test
+    void enrichBooksFailureExitsOne() {
+        EnrichBooksJob stub = Mockito.mock(EnrichBooksJob.class);
+        Mockito.when(stub.run("it-cli-books", false)).thenThrow(new IllegalArgumentException("boom"));
+        PipelineCommand command = commandWith(stub);
+
+        command.run(new DefaultApplicationArguments("enrich-books", "--region=it-cli-books"));
+
+        assertThat(command.getExitCode()).isEqualTo(1);
+        assertThat(errText()).contains("Enrich-books failed: java.lang.IllegalArgumentException: boom");
+    }
+
+    @Test
+    void usageListsEnrichBooks() {
+        PipelineCommand command = command();
+
+        command.run(new DefaultApplicationArguments());
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("enrich-books --region=<code> [--accept-drop]");
+    }
+
     @Test
     void enrichBlockedExitsOne() {
         EnrichJob stub = Mockito.mock(EnrichJob.class);
@@ -307,8 +414,8 @@ class PipelineCommandIT extends PostgresTestBase {
                         "1200 of 3900 (31%) < 80%"),
                 new QualityCheckResult("image_count_drop", Severity.BLOCKING, true, "ok")),
                 RunCounts.ZERO));
-        PipelineCommand command = new PipelineCommand(job, enrichMusicJob, stub, enrichOsmJob, buildGraphJob, regions,
-                new PrintStream(err, true, StandardCharsets.UTF_8));
+        PipelineCommand command = new PipelineCommand(job, enrichMusicJob, enrichBooksJob, stub, enrichOsmJob,
+                buildGraphJob, regions, new PrintStream(err, true, StandardCharsets.UTF_8));
 
         command.run(new DefaultApplicationArguments("enrich"));
 
@@ -322,8 +429,8 @@ class PipelineCommandIT extends PostgresTestBase {
     void enrichAcceptDropIsPassedToTheJob() {
         EnrichJob stub = Mockito.mock(EnrichJob.class);
         Mockito.when(stub.run(true)).thenReturn(new EnrichResult(2L, true, List.of(), RunCounts.ZERO));
-        PipelineCommand command = new PipelineCommand(job, enrichMusicJob, stub, enrichOsmJob, buildGraphJob, regions,
-                new PrintStream(err, true, StandardCharsets.UTF_8));
+        PipelineCommand command = new PipelineCommand(job, enrichMusicJob, enrichBooksJob, stub, enrichOsmJob,
+                buildGraphJob, regions, new PrintStream(err, true, StandardCharsets.UTF_8));
 
         command.run(new DefaultApplicationArguments("enrich", "--accept-drop"));
 
@@ -334,8 +441,8 @@ class PipelineCommandIT extends PostgresTestBase {
     void enrichFailureExitsOne() {
         EnrichJob stub = Mockito.mock(EnrichJob.class);
         Mockito.when(stub.run(false)).thenThrow(new IllegalStateException("boom"));
-        PipelineCommand command = new PipelineCommand(job, enrichMusicJob, stub, enrichOsmJob, buildGraphJob, regions,
-                new PrintStream(err, true, StandardCharsets.UTF_8));
+        PipelineCommand command = new PipelineCommand(job, enrichMusicJob, enrichBooksJob, stub, enrichOsmJob,
+                buildGraphJob, regions, new PrintStream(err, true, StandardCharsets.UTF_8));
 
         command.run(new DefaultApplicationArguments("enrich"));
 
@@ -346,8 +453,8 @@ class PipelineCommandIT extends PostgresTestBase {
     @Test
     void ingestRejectsAcceptDrop() {
         IngestRegionJob stub = Mockito.mock(IngestRegionJob.class);
-        PipelineCommand command = new PipelineCommand(stub, enrichMusicJob, enrichJob, enrichOsmJob, buildGraphJob, regions,
-                new PrintStream(err, true, StandardCharsets.UTF_8));
+        PipelineCommand command = new PipelineCommand(stub, enrichMusicJob, enrichBooksJob, enrichJob, enrichOsmJob,
+                buildGraphJob, regions, new PrintStream(err, true, StandardCharsets.UTF_8));
 
         command.run(new DefaultApplicationArguments("ingest", "--region=x", "--accept-drop"));
 
@@ -359,8 +466,8 @@ class PipelineCommandIT extends PostgresTestBase {
     @Test
     void enrichRejectsRegion() {
         EnrichJob stub = Mockito.mock(EnrichJob.class);
-        PipelineCommand command = new PipelineCommand(job, enrichMusicJob, stub, enrichOsmJob, buildGraphJob, regions,
-                new PrintStream(err, true, StandardCharsets.UTF_8));
+        PipelineCommand command = new PipelineCommand(job, enrichMusicJob, enrichBooksJob, stub, enrichOsmJob,
+                buildGraphJob, regions, new PrintStream(err, true, StandardCharsets.UTF_8));
 
         command.run(new DefaultApplicationArguments("enrich", "--region=x"));
 
@@ -371,7 +478,7 @@ class PipelineCommandIT extends PostgresTestBase {
 
     /** A command whose enrich-osm job is a mock, so that no test here can start a download. */
     private PipelineCommand commandWith(EnrichOsmJob stub) {
-        return new PipelineCommand(job, enrichMusicJob, enrichJob, stub, buildGraphJob, regions,
+        return new PipelineCommand(job, enrichMusicJob, enrichBooksJob, enrichJob, stub, buildGraphJob, regions,
                 new PrintStream(err, true, StandardCharsets.UTF_8));
     }
 

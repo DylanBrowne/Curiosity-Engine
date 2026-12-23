@@ -34,6 +34,8 @@ public class StagingFixtures {
         jdbc.sql("delete from staging.osm_extract").update();
         jdbc.sql("delete from curated.edge").update();
         jdbc.sql("delete from curated.item").update();
+        jdbc.sql("delete from staging.book_link").update(); // references staging.book
+        jdbc.sql("delete from staging.book").update();
         jdbc.sql("delete from staging.place_link").update();
         jdbc.sql("delete from staging.place").update();
         jdbc.sql("delete from staging.topic").update();
@@ -57,6 +59,24 @@ public class StagingFixtures {
                 insert into staging.topic (qid, label, label_lang, instance_of, source_run_id)
                 values (:q, :l, 'en', array['Q2'], :r)
                 """).param("q", qid).param("l", "Topic " + qid).param("r", runId).update();
+    }
+
+    /** Stages a topic that is a human, by Wikidata's P31. */
+    public void person(String qid, long runId) {
+        topic(qid, runId);
+        jdbc.sql("update staging.topic set instance_of = array['Q5'] where qid = :q").param("q", qid).update();
+    }
+
+    /** Stages an ID that Wikidata gives a staged place in another catalog. */
+    public void placeExternalId(String qid, String property, String value) {
+        jdbc.sql("insert into staging.place_external_id (qid, property, value) values (:q, :p, :v)")
+                .param("q", qid).param("p", property).param("v", value).update();
+    }
+
+    /** Same as {@link #placeExternalId}, for a staged topic. */
+    public void topicExternalId(String qid, String property, String value) {
+        jdbc.sql("insert into staging.topic_external_id (qid, property, value) values (:q, :p, :v)")
+                .param("q", qid).param("p", property).param("v", value).update();
     }
 
     public void link(String src, String property, String dst) {

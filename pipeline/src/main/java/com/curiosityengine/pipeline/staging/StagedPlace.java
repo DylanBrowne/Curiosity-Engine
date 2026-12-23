@@ -12,7 +12,7 @@ import java.util.List;
  *                   the number), without duplicates
  * @param imageFile  Commons file name from Wikidata P18, without the {@code File:} prefix
  * @param links      statements to other items for the whitelisted properties, without self-links or duplicates
- * @param externalIds the place's IDs in other catalogs (MusicBrainz, Songkick), without duplicates
+ * @param externalIds the place's IDs in other catalogs (MusicBrainz, Open Library), without duplicates
  */
 public record StagedPlace(
         String qid,

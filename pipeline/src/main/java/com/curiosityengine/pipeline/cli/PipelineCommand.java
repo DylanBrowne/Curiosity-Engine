@@ -1,5 +1,6 @@
 package com.curiosityengine.pipeline.cli;
 
+import com.curiosityengine.pipeline.books.EnrichBooksJob;
 import com.curiosityengine.pipeline.enrich.EnrichJob;
 import com.curiosityengine.pipeline.enrich.EnrichResult;
 import com.curiosityengine.pipeline.graph.BuildGraphJob;
@@ -24,12 +25,15 @@ import org.springframework.stereotype.Component;
 
 /**
  * The single command-line entry point: {@code ingest --region=<code>},
- * {@code enrich-music --region=<code> [--accept-drop]}, {@code enrich [--accept-drop]},
- * {@code enrich-osm --region=<code> [--accept-drop]} and {@code build-graph [--accept-drop]}. It routes on the one non-option argument,
- * so adding a command means adding a case to {@link #run}.
+ * {@code enrich-music --region=<code> [--accept-drop]},
+ * {@code enrich-books --region=<code> [--accept-drop]}, {@code enrich [--accept-drop]},
+ * {@code enrich-osm --region=<code> [--accept-drop]} and {@code build-graph [--accept-drop]}, listed in
+ * the order they are run. It routes on the one non-option argument, so adding a command means adding a
+ * case to {@link #run}.
  *
- * <p>Exit codes: 0 success, 1 the run failed (including an enrichment or build blocked by a quality check), 2 bad arguments (nothing was run). Distinct codes let
- * a scheduler tell "fix the command" apart from "retry later".
+ * <p>Exit codes: 0 success, 1 the run failed (including an enrichment or build blocked by a quality
+ * check), 2 bad arguments (nothing was run). Distinct codes let a scheduler tell "fix the command" apart
+ * from "retry later".
  */
 @Component
 @ConditionalOnProperty(name = "curiosity.cli.enabled", havingValue = "true", matchIfMissing = true)
@@ -39,11 +43,13 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
     static final int RUN_FAILED = 1;
     static final int BAD_ARGUMENTS = 2;
     private static final String USAGE = "Usage: ingest --region=<code> "
-            + "| enrich-music --region=<code> [--accept-drop] | enrich [--accept-drop] "
+            + "| enrich-music --region=<code> [--accept-drop] | enrich-books --region=<code> [--accept-drop] "
+            + "| enrich [--accept-drop] "
             + "| enrich-osm --region=<code> [--accept-drop] | build-graph [--accept-drop]";
 
     private final IngestRegionJob ingestJob;
     private final EnrichMusicJob enrichMusicJob;
+    private final EnrichBooksJob enrichBooksJob;
     private final EnrichJob enrichJob;
     private final EnrichOsmJob enrichOsmJob;
     private final BuildGraphJob buildGraphJob;
@@ -52,15 +58,17 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
     private int exitCode = OK;
 
     @Autowired
-    public PipelineCommand(IngestRegionJob ingestJob, EnrichMusicJob enrichMusicJob, EnrichJob enrichJob,
-            EnrichOsmJob enrichOsmJob, BuildGraphJob buildGraphJob, RegionCatalog regions) {
-        this(ingestJob, enrichMusicJob, enrichJob, enrichOsmJob, buildGraphJob, regions, System.err);
+    public PipelineCommand(IngestRegionJob ingestJob, EnrichMusicJob enrichMusicJob, EnrichBooksJob enrichBooksJob,
+            EnrichJob enrichJob, EnrichOsmJob enrichOsmJob, BuildGraphJob buildGraphJob, RegionCatalog regions) {
+        this(ingestJob, enrichMusicJob, enrichBooksJob, enrichJob, enrichOsmJob, buildGraphJob, regions, System.err);
     }
 
-    PipelineCommand(IngestRegionJob ingestJob, EnrichMusicJob enrichMusicJob, EnrichJob enrichJob,
-            EnrichOsmJob enrichOsmJob, BuildGraphJob buildGraphJob, RegionCatalog regions, PrintStream err) {
+    PipelineCommand(IngestRegionJob ingestJob, EnrichMusicJob enrichMusicJob, EnrichBooksJob enrichBooksJob,
+            EnrichJob enrichJob, EnrichOsmJob enrichOsmJob, BuildGraphJob buildGraphJob, RegionCatalog regions,
+            PrintStream err) {
         this.ingestJob = ingestJob;
         this.enrichMusicJob = enrichMusicJob;
+        this.enrichBooksJob = enrichBooksJob;
         this.enrichJob = enrichJob;
         this.enrichOsmJob = enrichOsmJob;
         this.buildGraphJob = buildGraphJob;
@@ -75,6 +83,7 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
         switch (command) {
             case "ingest" -> ingest(args);
             case "enrich-music" -> enrichMusic(args);
+            case "enrich-books" -> enrichBooks(args);
             case "enrich" -> enrich(args);
             case "enrich-osm" -> enrichOsm(args);
             case "build-graph" -> buildGraph(args);
@@ -122,6 +131,39 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
         } catch (RuntimeException failed) {
             // Details and the run id are in the log and ops.pipeline_runs.
             err.println("Enrich-music failed: " + failed);
+            exitCode = RUN_FAILED;
+        }
+    }
+
+    private void enrichBooks(ApplicationArguments args) {
+        if (!takesOnly(args, "region", "accept-drop")) {
+            return;
+        }
+        Boolean acceptDrop = parseAcceptDrop(args);
+        if (acceptDrop == null) {
+            return;
+        }
+        Region region = parseRegion(args);
+        if (region == null) {
+            return;
+        }
+        try {
+            region.requiredOpenLibraryPlaceSuffix(); // here, so that it counts as a bad argument, not a failed run
+        } catch (IllegalArgumentException noSuffix) {
+            badArguments(noSuffix.getMessage());
+            return;
+        }
+        try {
+            EnrichResult result = enrichBooksJob.run(region.code(), acceptDrop);
+            if (result.written()) {
+                exitCode = OK;
+            } else {
+                err.println("Books not written; blocked by: " + failedChecks(result.checks()));
+                exitCode = RUN_FAILED;
+            }
+        } catch (RuntimeException failed) {
+            // Details and the run id are in the log and ops.pipeline_runs.
+            err.println("Enrich-books failed: " + failed);
             exitCode = RUN_FAILED;
         }
     }

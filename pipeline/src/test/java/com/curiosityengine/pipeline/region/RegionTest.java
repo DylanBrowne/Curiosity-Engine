@@ -26,4 +26,22 @@ class RegionTest {
                 .hasMessageContaining("nowhere")
                 .hasMessageContaining("osm-extract-url");
     }
+
+    @Test
+    void requiredOpenLibraryPlaceSuffixReturnsTheConfiguredSuffix() {
+        assertThat(new Region("somewhere", "Somewhere", BOUNDS, 1, null, "(wash.)").requiredOpenLibraryPlaceSuffix())
+                .isEqualTo("(wash.)");
+    }
+
+    /** A setting without a value arrives as an empty text, not as null. */
+    @Test
+    void requiredOpenLibraryPlaceSuffixRejectsAMissingOrBlankOne() {
+        for (String suffix : new String[] {null, "", "  "}) {
+            Region region = new Region("nowhere", "Nowhere", BOUNDS, 1, null, suffix);
+
+            assertThatThrownBy(region::requiredOpenLibraryPlaceSuffix).as("suffix '%s'", suffix)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("curiosity.regions.nowhere.open-library-place-suffix");
+        }
+    }
 }

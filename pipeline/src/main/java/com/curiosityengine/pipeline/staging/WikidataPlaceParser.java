@@ -40,9 +40,9 @@ import tools.jackson.databind.ObjectMapper;
  *       without duplicates. For each, the preferred-rank values if there are any, else the normal-rank
  *       ones. A value must be a string holding a positive number of at most 18 digits, with no leading
  *       zero or spaces; anything else is skipped with a warning.
- *   <li>External IDs: MusicBrainz place (P1004) and area (P982), each a lowercase UUID, and Songkick
- *       venue (P3847), without spaces. Same rank rule, without duplicates; other values are skipped
- *       with a warning.
+ *   <li>External IDs: MusicBrainz place (P1004) and area (P982), each a lowercase UUID, and Open
+ *       Library subject (P3847), without spaces, such as "place:seattle_(wash.)". Same rank rule,
+ *       without duplicates; other values are skipped with a warning.
  *   <li>Links: for each property in {@link LinkProperties#EDGE_TYPES}, the item values of the
  *       preferred-rank statements if there are any, else of the normal-rank ones (the rule behind
  *       SPARQL's {@code wdt:}, which drops historical values). {@code somevalue}/{@code novalue},

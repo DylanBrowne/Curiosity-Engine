@@ -27,4 +27,19 @@ public record Region(String code, String displayName, BoundingBox bounds, double
         }
         return osmExtractUrl;
     }
+
+    /**
+     * The place suffix, for work that cannot be done without one.
+     *
+     * @throws IllegalArgumentException if the region has none, or a blank one, which is what a setting without a
+     *                                  value gives; the message names the missing setting
+     */
+    public String requiredOpenLibraryPlaceSuffix() {
+        if (openLibraryPlaceSuffix == null || openLibraryPlaceSuffix.isBlank()) {
+            throw new IllegalArgumentException(
+                    ("Region '%1$s' has no Open Library place suffix. "
+                            + "Set curiosity.regions.%1$s.open-library-place-suffix").formatted(code));
+        }
+        return openLibraryPlaceSuffix;
+    }
 }
