@@ -152,7 +152,7 @@ class MusicLayerBuilderIT extends PostgresTestBase {
         assertThat(rows("select qid || ' ' || text from curated.music_moment")).containsExactly("Q1 Changed.");
         assertThat(rows("select qid || ' ' || ended_on from curated.venue_end")).containsExactly("Q1 1968-08");
         assertThat(rows("select qid || ' ' || text from curated.place_hook")).containsExactly("Q1 Changed.");
-        assertThat(stats.reasons()).isEqualTo(new ReasonStats(1, 1));
+        assertThat(stats.reasons()).isEqualTo(new ReasonStats(1, 1, 0, 0));
     }
 
     @Test
@@ -166,7 +166,7 @@ class MusicLayerBuilderIT extends PostgresTestBase {
         assertThat(rows("select qid from curated.venue_end")).isEmpty();
         assertThat(rows("select qid from curated.place_hook")).isEmpty();
         assertThat(stats.edgesByType()).isEmpty();
-        assertThat(stats.reasons()).isEqualTo(new ReasonStats(0, 0));
+        assertThat(stats.reasons()).isEqualTo(new ReasonStats(0, 0, 0, 0));
     }
 
     @Test

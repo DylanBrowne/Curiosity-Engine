@@ -258,6 +258,15 @@ class BuildGraphJobIT extends PostgresTestBase {
         fixtures.moment("Q5000", 1, "release", "mbid-a", null, ingestRun);
         fixtures.moment("Q5000", 2, "session", "mbid-b", null, ingestRun);
         fixtures.moment("Q5001", 1, "event", null, null, ingestRun);
+        fixtures.topic("Q6001", ingestRun);
+        fixtures.topic("Q6002", ingestRun); // a topic without books
+        fixtures.link("Q5000", "P84", "Q6001");
+        fixtures.link("Q5000", "P149", "Q6002");
+        fixtures.book("OL1W", ingestRun);
+        fixtures.book("OL2W", ingestRun);
+        fixtures.bookLink("Q5002", "OL1W", "about_place", 1);
+        fixtures.bookLink("Q5002", "OL2W", "about_place", 2); // a place with two books counts once
+        fixtures.bookLink("Q6001", "OL2W", "written_by", 1);
 
         BuildResult result = job.run(false);
 
@@ -267,7 +276,8 @@ class BuildGraphJobIT extends PostgresTestBase {
                 where run_id = :r and check_name = 'reasons_coverage'
                 """).param("r", result.runId()).query().singleRow())
                 .containsEntry("severity", "INFO").containsEntry("passed", true)
-                .containsEntry("detail", "places: moments=2/4 (50.0%) hook=2/4 (50.0%) (music=2)");
+                .containsEntry("detail", "places: moments=2/4 (50.0%) hook=2/4 (50.0%) (music=2) books=1/4 (25.0%);"
+                        + " topics: books=1/2 (50.0%)");
     }
 
     @Test
@@ -303,6 +313,43 @@ class BuildGraphJobIT extends PostgresTestBase {
 
         assertThat(blocked.promoted()).isFalse();
         assertThat(curatedOsmRows()).isEqualTo(before);
+    }
+
+    @Test
+    void blockedBuildKeepsTheMusicAndBookLayers() {
+        places(10);
+        fixtures.topic("Q6001", ingestRun);
+        fixtures.artistMoment("Q5000", "Q6001", ingestRun);
+        fixtures.venueEnd("Q5000", "1968", ingestRun);
+        fixtures.book("OL1W", ingestRun);
+        fixtures.bookLink("Q5000", "OL1W", "about_place", 1);
+        job.run(false);
+        List<String> before = curatedMusicAndBookRows();
+        assertThat(before).as("a moment, a closing date, a hook, an edge, a book and its link").hasSize(6);
+
+        for (int i = 0; i < 3; i++) {
+            fixtures.retire("Q" + (5000 + i));
+        }
+        jdbc.sql("update staging.music_moment set text = 'Changed.'").update();
+        jdbc.sql("update staging.venue_end set ended_on = '1968-08'").update();
+        jdbc.sql("update staging.book set title = 'Changed'").update();
+        fixtures.bookLink("Q5005", "OL1W", "about_place", 1);
+        BuildResult blocked = job.run(false);
+
+        assertThat(blocked.promoted()).isFalse();
+        assertThat(curatedMusicAndBookRows()).isEqualTo(before);
+    }
+
+    private List<String> curatedMusicAndBookRows() {
+        return jdbc.sql("""
+                select m::text from curated.music_moment m
+                union all select v::text from curated.venue_end v
+                union all select h::text from curated.place_hook h
+                union all select e::text from curated.edge e where e.edge_type = 'recorded_here'
+                union all select b::text from curated.book b
+                union all select l::text from curated.book_link l
+                order by 1
+                """).query(String.class).list();
     }
 
     @Test

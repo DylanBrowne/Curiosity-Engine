@@ -48,7 +48,7 @@ class HookBuilderIT extends PostgresTestBase {
         assertThat(hooks()).containsExactly(
                 "Q1|music|Moment 2 of Q1.|https://musicbrainz.org/session/Q1-2|CC0-1.0",
                 "Q2|music|Moment 2 of Q2.|https://musicbrainz.org/release/Q2-2|CC0-1.0");
-        assertThat(stats).isEqualTo(new ReasonStats(2, 2));
+        assertThat(stats).isEqualTo(new ReasonStats(2, 2, 0, 0));
     }
 
     @Test
@@ -65,7 +65,7 @@ class HookBuilderIT extends PostgresTestBase {
         assertThat(hooks()).containsExactly(
                 "Q1|music|Moment 1 of Q1.|https://musicbrainz.org/release/Q1-1|CC0-1.0",
                 "Q2|music|Moment 1 of Q2.|https://musicbrainz.org/event/Q2-1|CC0-1.0");
-        assertThat(stats).isEqualTo(new ReasonStats(2, 2));
+        assertThat(stats).isEqualTo(new ReasonStats(2, 2, 0, 0));
     }
 
     @Test
@@ -78,7 +78,20 @@ class HookBuilderIT extends PostgresTestBase {
         ReasonStats stats = rebuild();
 
         assertThat(rows("select qid from curated.place_hook")).containsExactly("Q1");
-        assertThat(stats).isEqualTo(new ReasonStats(1, 1));
+        assertThat(stats).isEqualTo(new ReasonStats(1, 1, 0, 0));
+    }
+
+    @Test
+    void booksNeverBecomeAHook() {
+        place("Q1"); // a town with books and no music
+        fixtures.book("OL1W", runId);
+        fixtures.bookLink("Q1", "OL1W", "about_place", 1);
+
+        ReasonStats stats = rebuild();
+
+        assertThat(rows("select qid from curated.book_link")).containsExactly("Q1");
+        assertThat(rows("select qid from curated.place_hook")).isEmpty();
+        assertThat(stats).isEqualTo(new ReasonStats(0, 0, 1, 0));
     }
 
     @Test

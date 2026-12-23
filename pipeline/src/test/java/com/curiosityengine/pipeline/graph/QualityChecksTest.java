@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class QualityChecksTest {
 
     private static final OsmStats NO_OSM = new OsmStats(0, 0, 0);
-    private static final ReasonStats NO_REASONS = new ReasonStats(0, 0);
+    private static final ReasonStats NO_REASONS = new ReasonStats(0, 0, 0, 0);
 
     /** The default allow-list (PD, CC0, CC BY, CC BY-SA, ported versions included). */
     private final LicensePolicy policy = new LicensePolicy(new EnrichProperties(800, List.of(
@@ -146,14 +146,15 @@ class QualityChecksTest {
 
     @Test
     void reasonsCoverageReportsShares() {
-        GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, new ReasonStats(3, 2));
+        GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, new ReasonStats(3, 2, 4, 1));
 
         QualityCheckResult result = QualityChecks.reasonsCoverage(stats);
 
         assertThat(result.name()).isEqualTo("reasons_coverage");
         assertThat(result.severity()).isEqualTo(Severity.INFO);
         assertThat(result.passed()).isTrue();
-        assertThat(result.detail()).isEqualTo("places: moments=3/8 (37.5%) hook=2/8 (25.0%) (music=2)");
+        assertThat(result.detail()).isEqualTo(
+                "places: moments=3/8 (37.5%) hook=2/8 (25.0%) (music=2) books=4/8 (50.0%); topics: books=1/4 (25.0%)");
     }
 
     @Test
@@ -163,6 +164,7 @@ class QualityChecksTest {
         QualityCheckResult result = QualityChecks.reasonsCoverage(stats);
 
         assertThat(result.passed()).isTrue();
-        assertThat(result.detail()).isEqualTo("places: moments=0/0 (n/a) hook=0/0 (n/a) (music=0)");
+        assertThat(result.detail()).isEqualTo(
+                "places: moments=0/0 (n/a) hook=0/0 (n/a) (music=0) books=0/0 (n/a); topics: books=0/0 (n/a)");
     }
 }

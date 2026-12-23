@@ -120,13 +120,18 @@ public class QualityChecks {
         return new QualityCheckResult(OSM_COVERAGE, Severity.INFO, true, detail);
     }
 
-    /** Informational: the share of places with a music moment and with a main hook. All hooks are from music so far. */
+    /**
+     * Informational: the share of places with a music moment, with a main hook and with books, and of topics with books.
+     * All hooks are from music so far.
+     */
     static QualityCheckResult reasonsCoverage(GraphStats stats) {
         ReasonStats reasons = stats.reasons();
-        String detail = "places: moments=%s hook=%s (music=%d)".formatted(
+        String detail = "places: moments=%s hook=%s (music=%d) books=%s; topics: books=%s".formatted(
                 share(reasons.placesWithMoments(), stats.places()),
                 share(reasons.musicHooks(), stats.places()),
-                reasons.musicHooks());
+                reasons.musicHooks(),
+                share(reasons.placesWithBooks(), stats.places()),
+                share(reasons.topicsWithBooks(), stats.topics()));
         return new QualityCheckResult(REASONS_COVERAGE, Severity.INFO, true, detail);
     }
 

@@ -36,7 +36,8 @@ class MusicLayerBuilder {
 
     /**
      * An item can also be a topic that used to be a place, and staging may still have its moments, so the kind is
-     * checked too. An artist who is not in the graph keeps the name, but loses the ID that a reader would follow.
+     * checked too. An artist who is not in the graph keeps the name and the MusicBrainz ID, but loses the Wikidata ID
+     * ({@code artist_qid}) that a reader would follow.
      */
     private void insertMoments() {
         jdbc.sql("""

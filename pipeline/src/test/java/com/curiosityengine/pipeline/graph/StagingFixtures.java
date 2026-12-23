@@ -18,10 +18,12 @@ public class StagingFixtures {
     }
 
     public void clearAll() {
-        // Curated hooks, music, enrichment and OpenStreetMap links first: they reference curated.item.
+        // Curated hooks, music, books, enrichment and OpenStreetMap links first: they reference curated.item.
         jdbc.sql("delete from curated.place_hook").update();
         jdbc.sql("delete from curated.music_moment").update();
         jdbc.sql("delete from curated.venue_end").update();
+        jdbc.sql("delete from curated.book_link").update(); // references curated.book
+        jdbc.sql("delete from curated.book").update();
         jdbc.sql("delete from curated.osm_link").update(); // also references curated.osm_feature
         jdbc.sql("delete from curated.osm_feature").update();
         jdbc.sql("delete from curated.osm_extract").update();
@@ -114,6 +116,25 @@ public class StagingFixtures {
         jdbc.sql("insert into staging.venue_end (qid, ended_on, source_url, source_run_id) values (:q, :on, :url, :r)")
                 .param("q", qid).param("on", endedOn).param("url", "https://musicbrainz.org/place/" + qid)
                 .param("r", runId).update();
+    }
+
+    /** Stages an invented book from 1950, titled {@code "Book " + workKey}. */
+    public void book(String workKey, long runId) {
+        jdbc.sql("""
+                insert into staging.book (work_key, title, authors, first_publish_year, source_url, source_run_id)
+                values (:w, :t, array[:a], 1950, :url, :r)
+                """).param("w", workKey).param("t", "Book " + workKey).param("a", "Author of " + workKey)
+                .param("url", "https://openlibrary.org/works/" + workKey).param("r", runId).update();
+    }
+
+    /**
+     * Stages that a book, staged with {@link #book}, belongs to an item.
+     *
+     * @param relation {@code about_place} or {@code written_by}
+     */
+    public void bookLink(String qid, String workKey, String relation, int position) {
+        jdbc.sql("insert into staging.book_link (qid, work_key, relation, position) values (:q, :w, :rel, :pos)")
+                .param("q", qid).param("w", workKey).param("rel", relation).param("pos", position).update();
     }
 
     /** Stages Wikidata's claim that {@code featureId}, such as {@code w123}, is the place on OpenStreetMap. */

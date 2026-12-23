@@ -12,7 +12,8 @@ import org.springframework.stereotype.Component;
  * Rebuilds the {@code curated} schema from {@code staging}, entirely in SQL: every step is one
  * set-based {@code insert ... select}, so no rows travel through Java. The OpenStreetMap layer has a
  * license of its own, so {@link OsmLayerBuilder} builds it and nothing here reads it (ADR 0004).
- * {@link MusicLayerBuilder} adds what MusicBrainz knows, and {@link HookBuilder} each place's main hook.
+ * {@link MusicLayerBuilder} adds what MusicBrainz knows, {@link BookLayerBuilder} the books, and {@link HookBuilder}
+ * each place's main hook.
  *
  * <p>{@link #rebuild} deliberately opens no transaction. It deletes the old graph and inserts the
  * new one, and those two halves only make sense together: the caller wraps them in one
@@ -26,14 +27,16 @@ public class GraphBuilder {
     private final GraphProperties props;
     private final OsmLayerBuilder osmLayer;
     private final MusicLayerBuilder musicLayer;
+    private final BookLayerBuilder bookLayer;
     private final HookBuilder hooks;
 
     public GraphBuilder(JdbcClient jdbc, GraphProperties props, OsmLayerBuilder osmLayer,
-            MusicLayerBuilder musicLayer, HookBuilder hooks) {
+            MusicLayerBuilder musicLayer, BookLayerBuilder bookLayer, HookBuilder hooks) {
         this.jdbc = jdbc;
         this.props = props;
         this.osmLayer = osmLayer;
         this.musicLayer = musicLayer;
+        this.bookLayer = bookLayer;
         this.hooks = hooks;
     }
 
@@ -49,6 +52,7 @@ public class GraphBuilder {
         // Everything that references items goes before them.
         hooks.clear();
         musicLayer.clear();
+        bookLayer.clear();
         osmLayer.clear();
         jdbc.sql("delete from curated.item_summary").update();
         jdbc.sql("delete from curated.item_image").update();
@@ -63,6 +67,7 @@ public class GraphBuilder {
         insertNearbyEdges();
         OsmStats osm = osmLayer.rebuild();
         musicLayer.rebuild();
+        bookLayer.rebuild();
         hooks.rebuild(); // last: it chooses from what the others wrote
         return stats(osm);
     }
@@ -184,7 +189,11 @@ public class GraphBuilder {
                 """).query().singleRow();
         var reasons = jdbc.sql("""
                 select (select count(distinct qid) from curated.music_moment) as places_with_moments,
-                       (select count(*) from curated.place_hook where kind = 'music') as music_hooks
+                       (select count(*) from curated.place_hook where kind = 'music') as music_hooks,
+                       (select count(distinct qid) from curated.book_link where relation = 'about_place')
+                           as places_with_books,
+                       (select count(distinct qid) from curated.book_link where relation = 'written_by')
+                           as topics_with_books
                 """).query().singleRow();
         return new GraphStats(
                 intOf(counts, "places"),
@@ -199,7 +208,8 @@ public class GraphBuilder {
                 intOf(enrichment, "topics_with_summary"),
                 intOf(enrichment, "topics_with_image"),
                 osm,
-                new ReasonStats(intOf(reasons, "places_with_moments"), intOf(reasons, "music_hooks")));
+                new ReasonStats(intOf(reasons, "places_with_moments"), intOf(reasons, "music_hooks"),
+                        intOf(reasons, "places_with_books"), intOf(reasons, "topics_with_books")));
     }
 
     private static int intOf(Map<String, Object> row, String column) {
