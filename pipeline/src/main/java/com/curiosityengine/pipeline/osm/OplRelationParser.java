@@ -63,7 +63,11 @@ class OplRelationParser {
         properties.put("@id", id);
         properties.put("@version", Integer.parseInt(fields.get('v')));
         properties.put("@timestamp", time.isEmpty() ? 0 : Instant.parse(time).getEpochSecond());
-        tags(fields.get('T')).forEach(properties::put);
+        // osmium export drops a tag that is named like one of its own fields, such as "@id". Doing the same
+        // here keeps the tag from replacing the field.
+        Map<String, String> tags = tags(fields.get('T'));
+        tags.keySet().removeIf(properties::has);
+        tags.forEach(properties::put);
         return mapper.writeValueAsString(feature);
     }
 

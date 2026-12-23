@@ -3,7 +3,10 @@ package com.curiosityengine.pipeline.osm;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 class OplRelationParserTest {
@@ -33,6 +36,22 @@ class OplRelationParserTest {
                 + "\"@type\":\"relation\",\"@id\":5,\"@version\":2,\"@timestamp\":1577836800,"
                 + "\"waterway\":\"stream\",\"name\":\"Invented Creek\"}}");
         assertThat(new GeoJsonLineParser(JsonMapper.builder().build()).parse(feature.payload())).isEqualTo(feature);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"type=way", "id=9", "version=9", "timestamp=9"})
+    void tagNamedLikeAnOsmiumAttributeIsDropped(String tag) {
+        OsmFeature feature = parser.parse(
+                "r5 v2 dV c0 t2020-01-01T00:00:00Z i0 u Tname=Invented,%40%" + tag + ",waterway=stream Mw1@");
+
+        assertThat(feature.featureId()).isEqualTo("r5");
+        assertThat(feature.type()).isEqualTo(OsmType.RELATION);
+        assertThat(feature.osmId()).isEqualTo(5);
+        assertThat(feature.version()).isEqualTo(2);
+        assertThat(feature.tags()).isEqualTo(Map.of("name", "Invented", "waterway", "stream"));
+        assertThat(feature.payload()).isEqualTo("{\"type\":\"Feature\",\"geometry\":null,\"properties\":{"
+                + "\"@type\":\"relation\",\"@id\":5,\"@version\":2,\"@timestamp\":1577836800,"
+                + "\"name\":\"Invented\",\"waterway\":\"stream\"}}");
     }
 
     @Test

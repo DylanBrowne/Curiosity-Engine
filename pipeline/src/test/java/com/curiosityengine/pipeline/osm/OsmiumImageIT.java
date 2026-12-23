@@ -72,6 +72,19 @@ class OsmiumImageIT {
         assertThat(lines(runDir, FilterFiles.SNAPSHOT)).containsExactly("2026-12-21T21:22:51Z");
     }
 
+    /** GeoJsonLineParser relies on this, because it could not tell such a tag from osmium's own field. */
+    @Test
+    void tagsNamedLikeOsmiumsOwnFieldsAreNotExported() throws Exception {
+        String runDir = runDir("odd-tags", "\"@type\":\"node\",\"@id\":7,\n", "r999 v\n");
+
+        succeed("filter-extract", EXTRACT, runDir);
+
+        assertThat(lines(runDir, FilterFiles.FEATURES)).containsExactly(
+                "{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[-122.33,47.62]},"
+                        + "\"properties\":{\"@type\":\"node\",\"@id\":7,\"@version\":1,\"@timestamp\":1767225600,"
+                        + "\"name\":\"Odd tags\"}}");
+    }
+
     @Test
     void noMatchesIsNotAnError() throws Exception {
         String runDir = runDir("no-matches", "\"@type\":\"way\",\"@id\":999,\n", "r999 v\n");
