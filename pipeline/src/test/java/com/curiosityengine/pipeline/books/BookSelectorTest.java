@@ -2,6 +2,7 @@ package com.curiosityengine.pipeline.books;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -81,8 +82,14 @@ class BookSelectorTest {
                 .mapToObj(i -> book("OL" + i + "W", 10 - i, "Book " + i, "A. Writer"))
                 .toList();
 
-        assertThat(selector.forTown(books, SUFFIX)).isEqualTo(books.subList(0, 5));
-        assertThat(selector.forPerson(books)).isEqualTo(books.subList(0, 3));
+        // What is left out must not take up one of the places.
+        List<Book> town = new ArrayList<>(books);
+        town.add(book("OL8W", 100, "[Relief of a claimant.]", "A. Writer"));
+        List<Book> person = new ArrayList<>(books);
+        person.add(books.getFirst());
+
+        assertThat(selector.forTown(town, SUFFIX)).isEqualTo(books.subList(0, 5));
+        assertThat(selector.forPerson(person)).isEqualTo(books.subList(0, 3));
     }
 
     private static Book book(String workKey, int editions, String title, String... authors) {

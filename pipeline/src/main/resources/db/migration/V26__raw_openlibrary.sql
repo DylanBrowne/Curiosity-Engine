@@ -1,7 +1,8 @@
--- Raw Open Library replies: every state of each list of works we fetched, by place subject or by author.
+-- Raw Open Library search replies: every state of each list of works we fetched, by place subject or by
+-- author.
 -- license 'none-named' means that the source names no license: the Internet Archive says only that it
--- asserts no new rights. Only facts are used (titles, authors, years, edition counts), never
--- descriptions or covers.
+-- asserts no new rights. We ask only for the fields we use (work and author keys, titles,
+-- authors, years, edition counts), never for descriptions or covers.
 -- key is what we asked for: "subject:<subject key>" or "author:<author ID>".
 -- payload_sha256 is taken with object fields sorted. It is not unique: a reply that changes and changes
 -- back gets a row again.

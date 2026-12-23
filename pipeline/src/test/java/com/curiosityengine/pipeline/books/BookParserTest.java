@@ -11,42 +11,34 @@ class BookParserTest {
     private final BookParser parser = new BookParser(JsonMapper.builder().build());
 
     @Test
-    void parsesBothResponseShapes() {
-        String subject = """
-                {"work_count": 2, "works": [
-                  {"key": "/works/OL1W", "title": " Invented Town ", "edition_count": 3, "first_publish_year": 1950,
-                   "cover_id": 7, "authors": [{"name": " A. Writer "}, {"name": "B. Writer"}]},
-                  {"key": "/works/OL2W", "title": "Undated", "authors": [{"name": "A. Writer"}]}]}""";
-        String author = """
+    void parsesTheReply() {
+        String json = """
                 {"numFound": 2, "docs": [
                   {"key": "/works/OL1W", "title": " Invented Town ", "edition_count": 3, "first_publish_year": 1950,
                    "author_name": [" A. Writer ", "B. Writer"]},
                   {"key": "/works/OL2W", "title": "Undated", "author_name": ["A. Writer"]}]}""";
-        List<Book> expected = List.of(
+
+        assertThat(parser.books(json)).containsExactly(
                 new Book("OL1W", "Invented Town", List.of("A. Writer", "B. Writer"), 1950, 3),
                 new Book("OL2W", "Undated", List.of("A. Writer"), null, 0));
-
-        assertThat(parser.subject(subject)).isEqualTo(expected);
-        assertThat(parser.author(author)).isEqualTo(expected);
     }
 
     @Test
     void emptySubjectGivesNoBooks() {
-        assertThat(parser.subject("{\"work_count\": 0, \"works\": []}")).isEmpty();
-        assertThat(parser.author("{\"numFound\": 0, \"docs\": []}")).isEmpty();
+        assertThat(parser.books("{\"numFound\": 0, \"docs\": []}")).isEmpty();
     }
 
     @Test
     void workWithoutTitleOrAuthorIsDropped() {
         String json = """
-                {"works": [
-                  {"key": "/works/OL1W", "authors": [{"name": "A. Writer"}]},
-                  {"key": "/works/OL2W", "title": "  ", "authors": [{"name": "A. Writer"}]},
+                {"docs": [
+                  {"key": "/works/OL1W", "author_name": ["A. Writer"]},
+                  {"key": "/works/OL2W", "title": "  ", "author_name": ["A. Writer"]},
                   {"key": "/works/OL3W", "title": "No authors"},
-                  {"key": "/works/OL4W", "title": "Empty authors", "authors": []},
-                  {"key": "/works/OL5W", "title": "Blank author", "authors": [{"name": " "}, {}]}]}""";
+                  {"key": "/works/OL4W", "title": "Empty authors", "author_name": []},
+                  {"key": "/works/OL5W", "title": "Blank author", "author_name": [" "]}]}""";
 
-        assertThat(parser.subject(json)).isEmpty();
+        assertThat(parser.books(json)).isEmpty();
     }
 
     @Test
@@ -58,18 +50,28 @@ class BookParserTest {
                   {"key": "/works/OL1W/../../x", "title": "Odd", "author_name": ["A. Writer"]},
                   {"key": "OL1W", "title": "Bare", "author_name": ["A. Writer"]}]}""";
 
-        assertThat(parser.author(json)).isEmpty();
+        assertThat(parser.books(json)).isEmpty();
     }
 
     @Test
     void spamAuthorIsIgnored() {
         String json = """
-                {"works": [
+                {"docs": [
                   {"key": "/works/OL1W", "title": "Kept",
-                   "authors": [{"name": "Phone Number List | Databases List"}, {"name": "A. Writer"}]},
+                   "author_name": ["Phone Number List | Databases List", "A. Writer"]},
                   {"key": "/works/OL2W", "title": "Dropped",
-                   "authors": [{"name": "Phone Number List | Databases List"}]}]}""";
+                   "author_name": ["Phone Number List | Databases List"]}]}""";
 
-        assertThat(parser.subject(json)).containsExactly(new Book("OL1W", "Kept", List.of("A. Writer"), null, 0));
+        assertThat(parser.books(json)).containsExactly(new Book("OL1W", "Kept", List.of("A. Writer"), null, 0));
+    }
+
+    @Test
+    void authorListedTwiceIsShownOnce() {
+        String json = """
+                {"docs": [{"key": "/works/OL1W", "title": "Twice",
+                  "author_name": ["A. Writer", "B. Writer", " A. Writer "]}]}""";
+
+        assertThat(parser.books(json))
+                .containsExactly(new Book("OL1W", "Twice", List.of("A. Writer", "B. Writer"), null, 0));
     }
 }

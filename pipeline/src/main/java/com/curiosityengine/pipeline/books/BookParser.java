@@ -24,21 +24,8 @@ class BookParser {
         this.mapper = mapper;
     }
 
-    /** The works of a reply to {@link OpenLibraryClient#subject}. */
-    List<Book> subject(String json) {
-        List<Book> books = new ArrayList<>();
-        for (JsonNode work : mapper.readTree(json).path("works")) {
-            List<String> authors = new ArrayList<>();
-            for (JsonNode author : work.path("authors")) {
-                addName(authors, author.path("name"));
-            }
-            addBook(books, work, authors);
-        }
-        return books;
-    }
-
-    /** The works of a reply to {@link OpenLibraryClient#author}. */
-    List<Book> author(String json) {
+    /** The works of a reply to {@link OpenLibraryClient#subject} or {@link OpenLibraryClient#author}. */
+    List<Book> books(String json) {
         List<Book> books = new ArrayList<>();
         for (JsonNode work : mapper.readTree(json).path("docs")) {
             List<String> authors = new ArrayList<>();
@@ -53,7 +40,8 @@ class BookParser {
     private static void addName(List<String> names, JsonNode node) {
         String name = node.asString("").strip();
         // Spammers have renamed real author records, to "Phone Number List | Databases List" for one.
-        if (!name.isEmpty() && !name.contains("|")) {
+        // Some works also list an author twice.
+        if (!name.isEmpty() && !name.contains("|") && !names.contains(name)) {
             names.add(name);
         }
     }

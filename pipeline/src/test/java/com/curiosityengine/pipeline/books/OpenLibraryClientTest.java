@@ -9,6 +9,7 @@ import com.curiosityengine.pipeline.wikidata.FakeWikidataServer.Response;
 import com.curiosityengine.pipeline.wikidata.HttpProperties;
 import com.curiosityengine.pipeline.wikidata.UpstreamException;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -16,8 +17,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 class OpenLibraryClientTest {
 
-    private static final String SUBJECT_BODY = "{\"work_count\":0,\"works\":[]}";
-    private static final String AUTHOR_BODY = "{\"numFound\":0,\"docs\":[]}";
+    private static final String BODY = "{\"numFound\":0,\"docs\":[]}";
+    private static final String FIELDS = "key,title,author_name,author_key,first_publish_year,edition_count";
 
     private final FakeWikidataServer server = new FakeWikidataServer();
     private final OpenLibraryClient client = new OpenLibraryClient(
@@ -41,44 +42,53 @@ class OpenLibraryClientTest {
 
     @Test
     void subjectRequestAsksForFiftyWorks() {
-        String path = "/subjects/place:port_townsend_(wash.).json";
-        server.on(path, r -> Response.ok(SUBJECT_BODY));
+        server.on("/search.json", r -> Response.ok(BODY));
 
         FetchedJson fetched = client.subject("place:port_townsend_(wash.)");
 
         assertThat(fetched.key()).isEqualTo("subject:place:port_townsend_(wash.)");
-        assertThat(fetched.json()).isEqualTo(SUBJECT_BODY); // as received
-        assertThat(fetched.sourceUrl()).startsWith(server.uri("/subjects/").toString());
+        assertThat(fetched.json()).isEqualTo(BODY); // as received
+        assertThat(fetched.sourceUrl()).startsWith(server.uri("/search.json?q=").toString());
         assertThat(fetched.fetchedAt()).isNotNull();
-        assertThat(server.requestsTo(path)).singleElement().satisfies(request -> {
-            assertThat(request.rawQuery()).isEqualTo("limit=50");
+        assertThat(server.requests()).singleElement().satisfies(request -> {
+            assertThat(request.query()).isEqualTo(Map.of("q", "place_key:\"port_townsend_(wash.)\"",
+                    "fields", FIELDS, "sort", "editions", "limit", "50"));
             assertThat(request.userAgent()).isEqualTo("TestAgent/1.0 (test)");
         });
     }
 
     @Test
     void requestIsEncoded() {
-        server.on("/subjects", r -> Response.ok(SUBJECT_BODY));
+        server.on("/search.json", r -> Response.ok(BODY));
 
-        FetchedJson fetched = client.subject("place:a/b?c#d e_(wash.)");
+        FetchedJson fetched = client.subject("place:o'brien \"a\" & b=c #1 \\");
 
-        assertThat(fetched.sourceUrl()).isEqualTo(
-                server.uri("/subjects/place%3Aa%2Fb%3Fc%23d%20e_%28wash.%29.json?limit=50").toString());
-        assertThat(fetched.key()).isEqualTo("subject:place:a/b?c#d e_(wash.)");
-        assertThat(server.requests()).singleElement().satisfies(request -> {
-            assertThat(request.path()).isEqualTo("/subjects/place:a/b?c#d e_(wash.).json");
-            assertThat(request.rawQuery()).isEqualTo("limit=50");
-        });
+        assertThat(fetched.key()).isEqualTo("subject:place:o'brien \"a\" & b=c #1 \\");
+        assertThat(fetched.sourceUrl()).isEqualTo(server.uri("/search.json?q="
+                + "place_key%3A%22o%27brien%20%5C%22a%5C%22%20%26%20b%3Dc%20%231%20%5C%5C%22"
+                + "&fields=" + FIELDS + "&sort=editions&limit=50").toString());
+        // Quotes and the backslash are escaped, so the whole name stays inside the quoted value.
+        assertThat(server.requests()).singleElement().satisfies(request -> assertThat(request.query())
+                .isEqualTo(Map.of("q", "place_key:\"o'brien \\\"a\\\" & b=c #1 \\\\\"",
+                        "fields", FIELDS, "sort", "editions", "limit", "50")));
+    }
+
+    @Test
+    void keyThatIsNotAPlaceSubjectIsNeverSent() {
+        for (String key : List.of("", "place:", "place:  ", "tacoma", "person:x", "PLACE:x")) {
+            assertThatThrownBy(() -> client.subject(key)).as(key).isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThat(server.requests()).isEmpty();
     }
 
     @Test
     void authorRequestAsksForTheMostPrintedWorks() {
-        server.on("/search.json", r -> Response.ok(AUTHOR_BODY));
+        server.on("/search.json", r -> Response.ok(BODY));
 
         FetchedJson fetched = client.author("OL26459A");
 
         assertThat(fetched.key()).isEqualTo("author:OL26459A");
-        assertThat(fetched.json()).isEqualTo(AUTHOR_BODY);
+        assertThat(fetched.json()).isEqualTo(BODY);
         assertThat(server.requests()).singleElement().satisfies(request -> assertThat(request.rawQuery())
                 .isEqualTo("q=author_key:OL26459A"
                         + "&fields=key,title,author_name,author_key,first_publish_year,edition_count"
@@ -95,8 +105,8 @@ class OpenLibraryClientTest {
 
     @Test
     void answerThatIsNotTheExpectedRecordFails() {
-        for (String body : List.of("<html>maintenance</html>", "{\"error\":\"Invented\"}", "{\"works\":{}}", "[]", "")) {
-            server.on("/subjects", r -> Response.ok(body));
+        for (String body : List.of("<html>maintenance</html>", "{\"error\":\"Invented\"}", "{\"docs\":{}}",
+                "{\"works\":[]}", "[]", "")) {
             server.on("/search.json", r -> Response.ok(body));
 
             assertThatThrownBy(() -> client.subject("place:x"))
@@ -111,9 +121,9 @@ class OpenLibraryClientTest {
     @Test
     void keepsTryingThreeTimes() {
         AtomicInteger calls = new AtomicInteger();
-        server.on("/search.json", r -> calls.incrementAndGet() < 3 ? Response.status(503) : Response.ok(AUTHOR_BODY));
+        server.on("/search.json", r -> calls.incrementAndGet() < 3 ? Response.status(503) : Response.ok(BODY));
 
-        assertThat(client.author("OL1A").json()).isEqualTo(AUTHOR_BODY);
+        assertThat(client.author("OL1A").json()).isEqualTo(BODY);
         assertThat(server.requests()).hasSize(3);
     }
 }
