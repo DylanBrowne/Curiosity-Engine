@@ -14,6 +14,9 @@ import java.util.regex.Pattern;
  * <p>Only text that ends in closing punctuation is a sentence. A line without it at the end is a heading, a list item
  * or a sentence cut in half by the line break. It is left out, and so is the first piece of the next line, which may
  * be the other half.
+ *
+ * <p>Double quotes are paired without nesting: a quotation that has straight quotes inside it is not recognised whole,
+ * and can be split.
  */
 final class SentenceSplitter {
 
@@ -32,13 +35,18 @@ final class SentenceSplitter {
     /** A lone capital, as in "J. D. Howard", or letters with periods between them, as in "U.S" and "A.M.A". */
     private static final Pattern INITIALS = Pattern.compile("\\p{Lu}|(\\p{L}{1,2}\\.)+\\p{L}{1,2}");
 
+    /** Abbreviations that a name or a number follows, so that no sentence ends in one. */
+    private static final Set<String> NEVER_LAST = Set.of(
+            "Mr", "Mrs", "Ms", "Dr", "Prof", "Rev", "Msgr", "Gov", "Sen", "Rep",
+            "Fr", "Hon", "Pres", "Supt", "Gen", "Col", "Maj", "Capt", "Cmdr", "Lt", "Sgt", "Cpl", "Pvt", "Adm", "Brig",
+            "Mt", "v", "vs");
+
+    /** Other abbreviations, which can also be the last word of their sentence. */
     private static final Set<String> ABBREVIATIONS = Set.of(
-            "Mr", "Mrs", "Ms", "Dr", "Prof", "Rev", "Fr", "Hon", "Gov", "Sen", "Rep", "Pres", "Supt",
-            "Gen", "Col", "Maj", "Capt", "Lt", "Sgt", "Cpl", "Pvt", "Adm", "Brig",
-            "St", "Ste", "Mt", "Ft", "Pt", "Ave", "Blvd", "Rd", "Hwy",
+            "St", "Ste", "Ft", "Pt", "Pl", "Rt", "Ave", "Blvd", "Rd", "Hwy", "Pkwy",
             "Jan", "Feb", "Mar", "Apr", "Aug", "Sep", "Sept", "Oct", "Nov", "Dec",
-            "Jr", "Sr", "Inc", "Co", "Corp", "Ltd", "Bros", "No", "Nos", "Vol", "Sec",
-            "b", "c", "ca", "v", "vs", "etc", "est", "approx", "lit");
+            "Jr", "Sr", "Inc", "Co", "Corp", "Ltd", "Bros", "Univ", "Dept", "No", "Nos", "Vol", "Sec",
+            "in", "oz", "b", "c", "ca", "etc", "est", "approx", "lit");
 
     /**
      * Words that a sentence often starts with, and that rarely follow an abbreviation inside one. "A" is not among
@@ -81,7 +89,7 @@ final class SentenceSplitter {
         Matcher end = END.matcher(line);
         int start = 0;
         while (end.find()) {
-            if (!quoted.get(end.end()) && !endsWithAbbreviation(line, end)) {
+            if (!quoted.get(end.end()) && !goesOn(line, end)) {
                 add(pieces, line.substring(start, end.end()));
                 start = end.end();
             }
@@ -117,21 +125,40 @@ final class SentenceSplitter {
         return quoted;
     }
 
-    /** Whether the period found is that of an abbreviation which the sentence goes on after. */
-    private static boolean endsWithAbbreviation(String line, Matcher end) {
-        if (line.charAt(end.start()) != '.') {
+    /** Whether the sentence goes on after the punctuation found. */
+    private static boolean goesOn(String line, Matcher end) {
+        String found = end.group();
+        boolean ellipsis = found.startsWith("…") || found.startsWith("..");
+        // As in "Wait Wait... Don't Tell Me". One that closes a quotation is left to end its sentence.
+        if (ellipsis && found.chars().noneMatch(c -> "\"'”’".indexOf(c) >= 0)) {
+            return !startsSentence(line, end.end());
+        }
+        String word = wordBefore(line, end.start());
+        // A capital before "!" can be part of a name, as in "Impulse! Records".
+        if (found.startsWith("!") && !word.isEmpty() && Character.isUpperCase(word.charAt(0))) {
+            return !startsSentence(line, end.end());
+        }
+        if (ellipsis || !found.startsWith(".")) {
             return false;
         }
-        int from = end.start();
+        if (NEVER_LAST.contains(word)) {
+            return true;
+        }
+        // Other abbreviations can also be the last word of their sentence.
+        return (ABBREVIATIONS.contains(word) || INITIALS.matcher(word).matches()) && !startsSentence(line, end.end());
+    }
+
+    /** The letters and periods that end just before {@code index}. */
+    private static String wordBefore(String line, int index) {
+        int from = index;
         while (from > 0 && isWordPart(line.charAt(from - 1))) {
             from--;
         }
-        String word = line.substring(from, end.start());
-        if (!ABBREVIATIONS.contains(word) && !INITIALS.matcher(word).matches()) {
-            return false;
-        }
-        // An abbreviation can also be the last word of its sentence.
-        return !SENTENCE_STARTERS.contains(wordAt(line, end.end()));
+        return line.substring(from, index);
+    }
+
+    private static boolean startsSentence(String line, int index) {
+        return SENTENCE_STARTERS.contains(wordAt(line, index));
     }
 
     /** The word after the space that starts at {@code index}. */

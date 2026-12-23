@@ -28,9 +28,36 @@ class SentenceSplitterTest {
                 "Some trees, e.g. Douglas firs, are older.",
                 "A statue of Martin Luther King Jr. Way walkers know stands here.",
                 "Chateau Ste. Michelle is a winery.",
-                "The sculpture is by Lee Kelly (b. 1932) of Oregon.")) {
+                "The sculpture is by Lee Kelly (b. 1932) of Oregon.",
+                "Msgr. O'Dea and Cmdr. Perry met at the Univ. Library.",
+                "The Dept. Store on Rt. Nine faces Aurora Pkwy. North.",
+                "It is Batman v. The Joker at the park.",
+                "The match of Seattle vs. The World drew crowds.",
+                "They met Mr. When and Mrs. Now at Mt. Si.",
+                "Ask for Dr. He at the desk.")) {
             assertThat(SentenceSplitter.split(sentence)).containsExactly(sentence);
         }
+    }
+
+    /** Each was broken in a real summary. */
+    @Test
+    void marksInsideASentenceDoNotEndIt() {
+        assertThat(List.of(
+                "Much of the session was issued in 1971 by Impulse! Records as Live in Seattle.",
+                "It carries Morning Edition, Wait Wait... Don't Tell Me! and Fresh Air.",
+                "Its full address is 5810 Cowen Pl. N.E., Seattle, WA 98105.",
+                "The work measures 246 x 132 x 126 in. (624.8 x 335.3 x 320 cm).",
+                "The owner had intended to expand the 8oz. Burger Bar chain.",
+                "The show is Wait… Don't Tell Me."))
+                .allSatisfy(sentence -> assertThat(SentenceSplitter.split(sentence)).containsExactly(sentence));
+    }
+
+    @Test
+    void exclamationOrEllipsisStillEndsASentence() {
+        assertThat(SentenceSplitter.split(
+                "It was issued by Impulse! The label closed... It moved… He said \"Wait...\" Nobody did."))
+                .containsExactly("It was issued by Impulse!", "The label closed...", "It moved…",
+                        "He said \"Wait...\"", "Nobody did.");
     }
 
     @Test
