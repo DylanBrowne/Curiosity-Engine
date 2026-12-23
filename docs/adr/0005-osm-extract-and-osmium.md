@@ -1,7 +1,6 @@
 # ADR 0005: Fetching OpenStreetMap data — Geofabrik extracts, filtered with osmium in Docker
 
-- Status: Decision 1 accepted (Dylan, 2026-12-22, option B). Decisions 2 and 3 are proposed, for
-  Dylan to review with the M3b plan.
+- Status: Accepted (Dylan, 2026-12-22): option B for Decision 1, and Decisions 2 and 3 as written.
 - Date: 2026-12-22
 - Spec: `docs/superpowers/specs/2026-12-22-m3b-osm-design.md`
 - License boundary: [ADR 0004](0004-osm-odbl-boundary.md)
