@@ -77,6 +77,9 @@ step reads what an earlier one wrote:
   finds nothing before the first `ingest`.
 - `enrich-osm` links the region's current places, so it needs an `ingest` first. It does not depend on
   `enrich`, and either can fail without affecting the other.
+- **If you upgrade a database from M3, run `ingest` once before `enrich-osm`,** even if it already holds
+  places. That fills the new table of OpenStreetMap IDs that Wikidata claims. Without it, `enrich-osm`
+  still works but only logs a warning and misses the places that only Wikidata links.
 - `build-graph` copies enrichment staging into `curated`. If you `ingest` and then `build-graph`
   without `enrich` or `enrich-osm`, the graph is rebuilt from fresh places but the summaries, images and
   OpenStreetMap data are whatever the last run left in staging, which can be stale or missing for new items.
@@ -151,14 +154,28 @@ Settings (`curiosity.osm.*`), all with defaults:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `cache-dir` | `.osm-cache` | Where extracts are kept. You can empty it when no run is active; the next run downloads again. |
+| `cache-dir` | `.osm-cache` | Where extracts are kept, relative to where the program runs. With `bootRun` that is `pipeline/.osm-cache`. You can empty it when no run is active; the next run downloads again. |
 | `download-timeout` | `30m` | Limit for one attempt. There are three, so the worst case is about 90 minutes. |
-| `filter-command` | `docker run … curiosity-osmium …` | Replace it to use an osmium installed on the host. |
+| `filter-command` | `docker run … curiosity-osmium …` | The program that filters the extract, one list entry per word. See below. |
 | `filter-timeout` | `15m` | Limit for the filter. If you kill the job, the container may run on until this limit. |
 | `max-distance-m` | `10000` | A point or outline farther than this from the Wikidata point is held back. |
 | `outline-tolerance-m` | `250` | A Wikidata point farther than this outside the outline is reported. |
 
 A region needs `osm-extract-url` in its config (`curiosity.regions.<code>`).
+
+To use an osmium installed on the host, set `filter-command` to run
+[`docker/osmium/filter-extract.sh`](docker/osmium/filter-extract.sh) directly. It takes two arguments: the
+extract and the run folder. The job replaces `{cacheDir}`, `{extract}` (a file name in that folder),
+`{runDir}` (a folder name in it) and `{timeoutSeconds}` in the command:
+
+```yaml
+curiosity:
+  osm:
+    filter-command: [bash, /path/to/filter-extract.sh, "{cacheDir}/{extract}", "{cacheDir}/{runDir}"]
+```
+
+After a successful run the job deletes the older extracts it downloaded for the same area. It knows them by
+the `.md5` file it writes beside each download. An extract without that file is never deleted.
 
 #### Findings
 
@@ -174,13 +191,13 @@ back, so it does not reach `curated`.
 | `claim_not_found` | The feature Wikidata names is not in the extract, or has no tags | there is none |
 
 ```sql
--- findings of the latest run, with links to both sites
+-- the latest findings, with links to both sites
 select f.kind, p.label, f.detail,
        'https://www.wikidata.org/wiki/' || f.qid as wikidata,
        'https://www.openstreetmap.org/' || case left(f.feature_id, 1)
            when 'n' then 'node' when 'w' then 'way' else 'relation' end || '/' || substr(f.feature_id, 2) as osm
 from ops.osm_finding f left join staging.place p on p.qid = f.qid
-where f.run_id = (select max(id) from ops.pipeline_runs where job_name = 'enrich-osm')
+where f.run_id = (select max(run_id) from ops.osm_finding)
 order by f.kind, p.label;
 ```
 
@@ -197,7 +214,16 @@ See [ADR 0004](docs/adr/0004-osm-odbl-boundary.md) and [ADR 0005](docs/adr/0005-
 This exports all of it, for anyone who asks for the data:
 
 ```bash
-docker compose exec -T postgres pg_dump -U curiosity -d curiosity --table='*.osm_*' > osm-tables.sql
+docker compose exec -T postgres pg_dump -U curiosity -d curiosity --table='*.osm_*' \
+    --section=pre-data --section=data --no-owner > osm-tables.sql
+```
+
+It holds the tables and their rows, without indexes and foreign keys. To load it, the recipient needs a
+PostGIS database with these schemas:
+
+```sql
+create extension if not exists postgis;
+create schema raw; create schema staging; create schema curated; create schema ops;
 ```
 
 ### Live runs
