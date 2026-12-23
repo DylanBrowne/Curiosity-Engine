@@ -1,0 +1,170 @@
+package com.curiosityengine.pipeline.music;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.curiosityengine.pipeline.music.VenueRecord.EventLink;
+import com.curiosityengine.pipeline.music.VenueRecord.RecordingLink;
+import com.curiosityengine.pipeline.music.VenueRecord.ReleaseLink;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.json.JsonMapper;
+
+/** The two venue files are real replies from MusicBrainz (CC0), cut down to a few relations. */
+class VenueParserTest {
+
+    private static final String PENTHOUSE = "a354a63c-0be3-4ae1-aa3c-58bf7ba7e1d1";
+    private static final String NEUMOS = "2708031b-b930-4876-8bbb-bfdf5e2e8ec1";
+    private static final String COLTRANE = "b625448e-bf4a-41c3-a421-72ad46cdb831";
+
+    private final VenueParser parser = new VenueParser(JsonMapper.builder().build());
+
+    @Test
+    void readsAClosedVenueWithItsRecordingsAndReleases() {
+        VenueRecord venue = parser.venue(PENTHOUSE, fixture("venue-penthouse.json"));
+
+        assertThat(venue.mbid()).isEqualTo(PENTHOUSE);
+        assertThat(venue.ended()).isTrue();
+        assertThat(venue.endedOn()).isEqualTo("1968");
+        assertThat(venue.releases()).containsExactly(new ReleaseLink("8e9ef77f-414c-4121-b926-b74684977609",
+                "A Love Supreme: Live in Seattle", "1965-10-02", "1965-10-02"));
+        assertThat(venue.recordings()).hasSize(11)
+                .contains(
+                        new RecordingLink("1962-02-07", "1962-10-31", new Credit("Ernestine Anderson",
+                                "Ernestine Anderson", "d4fed395-5b9d-4b70-b45a-c6cbb0b46c9e")),
+                        new RecordingLink("1965-09-30", "1965-09-30",
+                                new Credit("John Coltrane feat. Pharoah Sanders", "John Coltrane", COLTRANE)));
+        assertThat(venue.events()).isEmpty();
+    }
+
+    /** MusicBrainz calls the artist "The Wynton Kelly Trio", but this recording does not. */
+    @Test
+    void creditUsesTheNamesAsCredited() {
+        assertThat(parser.venue(PENTHOUSE, fixture("venue-penthouse.json")).recordings())
+                .contains(new RecordingLink("1996-04", null, new Credit("Wynton Kelly Trio & Wes Montgomery",
+                        "Wynton Kelly Trio", "8218b061-2d51-4375-affd-2e272083d12a")));
+    }
+
+    @Test
+    void eventDatesComeFromTheEventItself() {
+        VenueRecord venue = parser.venue(NEUMOS, fixture("venue-neumos.json"));
+
+        assertThat(venue.ended()).isFalse();
+        assertThat(venue.endedOn()).isNull();
+        assertThat(venue.events()).containsExactly(
+                new EventLink("9524be97-38a3-4acd-899d-66dcd97ab6e3", "Anna von Hausswolff at Neumos, Seattle, WA",
+                        "2027-01-12", "2027-01-12", false),
+                new EventLink("6590d188-8315-43db-8d82-99341918a0c5", "Holy Wave at Barboza",
+                        "2022-08-31", null, false),
+                new EventLink("fdadd953-ef5d-4050-8149-92eba7d61055",
+                        "MAKE / BREAK YOURSELF The West Coast Tour: Seattle", "2024-04-02", "2024-04-02", true),
+                new EventLink("fe2012cd-43f8-4135-8a2f-fcd209e856ec", "Dinosaur Jr. at Neumos",
+                        "2007-09-11", "2007-09-11", false));
+    }
+
+    @Test
+    void recordingWithoutArtistCreditsHasNoCredit() {
+        assertThat(parser.venue(NEUMOS, fixture("venue-neumos.json")).recordings())
+                .containsExactly(new RecordingLink("2005-06-19", "2005-06-19", null));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "null",
+            "[]",
+            "[{\"name\":\"Invented\",\"joinphrase\":\"\",\"artist\":null}]",
+            "[{\"name\":\"Invented\",\"joinphrase\":\"\",\"artist\":{\"id\":null}}]",
+            "[{\"name\":null,\"joinphrase\":\"\",\"artist\":{\"id\":\"a1\",\"name\":\"Invented\"}}]",
+            "[{\"name\":\"Invented\",\"joinphrase\":\" & \",\"artist\":{\"id\":\"a1\"}},{\"artist\":{\"id\":\"a2\"}}]",
+            "[{\"name\":\"Invented\",\"joinphrase\":null,\"artist\":{\"id\":\"a1\"}},{\"name\":\"Other\"}]"})
+    void incompleteCreditIsNoCredit(String credit) {
+        assertThat(parser.release("r1", "{\"title\":\"Invented\",\"artist-credit\":" + credit + "}").credit())
+                .isNull();
+    }
+
+    @Test
+    void joinPhraseMayBeMissingAfterTheLastName() {
+        assertThat(credit("[{\"name\":\"Invented\",\"artist\":{\"id\":\"a1\"}}]"))
+                .isEqualTo(new Credit("Invented", "Invented", "a1"));
+    }
+
+    /** MusicBrainz's stand-in artists can be credited under another name, as any artist can. */
+    @Test
+    void placeholderIsRecognizedWhateverItIsCreditedAs() {
+        assertThat(credit("[{\"name\":\"Various\",\"joinphrase\":\"\","
+                + "\"artist\":{\"id\":\"a1\",\"name\":\"Various Artists\"}}]").isPlaceholder()).isTrue();
+        assertThat(credit("[{\"name\":\"Unknown Artist\",\"joinphrase\":\"\","
+                + "\"artist\":{\"id\":\"a1\",\"name\":\"[unknown]\"}}]").isPlaceholder()).isTrue();
+        assertThat(credit("[{\"name\":\"[unknown]\",\"joinphrase\":\"\","
+                + "\"artist\":{\"id\":\"a1\",\"name\":\"Invented\"}}]").isPlaceholder()).isTrue();
+        assertThat(credit("[{\"name\":\"Invented\",\"joinphrase\":\"\","
+                + "\"artist\":{\"id\":\"a1\",\"name\":\"Invented Trio\"}}]").isPlaceholder()).isFalse();
+    }
+
+    @Test
+    void onlyRecordedAtAndHeldAtAreRead() {
+        VenueRecord venue = parser.venue("v1", """
+                {"id":"v1","relations":[
+                  {"type":"mixed at","recording":{"id":"x1","title":"Invented"}},
+                  {"type":"mastered at","release":{"id":"x2","title":"Invented"}},
+                  {"type":"recorded at","release":{"id":"r1","title":"Invented"},"begin":"1970","end":null},
+                  {"type":"held at","event":{"id":"e1","name":"Invented"}}]}""");
+
+        assertThat(venue.recordings()).isEmpty();
+        assertThat(venue.releases()).containsExactly(new ReleaseLink("r1", "Invented", "1970", null));
+        assertThat(venue.events()).containsExactly(new EventLink("e1", "Invented", null, null, false));
+    }
+
+    @Test
+    void releaseOrEventWithoutAnIdOrTitleIsLeftOut() {
+        VenueRecord venue = parser.venue("v1", """
+                {"id":"v1","relations":[
+                  {"type":"recorded at","release":{"id":null,"title":"Invented"}},
+                  {"type":"recorded at","release":{"id":"r1","title":""}},
+                  {"type":"held at","event":{"name":"Invented"}},
+                  {"type":"held at","event":{"id":"e1","name":null}},
+                  {"type":"held at","event":null}]}""");
+
+        assertThat(venue.releases()).isEmpty();
+        assertThat(venue.events()).isEmpty();
+    }
+
+    @Test
+    void venueKeepsTheRequestedIdAndOnlyAReadableClosingDate() {
+        VenueRecord venue = parser.venue("asked", "{\"id\":\"merged\",\"life-span\":{\"ended\":true,\"end\":\"\"}}");
+
+        assertThat(venue.mbid()).isEqualTo("asked");
+        assertThat(venue.ended()).isTrue();
+        assertThat(venue.endedOn()).isNull();
+        assertThat(venue.recordings()).isEmpty();
+        assertThat(parser.venue("v1", "{\"id\":\"v1\"}").ended()).isFalse();
+    }
+
+    @Test
+    void readsARelease() {
+        assertThat(parser.release("asked", """
+                {"id":"merged","title":"Invented","status":"Official","artist-credit":[
+                  {"name":"First","joinphrase":" & ","artist":{"id":"a1","name":"First"}},
+                  {"name":"Second","joinphrase":"","artist":{"id":"a2","name":"Second"}}]}"""))
+                .isEqualTo(new ReleaseRecord("asked", "Invented", "Official",
+                        new Credit("First & Second", "First", "a1")));
+        assertThat(parser.release("r1", "{\"id\":\"r1\",\"status\":null}"))
+                .isEqualTo(new ReleaseRecord("r1", null, null, null));
+    }
+
+    private Credit credit(String artistCredit) {
+        return parser.release("r1", "{\"title\":\"Invented\",\"artist-credit\":" + artistCredit + "}").credit();
+    }
+
+    static String fixture(String name) {
+        try {
+            return Files.readString(Path.of("src/test/resources/musicbrainz", name));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

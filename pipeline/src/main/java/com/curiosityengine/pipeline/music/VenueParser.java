@@ -1,0 +1,120 @@
+package com.curiosityengine.pipeline.music;
+
+import com.curiosityengine.pipeline.music.VenueRecord.EventLink;
+import com.curiosityengine.pipeline.music.VenueRecord.RecordingLink;
+import com.curiosityengine.pipeline.music.VenueRecord.ReleaseLink;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * Reads the raw venue and release records from MusicBrainz. No I/O, and no judgment about what is worth
+ * showing: that is {@link MomentBuilder}'s. Any field can be null or missing.
+ */
+@Component
+class VenueParser {
+
+    private final ObjectMapper mapper;
+
+    VenueParser(ObjectMapper mapper) {
+        this.mapper = mapper;
+    }
+
+    /**
+     * Only what was recorded or held at the venue is read, not what was mixed or mastered there. A release or
+     * event without an ID or a title is left out, because it could not be linked or named.
+     *
+     * @param requestedMbid the ID the record was asked for by, which is the one we hold
+     */
+    VenueRecord venue(String requestedMbid, String json) {
+        JsonNode venue = mapper.readTree(json);
+        List<RecordingLink> recordings = new ArrayList<>();
+        List<ReleaseLink> releases = new ArrayList<>();
+        List<EventLink> events = new ArrayList<>();
+        for (JsonNode relation : venue.path("relations")) {
+            switch (relation.path("type").asString("")) {
+                case "recorded at" -> {
+                    addRecording(recordings, relation);
+                    addRelease(releases, relation);
+                }
+                case "held at" -> addEvent(events, relation.path("event"));
+                default -> { }
+            }
+        }
+        JsonNode lifeSpan = venue.path("life-span");
+        String endedOn = textOrNull(lifeSpan.path("end"));
+        return new VenueRecord(requestedMbid, lifeSpan.path("ended").asBoolean(false),
+                MomentDate.isReadable(endedOn) ? endedOn : null, recordings, releases, events);
+    }
+
+    /** @param requestedMbid the ID the record was asked for by, which is the one the venue links to */
+    ReleaseRecord release(String requestedMbid, String json) {
+        JsonNode release = mapper.readTree(json);
+        return new ReleaseRecord(requestedMbid, textOrNull(release.path("title")),
+                textOrNull(release.path("status")), credit(release.path("artist-credit")));
+    }
+
+    private static void addRecording(List<RecordingLink> recordings, JsonNode relation) {
+        JsonNode recording = relation.path("recording");
+        if (recording.isObject()) {
+            recordings.add(new RecordingLink(textOrNull(relation.path("begin")), textOrNull(relation.path("end")),
+                    credit(recording.path("artist-credit"))));
+        }
+    }
+
+    private static void addRelease(List<ReleaseLink> releases, JsonNode relation) {
+        String mbid = textOrNull(relation.path("release").path("id"));
+        String title = textOrNull(relation.path("release").path("title"));
+        if (mbid != null && title != null) {
+            releases.add(new ReleaseLink(mbid, title, textOrNull(relation.path("begin")),
+                    textOrNull(relation.path("end"))));
+        }
+    }
+
+    /** An event carries its own dates. Its relation to the venue had none in any reply we looked at. */
+    private static void addEvent(List<EventLink> events, JsonNode event) {
+        String mbid = textOrNull(event.path("id"));
+        String title = textOrNull(event.path("name"));
+        if (mbid != null && title != null) {
+            JsonNode lifeSpan = event.path("life-span");
+            events.add(new EventLink(mbid, title, textOrNull(lifeSpan.path("begin")),
+                    textOrNull(lifeSpan.path("end")), event.path("cancelled").asBoolean(false)));
+        }
+    }
+
+    /**
+     * The credit as MusicBrainz writes it, which can differ from the artists' own names.
+     *
+     * @return null if a name, the first artist's ID or a phrase between two names is missing: the text would
+     *     then name the wrong people
+     */
+    private static Credit credit(JsonNode parts) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < parts.size(); i++) {
+            String name = textOrNull(parts.path(i).path("name"));
+            JsonNode joinPhrase = parts.path(i).path("joinphrase");
+            boolean last = i == parts.size() - 1;
+            if (name == null || (!last && !joinPhrase.isString())) {
+                return null;
+            }
+            text.append(name).append(joinPhrase.asString(""));
+        }
+        String mbid = textOrNull(parts.path(0).path("artist").path("id"));
+        return mbid == null ? null : new Credit(text.toString().strip(), firstArtist(parts.path(0)), mbid);
+    }
+
+    /**
+     * The name as credited, except for a placeholder. "Various Artists" can be credited as "Various", which
+     * would pass for a real artist, so there the placeholder's own name is kept.
+     */
+    private static String firstArtist(JsonNode part) {
+        String ownName = textOrNull(part.path("artist").path("name"));
+        return ownName != null && Credit.isPlaceholderName(ownName) ? ownName : part.path("name").asString();
+    }
+
+    private static String textOrNull(JsonNode node) {
+        return node.isString() && !node.asString().isBlank() ? node.asString() : null;
+    }
+}
