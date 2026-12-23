@@ -81,7 +81,7 @@ class OsmLinker {
         findings.addAll(differentFeatures(candidates, features));
         findings.addAll(missingClaims(places, features));
 
-        Set<LinkKey> main = mainLinks(candidates, features, heldBack.keySet());
+        Set<LinkKey> main = mainLinks(candidates, features, distances, heldBack.keySet());
         List<OsmLink> links = candidates.stream()
                 .map(candidate -> new OsmLink(candidate.key(), candidate.foundBy(), main.contains(candidate.key()),
                         distances.get(candidate.key()), heldBack.get(candidate.key())))
@@ -143,12 +143,18 @@ class OsmLinker {
                 .findFirst();
     }
 
-    /** One link per place, so that its outline and visit info never mix two features. */
-    private static Set<LinkKey> mainLinks(List<CandidateLink> candidates, Map<String, OsmFeature> features,
-            Set<LinkKey> heldBack) {
-        Comparator<CandidateLink> preference = Comparator
+    /**
+     * One link per place, so that its outline and visit info never mix two features. An outline comes first,
+     * then a feature that both sides name. If only one side does, OpenStreetMap's tag beats Wikidata's claim: the
+     * tag is on the feature it describes, while a claimed ID can point to a neighbour.
+     */
+    private Set<LinkKey> mainLinks(List<CandidateLink> candidates, Map<String, OsmFeature> features,
+            Map<LinkKey, Double> distances, Set<LinkKey> heldBack) {
+        Comparator<CandidateLink> preference = Comparator // false sorts before true
                 .comparing((CandidateLink c) -> features.get(c.key().featureId()).shape() != Shape.AREA)
+                .thenComparing(c -> !c.foundBy().contains(FoundBy.OSM_TAG))
                 .thenComparing(c -> !c.foundBy().contains(FoundBy.WIKIDATA_CLAIM))
+                .thenComparing(c -> !isNear(distances.get(c.key())))
                 .thenComparing(c -> features.get(c.key().featureId()), BY_TYPE_AND_NUMBER);
         return candidates.stream()
                 .filter(candidate -> !heldBack.contains(candidate.key()))
@@ -156,6 +162,11 @@ class OsmLinker {
                 .values().stream()
                 .map(CandidateLink::key)
                 .collect(Collectors.toSet());
+    }
+
+    /** A feature that could not be measured gets the benefit of the doubt. Most of them are streams. */
+    private boolean isNear(Double distanceM) {
+        return distanceM == null || distanceM <= properties.outlineToleranceM();
     }
 
     /** Both sides name features for the place and none is shared, so one of them is probably wrong. */

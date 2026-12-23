@@ -2,6 +2,7 @@
 
 - Status: Accepted. Approved by Dylan, 2026-12-22, including hiding doubtful links (section 6) and
   outline-first for the main feature (section 7). The builder check is done and its findings are folded in.
+  The order in section 7 was changed after the first live run. Approved by Dylan, 2026-12-23.
 - Date: 2026-12-22
 - Builds on: `docs/superpowers/specs/2026-12-22-m3-enrichment-design.md` (M3 enrichment)
 - Licensing decided in: `docs/adr/0004-osm-odbl-boundary.md` (accepted). Its rules 1–8 bind this design.
@@ -252,14 +253,33 @@ A place's outline and visit info all come from one main feature. Held-back links
 Then the order is:
 
 1. a feature with an area outline;
-2. a feature Wikidata names;
-3. relation, then way, then node;
-4. lowest ID, so the result is stable.
+2. a feature both sides name, then one only OSM tags, then one only Wikidata names;
+3. a feature within 250 m of the Wikidata point, or one whose distance cannot be measured;
+4. relation, then way, then node;
+5. lowest ID, so the result is stable.
 
 **(Dylan approved, 2026-12-22)** The first version Dylan saw put "Wikidata names it" first. Putting the outline
 first gives 30 more places an outline: there, Wikidata names a point but OSM tags an area with the
 same QID. No place loses its opening hours. Nine lose a smaller field, usually wheelchair access at a
 light-rail station, and nine gain one.
+
+**(Dylan approved, 2026-12-23)** Steps 2 and 3 were changed after the first live run. Until then step 2 was "a
+feature Wikidata names", and distance did not count. That broke the first anti-goal:
+
+- *OSM's tag now beats Wikidata's claim.* Tahoma Senior High School showed the hours of Maple View Middle
+  School, because Wikidata names that building. A tag is on the feature it describes. A claimed ID is a
+  number kept in another database, and it can point to a neighbour.
+- *Distance now breaks a tie.* South Puget Sound Community College showed its Lacey campus, 7.9 km away,
+  because that is a relation and the main campus is a way.
+
+Step 3 is a yes or no, with the same 250 m setting as `point_outside_outline`. The closest feature does not
+win: between a building and its grounds, a few metres say nothing. On the snapshot of 2026-12-22 the new order
+changes 11 places, and none of them gains or loses an outline.
+
+The order only chooses between linked features. It cannot help where the only link is wrong, for example
+where a new business still carries the QID of the one it replaced. Nor does it help where a wrong area beats
+the right feature because that has no outline: Tarboo Creek still shows Tarboo Wildlife Area. Both need a
+rule of their own before any page shows opening hours.
 
 The other shown links are kept in curated with `is_main = false`, so a later milestone can still use
 them. Filling a gap in the main feature from them is not part of this phase: it would help 65 places,

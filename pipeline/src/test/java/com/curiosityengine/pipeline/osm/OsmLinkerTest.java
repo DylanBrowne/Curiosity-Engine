@@ -186,21 +186,77 @@ class OsmLinkerTest {
     }
 
     @Test
-    void areaBeatsClaimedPoint() {
+    void areaBeatsPointThatBothSidesName() {
         place("Q1", "n1");
-        feature("n1", Shape.POINT, null);
+        feature("n1", Shape.POINT, "Q1");
         feature("w5", Shape.AREA, "Q1");
 
         assertThat(mainFeatures()).containsExactly("w5");
     }
 
     @Test
-    void claimedBeatsTagged() {
-        place("Q1", "n1");
-        feature("n1", Shape.POINT, null);
-        feature("r5", Shape.POINT, "Q1");
+    void featureThatBothSidesNameBeatsClaimedAndTaggedOnes() {
+        place("Q1", "n1", "r5");
+        feature("n1", Shape.POINT, "Q1");
+        feature("r5", Shape.POINT, null);
+        feature("r6", Shape.POINT, "Q1");
 
         assertThat(mainFeatures()).containsExactly("n1");
+    }
+
+    /** Wikidata's ID can point to a neighbour. A tag is on the feature it describes. */
+    @Test
+    void taggedBeatsClaimed() {
+        place("Q1", "r5");
+        feature("r5", Shape.AREA, null);
+        feature("w9", Shape.AREA, "Q1");
+
+        assertThat(mainFeatures()).containsExactly("w9");
+    }
+
+    @Test
+    void agreementOfBothSidesBeatsDistance() {
+        place("Q1", "w5");
+        feature("w5", Shape.AREA, "Q1");
+        feature("w9", Shape.AREA, "Q1");
+        distance("Q1", "w5", 5000.0);
+        distance("Q1", "w9", 0.0);
+
+        assertThat(mainFeatures()).containsExactly("w5");
+    }
+
+    /** A campus that contains the place's point, and a branch of the same college far away. */
+    @Test
+    void nearFeatureBeatsFarRelation() {
+        place("Q1");
+        feature("w5", Shape.AREA, "Q1");
+        feature("r3", Shape.AREA, "Q1");
+        distance("Q1", "w5", 250.0);
+        distance("Q1", "r3", 250.1);
+
+        assertThat(mainFeatures()).containsExactly("w5");
+    }
+
+    /** Near is a yes or no. The closer of two near features has no advantage. */
+    @Test
+    void distanceDoesNotRankNearFeatures() {
+        place("Q1");
+        feature("w5", Shape.AREA, "Q1");
+        feature("r3", Shape.AREA, "Q1");
+        distance("Q1", "w5", 0.0);
+        distance("Q1", "r3", 250.0);
+
+        assertThat(mainFeatures()).containsExactly("r3");
+    }
+
+    @Test
+    void featureWithoutDistanceCountsAsNear() {
+        place("Q1");
+        feature("w5", Shape.LINE, "Q1");
+        feature("r3", Shape.NONE, "Q1");
+        distance("Q1", "w5", 0.0);
+
+        assertThat(mainFeatures()).containsExactly("r3");
     }
 
     @Test

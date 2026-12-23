@@ -138,17 +138,28 @@ Build the filter image once, and again after a change in `docker/osmium/`:
 docker compose build osmium
 ```
 
+On the first run, Docker Desktop may ask whether it can access the cache folder. Look for that window and
+answer it: the job waits for it, and fails after `filter-timeout`.
+
 The job then:
 1. downloads the region's extract from [Geofabrik](https://download.geofabrik.de/), or uses the cached copy
    if Geofabrik has nothing newer, and checks its MD5;
 2. runs osmium in a container to narrow the extract down to features that may be ours;
 3. stores each linked feature in `raw.osm_feature`, only if it changed;
-4. links, picks one main feature per place, measures distances with PostGIS and records findings;
+4. links, measures distances with PostGIS, records findings and picks one main feature per place;
 5. checks that at least 80% of the places that show a link now would still show one
    (`osm_link_count_drop`), and writes staging only then.
 
 If any step fails, staging stays as it was. Use `--accept-drop` as for `enrich`: only once you know why
 the number fell.
+
+A place can have several linked features, but its outline and visit info all come from the main one. The job
+picks it in this order:
+1. a feature with an area outline;
+2. one that both sides name, then one that only OpenStreetMap tags, then one that only Wikidata names;
+3. one within `outline-tolerance-m` of the Wikidata point, or whose distance cannot be measured;
+4. relation, then way, then node;
+5. the lowest ID.
 
 Settings (`curiosity.osm.*`), all with defaults:
 
@@ -159,7 +170,7 @@ Settings (`curiosity.osm.*`), all with defaults:
 | `filter-command` | `docker run … curiosity-osmium …` | The program that filters the extract, one list entry per word. See below. |
 | `filter-timeout` | `15m` | Limit for the filter. If you kill the job, the container may run on until this limit. |
 | `max-distance-m` | `10000` | A point or outline farther than this from the Wikidata point is held back. |
-| `outline-tolerance-m` | `250` | A Wikidata point farther than this outside the outline is reported. |
+| `outline-tolerance-m` | `250` | A Wikidata point farther than this outside the outline is reported. It is also the limit for "near" when the main feature is picked. |
 
 A region needs `osm-extract-url` in its config (`curiosity.regions.<code>`).
 
