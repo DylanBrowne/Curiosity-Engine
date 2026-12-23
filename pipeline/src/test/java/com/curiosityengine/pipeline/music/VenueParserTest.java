@@ -14,7 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The two venue files are real replies from MusicBrainz (CC0), cut down to a few relations. */
+/** The files are real replies from MusicBrainz (CC0), cut down to a few relations or tracks. */
 class VenueParserTest {
 
     private static final String PENTHOUSE = "a354a63c-0be3-4ae1-aa3c-58bf7ba7e1d1";
@@ -119,6 +119,20 @@ class VenueParserTest {
         assertThat(venue.events()).containsExactly(new EventLink("e1", "Invented", null, null, false));
     }
 
+    /** Only a part of these was made here, so "recorded here" would claim too much. */
+    @Test
+    void partialLinkIsIgnored() {
+        VenueRecord venue = parser.venue("v1", """
+                {"id":"v1","relations":[
+                  {"type":"recorded at","attributes":["additional"],"recording":{"id":"x1","title":"Invented"}},
+                  {"type":"recorded at","attributes":["spoken vocals"],"release":{"id":"r1","title":"Invented"}},
+                  {"type":"recorded at","attributes":[],"recording":{"id":"x2","title":"Invented"},"begin":"1970"},
+                  {"type":"recorded at","attributes":[],"release":{"id":"r2","title":"Invented"}}]}""");
+
+        assertThat(venue.recordings()).containsExactly(new RecordingLink("1970", null, null));
+        assertThat(venue.releases()).containsExactly(new ReleaseLink("r2", "Invented", null, null));
+    }
+
     @Test
     void releaseOrEventWithoutAnIdOrTitleIsLeftOut() {
         VenueRecord venue = parser.venue("v1", """
@@ -151,9 +165,50 @@ class VenueParserTest {
                   {"name":"First","joinphrase":" & ","artist":{"id":"a1","name":"First"}},
                   {"name":"Second","joinphrase":"","artist":{"id":"a2","name":"Second"}}]}"""))
                 .isEqualTo(new ReleaseRecord("asked", "Invented", "Official",
-                        new Credit("First & Second", "First", "a1")));
+                        new Credit("First & Second", "First", "a1"), null));
         assertThat(parser.release("r1", "{\"id\":\"r1\",\"status\":null}"))
-                .isEqualTo(new ReleaseRecord("r1", null, null, null));
+                .isEqualTo(new ReleaseRecord("r1", null, null, null, null));
+    }
+
+    /** The first track itself is credited to a composer, but its recording is not. */
+    @Test
+    void trackCreditDoesNotMakeAPerformer() {
+        ReleaseRecord release = parser.release("r1", fixture("release-klezmer.json"));
+
+        assertThat(release.credit()).isEqualTo(new Credit("Schoenfield, Starer, Golijov, Weinberg", "Schoenfield",
+                "bba4f5c9-9942-4347-bb97-02a221a4adbd"));
+        assertThat(release.performer()).isNull();
+    }
+
+    /** What this release's data cannot tell us: MusicBrainz credits its recordings to the composer as well. */
+    @Test
+    void composerCreditedOnTheRecordingsPassesForAPerformer() {
+        ReleaseRecord release = parser.release("r1", fixture("release-winter.json"));
+
+        assertThat(release.performer()).isEqualTo(release.credit());
+        assertThat(release.performer().artistMbid()).isEqualTo("9ddd7abc-9e1b-471d-8031-583bc6bc8be9");
+    }
+
+    /** A placeholder never counts as an artist, not even behind a real one. */
+    @Test
+    void placeholderIsNoPerformer() {
+        assertThat(parser.release("r1", """
+                {"title":"Invented","artist-credit":[
+                   {"name":"Composer","joinphrase":"; ","artist":{"id":"a1","name":"Composer"}},
+                   {"name":"Unknown Artist","joinphrase":"","artist":{"id":"a2","name":"[unknown]"}}],
+                 "media":[{"tracks":[{"recording":{"artist-credit":[{"name":"[unknown]","artist":{"id":"a2"}}]}}]}]}""")
+                .performer()).isNull();
+    }
+
+    /** Any field can be missing, and a release can have several discs. */
+    @Test
+    void performerIsFoundAmongIncompleteRecordings() {
+        assertThat(parser.release("r1", """
+                {"title":"Invented","artist-credit":[{"name":"Invented","artist":{"id":"a1"}}],
+                 "media":[null,{"tracks":null},{"tracks":[null,{"recording":null},{"recording":{"artist-credit":null}},
+                   {"recording":{"artist-credit":[{"artist":null},{"artist":{"id":null}}]}}]},
+                   {"tracks":[{"recording":{"artist-credit":[{"artist":{"id":"a1"}}]}}]}]}""").performer())
+                .isEqualTo(new Credit("Invented", "Invented", "a1"));
     }
 
     private Credit credit(String artistCredit) {

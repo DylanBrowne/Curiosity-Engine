@@ -52,11 +52,12 @@ class MusicBrainzClientTest {
     }
 
     @Test
-    void releaseRequestAsksForArtistCreditsOnly() {
+    void releaseRequestAsksForArtistCreditsAndRecordings() {
         server.on(RELEASE, r -> Response.ok(BODY));
 
         assertThat(client.release(MBID)).map(FetchedJson::json).contains(BODY);
-        assertThat(server.requestsTo(RELEASE).getFirst().rawQuery()).isEqualTo("fmt=json&inc=artist-credits");
+        assertThat(server.requestsTo(RELEASE).getFirst().rawQuery())
+                .isEqualTo("fmt=json&inc=artist-credits+recordings");
     }
 
     @Test

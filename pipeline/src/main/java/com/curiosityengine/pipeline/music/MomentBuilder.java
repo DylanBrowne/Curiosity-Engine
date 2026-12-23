@@ -120,15 +120,19 @@ class MomentBuilder {
         return moments;
     }
 
+    /**
+     * Says "by", not "X recorded", because a classical release credits its composers, who may never have been
+     * here. The quotes are curly because titles can contain straight ones.
+     */
     private static Moment release(ReleaseLink link, ReleaseRecord release) {
-        Credit credit = release.credit() == null || release.credit().isPlaceholder() ? null : release.credit();
+        boolean credited = release.credit() != null && !release.credit().isPlaceholder();
+        Credit artist = credited ? release.performer() : null;
         MomentDate date = MomentDate.of(link.begin(), link.end()).orElse(null);
+        String by = credited ? " by " + release.credit().text() : "";
         String when = date == null ? "" : " " + date.phrase();
-        String text = credit == null
-                ? "\"%s\" was recorded here%s.".formatted(release.title(), when)
-                : "%s recorded \"%s\" here%s.".formatted(credit.text(), release.title(), when);
-        return new Moment(MomentKind.RELEASE, credit, release.title(), date, text, SITE + "release/" + link.mbid(),
-                credit == null ? link.mbid() : credit.artistMbid());
+        return new Moment(MomentKind.RELEASE, artist, release.title(), date,
+                "“%s”%s was recorded here%s.".formatted(release.title(), by, when), SITE + "release/" + link.mbid(),
+                artist == null ? link.mbid() : artist.artistMbid());
     }
 
     private static List<Moment> events(VenueRecord venue, LocalDate today) {

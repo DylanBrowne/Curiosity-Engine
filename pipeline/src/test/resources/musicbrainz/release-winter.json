@@ -1,0 +1,23 @@
+{
+  "id": "1cdcad1d-9d37-45d5-86ec-5404e362e363",
+  "quality": "normal",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "artist-credit": [{"name": "Пётр Ильич Чайковский", "artist": {"name": "Пётр Ильич Чайковский", "disambiguation": "Russian romantic composer", "type-id": "b6e035f4-3ce9-331c-97df-83397230b0df", "id": "9ddd7abc-9e1b-471d-8031-583bc6bc8be9", "type": "Person", "sort-name": "Tchaikovsky, Pyotr Ilyich", "country": "RU"}, "joinphrase": ""}],
+  "status": "Official",
+  "country": "US",
+  "text-representation": {"language": "eng", "script": null},
+  "disambiguation": "",
+  "barcode": "013491308722",
+  "cover-art-archive": {"artwork": false, "darkened": false, "front": false, "count": 0, "back": false},
+  "title": "Winter Dreams - The Young Tchaikovsky: Symphony No. 1 \"Winter Dreams\" • Symphony No. 2 \"Little Russian\"",
+  "packaging-id": null,
+  "release-events": [{"date": "1994", "area": {"name": "United States", "type-id": null, "disambiguation": "", "type": null, "iso-3166-1-codes": ["US"], "id": "489ce91b-6658-3307-9877-795b68554c98", "sort-name": "United States"}}],
+  "packaging": null,
+  "date": "1994",
+  "asin": null,
+  "media": [
+    {"format": "CD", "track-offset": 0, "format-id": "9712d52a-4509-3d4b-a1a2-67c88c643e31", "track-count": 8, "title": "", "position": 1, "id": "fee41a9a-09a3-4b1c-9a96-a282cb77e4ef", "tracks": [
+      {"artist-credit": [{"artist": {"type": "Person", "id": "9ddd7abc-9e1b-471d-8031-583bc6bc8be9", "country": "RU", "sort-name": "Tchaikovsky, Pyotr Ilyich", "name": "Пётр Ильич Чайковский", "type-id": "b6e035f4-3ce9-331c-97df-83397230b0df", "disambiguation": "Russian romantic composer"}, "joinphrase": "", "name": "Пётр Ильич Чайковский"}], "recording": {"length": 727000, "disambiguation": "", "artist-credit": [{"name": "Пётр Ильич Чайковский", "artist": {"type": "Person", "id": "9ddd7abc-9e1b-471d-8031-583bc6bc8be9", "country": "RU", "sort-name": "Tchaikovsky, Pyotr Ilyich", "name": "Пётр Ильич Чайковский", "type-id": "b6e035f4-3ce9-331c-97df-83397230b0df", "disambiguation": "Russian romantic composer"}, "joinphrase": ""}], "first-release-date": "1994", "video": false, "id": "8bbddb13-4b4f-41b5-9705-73ba7898db53", "title": "Symphony No. 1, Op. 13 \"Winter Dreams\": I. Allegro Tranquillo; Poco Più Animato"}, "number": "1", "length": 727000, "id": "89f86ea5-6477-4c8d-aba1-787f123bffd6", "position": 1, "title": "Symphony No. 1, Op. 13 \"Winter Dreams\": I. Allegro Tranquillo; Poco Più Animato"}
+    ]}
+  ]
+}
