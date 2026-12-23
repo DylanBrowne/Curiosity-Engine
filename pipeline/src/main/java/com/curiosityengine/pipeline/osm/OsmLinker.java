@@ -169,7 +169,8 @@ class OsmLinker {
     /** One finding per claimed feature, if the place has claimed and tagged features but no shared one. */
     private static List<OsmFinding> differentFeaturesOfPlace(List<CandidateLink> links,
             Map<String, OsmFeature> features) {
-        boolean shared = links.stream().anyMatch(c -> c.foundBy().size() == FoundBy.values().length);
+        boolean shared = links.stream().anyMatch(c -> c.foundBy().contains(FoundBy.WIKIDATA_CLAIM)
+                && c.foundBy().contains(FoundBy.OSM_TAG));
         List<OsmFeature> tagged = links.stream()
                 .filter(c -> c.foundBy().contains(FoundBy.OSM_TAG))
                 .map(c -> features.get(c.key().featureId()))

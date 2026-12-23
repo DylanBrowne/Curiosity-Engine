@@ -123,6 +123,17 @@ class OsmLinkerTest {
         assertThat(result.findings()).isEmpty();
     }
 
+    @Test
+    void claimedFeatureNamingThisPlaceAmongOthersIsShown() {
+        place("Q2", "w5");
+        feature("w5", Shape.AREA, "Q1;Q2");
+
+        LinkResult result = link();
+
+        assertThat(result.links()).extracting(OsmLink::heldBackReason).containsOnlyNulls();
+        assertThat(result.findings()).isEmpty();
+    }
+
     @ParameterizedTest(name = "{0} at {1} m")
     @CsvSource(nullValues = "-", value = {
         "AREA,  0,       -,       -",
@@ -276,6 +287,17 @@ class OsmLinkerTest {
         assertThat(result.findings()).containsExactly(
                 new OsmFinding(key("Q1", "w404"), CLAIM_NOT_FOUND, "not in the extract, or has no tags"));
         assertThat(result.links()).extracting(OsmLink::key).containsExactly(key("Q1", "n7"));
+    }
+
+    @Test
+    void findingsAreSortedByPlace() {
+        place("Q2", "w5");
+        place("Q1", "w404");
+        feature("w5", Shape.POINT, null);
+        distance("Q2", "w5", 20000.0);
+
+        assertThat(link().findings()).extracting(OsmFinding::key)
+                .containsExactly(key("Q1", "w404"), key("Q2", "w5"));
     }
 
     private void place(String qid, String... claimedIds) {
