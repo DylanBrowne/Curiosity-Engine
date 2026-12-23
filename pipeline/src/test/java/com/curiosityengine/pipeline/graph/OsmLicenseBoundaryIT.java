@@ -62,8 +62,8 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
 
     /**
      * Two places about 110 m apart, so they are neighbors, and a topic. Q9101 has no description, Wikipedia
-     * title, summary or image, so a value that only fills a gap would show. Q9102 has them all, so a value
-     * that is changed would show.
+     * title, summary, image or music, so a value that only fills a gap would show. Q9102 has them all, so a
+     * value that is changed would show.
      */
     private void stageWikidataPlaces() {
         fixtures.place("Q9101", 47.6, -122.3, runId);
@@ -74,6 +74,8 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
         fixtures.wikipediaTitle("Q9102", "Title Q9102");
         fixtures.summary("Q9102", "", runId);
         fixtures.image("Q9102", "cc-by-sa-4.0", runId);
+        fixtures.artistMoment("Q9102", "Q9103", runId);
+        fixtures.venueEnd("Q9102", "1968", runId);
     }
 
     /**

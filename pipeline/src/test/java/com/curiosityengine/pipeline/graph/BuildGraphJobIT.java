@@ -69,10 +69,10 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(run.regionCode()).isNull();
         assertThat(results(result.runId())).containsOnlyKeys(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
-                "image_license_allowed", "enrichment_coverage", "osm_coverage");
+                "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage");
         assertThat(result.checks()).extracting(QualityCheckResult::name).containsExactly(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
-                "image_license_allowed", "enrichment_coverage", "osm_coverage");
+                "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage");
         String summary = jdbc.sql("select detail from ops.quality_check_result where run_id = :r and check_name = 'summary'")
                 .param("r", result.runId()).query(String.class).single();
         assertThat(summary).contains("places=3").contains("latestIngestRunId=" + ingestRun);
@@ -94,7 +94,7 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(run.status()).isEqualTo(RunStatus.FAILED);
         assertThat(run.errorMessage()).contains("place_count_drop");
         assertThat(results(second.runId())).containsEntry("place_count_drop", false);
-        assertThat(results(second.runId())).hasSize(8);
+        assertThat(results(second.runId())).hasSize(9);
     }
 
     @Test
@@ -250,6 +250,35 @@ class BuildGraphJobIT extends PostgresTestBase {
                 """).param("r", result.runId()).query().singleRow())
                 .containsEntry("severity", "INFO").containsEntry("passed", true)
                 .containsEntry("detail", "places: link=3/4 (75.0%) outline=1/4 (25.0%) visit_info=2/4 (50.0%)");
+    }
+
+    @Test
+    void reasonsCoverageIsRecorded() {
+        places(4);
+        fixtures.moment("Q5000", 1, "release", "mbid-a", null, ingestRun);
+        fixtures.moment("Q5000", 2, "session", "mbid-b", null, ingestRun);
+        fixtures.moment("Q5001", 1, "event", null, null, ingestRun);
+
+        BuildResult result = job.run(false);
+
+        assertThat(result.promoted()).isTrue();
+        assertThat(jdbc.sql("""
+                select severity, passed, detail from ops.quality_check_result
+                where run_id = :r and check_name = 'reasons_coverage'
+                """).param("r", result.runId()).query().singleRow())
+                .containsEntry("severity", "INFO").containsEntry("passed", true)
+                .containsEntry("detail", "places: moments=2/4 (50.0%) hook=2/4 (50.0%) (music=2)");
+    }
+
+    @Test
+    void placeLinkedOnlyToAnArtistIsNotIsolated() {
+        places(1);
+        fixtures.topic("Q6001", ingestRun);
+        fixtures.artistMoment("Q5000", "Q6001", ingestRun);
+
+        BuildResult result = job.run(false);
+
+        assertThat(results(result.runId())).containsEntry("isolated_places", true);
     }
 
     @Test

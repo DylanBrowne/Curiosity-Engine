@@ -26,6 +26,7 @@ public class QualityChecks {
     static final String IMAGE_LICENSE_ALLOWED = "image_license_allowed";
     static final String ENRICHMENT_COVERAGE = "enrichment_coverage";
     static final String OSM_COVERAGE = "osm_coverage";
+    static final String REASONS_COVERAGE = "reasons_coverage";
 
     /** A topic linked from more than this many distinct items is a hub: probably too generic to be interesting. */
     static final int HUB_IN_DEGREE = 200;
@@ -119,6 +120,16 @@ public class QualityChecks {
         return new QualityCheckResult(OSM_COVERAGE, Severity.INFO, true, detail);
     }
 
+    /** Informational: the share of places with a music moment and with a main hook. All hooks are from music so far. */
+    static QualityCheckResult reasonsCoverage(GraphStats stats) {
+        ReasonStats reasons = stats.reasons();
+        String detail = "places: moments=%s hook=%s (music=%d)".formatted(
+                share(reasons.placesWithMoments(), stats.places()),
+                share(reasons.musicHooks(), stats.places()),
+                reasons.musicHooks());
+        return new QualityCheckResult(REASONS_COVERAGE, Severity.INFO, true, detail);
+    }
+
     private static String share(int part, int whole) {
         String percent = whole == 0 ? "n/a" : String.format(Locale.ROOT, "%.1f%%", 100.0 * part / whole);
         return "%d/%d (%s)".formatted(part, whole, percent);
@@ -135,7 +146,8 @@ public class QualityChecks {
                 summary(stats, latestIngestRunId),
                 imageLicenseAllowed(imageRows(), licensePolicy),
                 enrichmentCoverage(stats),
-                osmCoverage(stats));
+                osmCoverage(stats),
+                reasonsCoverage(stats));
     }
 
     private List<ImageRow> imageRows() {

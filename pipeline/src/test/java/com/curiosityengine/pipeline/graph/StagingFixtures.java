@@ -18,7 +18,10 @@ public class StagingFixtures {
     }
 
     public void clearAll() {
-        // Curated enrichment and OpenStreetMap links first: they reference curated.item.
+        // Curated hooks, music, enrichment and OpenStreetMap links first: they reference curated.item.
+        jdbc.sql("delete from curated.place_hook").update();
+        jdbc.sql("delete from curated.music_moment").update();
+        jdbc.sql("delete from curated.venue_end").update();
         jdbc.sql("delete from curated.osm_link").update(); // also references curated.osm_feature
         jdbc.sql("delete from curated.osm_feature").update();
         jdbc.sql("delete from curated.osm_extract").update();
@@ -63,13 +66,34 @@ public class StagingFixtures {
 
     /** Stages an invented recording session of the artist as the place's first music moment. */
     public void artistMoment(String qid, String artistQid, long runId) {
+        moment(qid, 1, "session", "mbid-" + artistQid, artistQid, runId);
+    }
+
+    /**
+     * Stages an invented music moment from 1963, whose text is {@code "Moment <position> of <qid>."}.
+     *
+     * @param kind       {@code release}, {@code session} or {@code event}
+     * @param artistMbid null for a moment without an artist; a session must have one
+     * @param artistQid  null if Wikidata has no item for the artist
+     */
+    public void moment(String qid, int position, String kind, String artistMbid, String artistQid, long runId) {
         jdbc.sql("""
-                insert into staging.music_moment (qid, position, kind, artist_name, artist_mbid, artist_qid,
+                insert into staging.music_moment (qid, position, kind, artist_name, artist_mbid, artist_qid, title,
                                                   happened_year, text, source_url, source_run_id)
-                values (:q, 1, 'session', :name, :mbid, :artist, 1963, :text, :url, :r)
-                """).param("q", qid).param("name", "Artist " + artistQid).param("mbid", "mbid-" + artistQid)
-                .param("artist", artistQid).param("text", "Artist " + artistQid + " recorded here in 1963.")
-                .param("url", "https://musicbrainz.org/place/" + qid).param("r", runId).update();
+                values (:q, :position, :kind, :name, :mbid, :artist, :title, 1963, :text, :url, :r)
+                """).param("q", qid).param("position", position).param("kind", kind)
+                .param("name", artistMbid == null ? null : "Artist " + artistMbid).param("mbid", artistMbid)
+                .param("artist", artistQid).param("title", kind.equals("session") ? null : "Title " + position)
+                .param("text", "Moment " + position + " of " + qid + ".")
+                .param("url", "https://musicbrainz.org/" + kind + "/" + qid + "-" + position)
+                .param("r", runId).update();
+    }
+
+    /** Stages the date a venue closed: a year, a month or a day. */
+    public void venueEnd(String qid, String endedOn, long runId) {
+        jdbc.sql("insert into staging.venue_end (qid, ended_on, source_url, source_run_id) values (:q, :on, :url, :r)")
+                .param("q", qid).param("on", endedOn).param("url", "https://musicbrainz.org/place/" + qid)
+                .param("r", runId).update();
     }
 
     /** Stages Wikidata's claim that {@code featureId}, such as {@code w123}, is the place on OpenStreetMap. */
