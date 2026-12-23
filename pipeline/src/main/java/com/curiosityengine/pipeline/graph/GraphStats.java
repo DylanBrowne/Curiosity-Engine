@@ -17,8 +17,9 @@ import java.util.Map;
  * @param placesWithImage   curated places that have an image
  * @param topicsWithSummary curated topics that have a summary
  * @param topicsWithImage   curated topics that have an image
+ * @param osm               what the OpenStreetMap layer covers
  */
 public record GraphStats(
         int places, int topics, Map<String, Integer> edgesByType, int linksTotal, int linksUnresolved,
         int summaries, int images, int placesWithSummary, int placesWithImage, int topicsWithSummary,
-        int topicsWithImage) {}
+        int topicsWithImage, OsmStats osm) {}

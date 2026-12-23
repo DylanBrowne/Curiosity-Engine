@@ -25,7 +25,8 @@
 | **M1** | Pipeline foundation (this plan) | Puget Sound places land in raw and staging, every run logged, safe to re-run |
 | M2 | Curated graph + quality checks | Typed `edges` table with PostGIS nearby links, checks that block promotion to the next layer, incremental updates and retirement (cross-source merging moved to M3) |
 | M3 | Wikipedia summaries + Commons images | English Wikipedia intros and Commons image metadata for curated places and topics, license and attribution stored per record, allow-listed image licenses only |
-| M3b | OSM + cross-source matching | OpenStreetMap places matched to Wikidata items (ODbL share-alike decision needed) |
+| M3b phase 1 | OpenStreetMap by ID | Places linked to OpenStreetMap by ID in both directions, with outlines, visit info and cross-checks, in ODbL tables of their own (ADR 0004, 0005) |
+| M3b phase 2 | OpenStreetMap-only places | Places that Wikidata does not have, matched by name and distance so that none is added twice |
 | M3c | Open Library, MusicBrainz | Books and music as new content types |
 | M4 | API | Spring Boot REST API with OpenAPI docs, item pages, link-following via recursive SQL |
 | M5 | Discovery UI | React + TS single-page app: discovery → item page → follow links, plus an attribution component |

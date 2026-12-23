@@ -15,10 +15,14 @@ import org.testcontainers.utility.DockerImageName;
  * container. {@code @ServiceConnection} points Spring's DataSource at the container, and Flyway runs
  * the real migrations on startup. The CLI runner is switched off so tests drive jobs directly.
  *
+ * <p>A test class with settings of its own gets its own Spring context, with its own connection pool, and
+ * all of them stay open until the end. Postgres allows 100 connections by default and a pool opens 10 unless
+ * told otherwise, so the pools are kept small here.
+ *
  * <p>Tests share one database, so each test must create its own data and assert on it (not on
  * global row counts) unless it cleans up after itself.
  */
-@SpringBootTest(properties = "curiosity.cli.enabled=false")
+@SpringBootTest(properties = {"curiosity.cli.enabled=false", "spring.datasource.hikari.maximum-pool-size=4"})
 public abstract class PostgresTestBase {
 
     /** Alpine PostGIS on Postgres 17; keep in sync with docker-compose.yml. */

@@ -63,27 +63,12 @@ public class RawWikipediaRepository {
     }
 
     /**
-     * The payload to derive staging from, per requested title: highest {@code lastrevid} first (rows
-     * without a revision last), then newest fetch, then highest id. Titles with no stored row are left out.
+     * The payload to derive staging from, per requested title, chosen by the rule in {@link LatestPayloads}.
+     * Titles with no stored row are left out.
      *
      * @return requested title to payload as JSON text
      */
     public Map<String, String> latestPayloads(Collection<String> titles) {
-        if (titles.isEmpty()) {
-            return Map.of();
-        }
-        Map<String, String> payloads = new HashMap<>();
-        jdbc.sql("""
-                select distinct on (title) title, payload::text as payload
-                from raw.wikipedia_page
-                where title = any(:titles)
-                order by title, lastrevid desc nulls last, fetched_at desc, id desc""")
-                .param("titles", titles.toArray(String[]::new))
-                .query((rs, rowNum) -> {
-                    payloads.put(rs.getString("title"), rs.getString("payload"));
-                    return null;
-                })
-                .list();
-        return payloads;
+        return LatestPayloads.read(jdbc, "raw.wikipedia_page", "title", titles);
     }
 }

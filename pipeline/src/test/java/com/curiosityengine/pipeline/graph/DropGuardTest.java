@@ -1,10 +1,8 @@
-package com.curiosityengine.pipeline.enrich;
+package com.curiosityengine.pipeline.graph;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.curiosityengine.pipeline.enrich.DropGuard.DropCheck;
-import com.curiosityengine.pipeline.graph.QualityCheckResult;
-import com.curiosityengine.pipeline.graph.Severity;
+import com.curiosityengine.pipeline.graph.DropGuard.DropCheck;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

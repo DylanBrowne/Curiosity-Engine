@@ -43,8 +43,8 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
     @Test
     void nullToValueIsAChange() {
         // Guards "is distinct from": with "<>", null <> 'x' is null (not true), so this update would be skipped.
-        StagedPlace withoutDescription = new StagedPlace(qid, "Lake", "en", null, 47.6, -122.3, List.of(), null, null, null, List.of());
-        StagedPlace withDescription = new StagedPlace(qid, "Lake", "en", "a lake", 47.6, -122.3, List.of(), null, null, null, List.of());
+        StagedPlace withoutDescription = new StagedPlace(qid, "Lake", "en", null, 47.6, -122.3, List.of(), null, List.of(), null, List.of());
+        StagedPlace withDescription = new StagedPlace(qid, "Lake", "en", "a lake", 47.6, -122.3, List.of(), null, List.of(), null, List.of());
         staged.upsert(withoutDescription, "test-region", runId);
 
         assertThat(staged.upsert(withDescription, "test-region", runId)).isTrue();
@@ -56,7 +56,7 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
     void upsertDetectsImageFileChange() {
         StagedPlace base = place(qid, "Pic");
         StagedPlace withImage = new StagedPlace(qid, "Pic", "en", base.description(), base.latitude(), base.longitude(),
-                base.instanceOf(), base.wikipediaEnTitle(), null, "A.jpg", List.of());
+                base.instanceOf(), base.wikipediaEnTitle(), base.osmClaims(), "A.jpg", List.of());
         staged.upsert(base, "test-region", runId);
 
         assertThat(staged.upsert(withImage, "test-region", runId)).isTrue();
@@ -79,7 +79,7 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
 
     @Test
     void storesArraysAndNullables() {
-        staged.upsert(new StagedPlace(qid, "宇宙針", "ja", null, 47.6, -122.3, List.of("Q1440300", "Q570116"), null, null, null, List.of()),
+        staged.upsert(new StagedPlace(qid, "宇宙針", "ja", null, 47.6, -122.3, List.of("Q1440300", "Q570116"), null, List.of(), null, List.of()),
                 "test-region", runId);
 
         var row = jdbc.sql("select label, description, wikipedia_en_title, array_length(instance_of, 1) as n "
@@ -106,9 +106,20 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
         staged.recordRejection(runId, RejectionSource.COMMONS, qid, "commons: file missing");
         staged.recordRejection(runId, RejectionSource.WIKIPEDIA, qid, "wikipedia: page missing");
 
-        Integer n = jdbc.sql("select count(*) from ops.rejected_record where run_id = :r and qid = :q")
-                .param("r", runId).param("q", qid).query(Integer.class).single();
-        assertThat(n).isEqualTo(2);
+        assertThat(jdbc.sql("select source from ops.rejected_record where run_id = :r and qid = :q order by source")
+                .param("r", runId).param("q", qid).query(String.class).list())
+                .containsExactly(RejectionSource.COMMONS, RejectionSource.WIKIPEDIA);
+    }
+
+    @Test
+    void rejectionWithoutSourceDefaultsToWikidata() {
+        // Rows written before V12 had no source column; the migration's default marks them as Wikidata's.
+        jdbc.sql("insert into ops.rejected_record (run_id, qid, reason) values (:r, :q, 'legacy')")
+                .param("r", runId).param("q", qid).update();
+
+        assertThat(jdbc.sql("select source from ops.rejected_record where run_id = :r and qid = :q")
+                .param("r", runId).param("q", qid).query(String.class).single())
+                .isEqualTo(RejectionSource.WIKIDATA);
     }
 
     @Test
@@ -138,6 +149,32 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
         assertThat(jdbc.sql("select count(*) from staging.place where qid = :q").param("q", qid)
                 .query(Integer.class).single()).isZero();
         assertThat(linkTargets()).isEmpty();
+    }
+
+    @Test
+    void upsertReplacesOsmClaims() {
+        staged.upsert(withOsmClaims(qid, "r1", "w2"), "test-region", runId);
+
+        assertThat(staged.upsert(withOsmClaims(qid, "w2", "n3"), "test-region", runId)).isTrue();
+
+        assertThat(osmClaims()).containsExactlyInAnyOrder("w2", "n3");
+    }
+
+    @Test
+    void upsertWithSameOsmClaimsIsNoOp() {
+        staged.upsert(withOsmClaims(qid, "w2", "n3"), "test-region", runId);
+
+        assertThat(staged.upsert(withOsmClaims(qid, "w2", "n3"), "test-region", runId)).isFalse();
+        assertThat(osmClaims()).containsExactlyInAnyOrder("w2", "n3");
+    }
+
+    @Test
+    void deletingAPlaceDeletesItsClaims() {
+        staged.upsert(withOsmClaims(qid, "r1"), "test-region", runId);
+
+        staged.delete(qid);
+
+        assertThat(osmClaims()).isEmpty();
     }
 
     @Test
@@ -222,13 +259,22 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
                 .query(String.class).list();
     }
 
+    private List<String> osmClaims() {
+        return jdbc.sql("select feature_id from staging.place_osm_claim where qid = :q").param("q", qid)
+                .query(String.class).list();
+    }
+
+    private static StagedPlace withOsmClaims(String qid, String... claims) {
+        return new StagedPlace(qid, "Mapped", "en", null, 47.6, -122.3, List.of(), null, List.of(claims), null, List.of());
+    }
+
     private static StagedPlace withLinks(String qid, String... targets) {
         List<PlaceLink> links = java.util.Arrays.stream(targets).map(t -> new PlaceLink("P84", t)).toList();
-        return new StagedPlace(qid, "Linked", "en", null, 47.6, -122.3, List.of(), null, null, null, links);
+        return new StagedPlace(qid, "Linked", "en", null, 47.6, -122.3, List.of(), null, List.of(), null, links);
     }
 
     private static StagedPlace place(String qid, String label) {
         return new StagedPlace(qid, label, "en", "observation tower", 47.6204, -122.3491,
-                List.of("Q1440300"), "Space Needle", null, null, List.of());
+                List.of("Q1440300"), "Space Needle", List.of(), null, List.of());
     }
 }

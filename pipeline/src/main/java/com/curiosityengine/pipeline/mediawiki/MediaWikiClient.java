@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -152,8 +153,9 @@ public class MediaWikiClient {
      * response's {@code continue} object is sent back with the original parameters until a
      * response has none. Pages from all responses are merged by title.
      *
-     * @throws UpstreamException if a 200 response carries {@code error} or lacks {@code query.pages},
-     *     or if the API returns the same continuation twice; {@code warnings} are logged, not thrown
+     * @throws UpstreamException if a 200 response is not JSON, carries {@code error} or lacks
+     *     {@code query.pages}, or if the API returns the same continuation twice; {@code warnings}
+     *     are logged, not thrown
      */
     private QueryResult query(String apiUrl, Map<String, String> params) {
         Map<String, String> base = new HashMap<>(params);
@@ -173,7 +175,7 @@ public class MediaWikiClient {
             if (firstUri == null) {
                 firstUri = uri;
             }
-            JsonNode root = mapper.readTree(http.get(uri));
+            JsonNode root = readJson(uri, http.get(uri));
             // The API reports some failures as HTTP 200 with an "error" object; treating that as
             // "no pages" would let a broken batch pass as a successful run.
             if (root.has("error") || !root.path("query").path("pages").isArray()) {
@@ -201,6 +203,18 @@ public class MediaWikiClient {
             continuation = next;
         } while (!continuation.isEmpty());
         return new QueryResult(firstUri, Instant.now(), pages, normalized, redirects);
+    }
+
+    /**
+     * Parses a 200 body. A proxy or maintenance page can answer 200 with HTML; that is an upstream
+     * failure of this request, reported like the others rather than as a bare parser exception.
+     */
+    private JsonNode readJson(URI uri, String body) {
+        try {
+            return mapper.readTree(body);
+        } catch (JacksonException e) {
+            throw new UpstreamException(uri, 200, "response is not valid JSON: " + e.getOriginalMessage(), e);
+        }
     }
 
     private static void collectMappings(JsonNode list, Map<String, String> into) {

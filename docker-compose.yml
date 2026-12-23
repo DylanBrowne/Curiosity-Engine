@@ -15,5 +15,13 @@ services:
       interval: 5s
       retries: 10
 
+  # Not a service that keeps running: enrich-osm starts this image itself (docker run) to filter
+  # OpenStreetMap extracts. The profile keeps `docker compose up` from starting it.
+  # Build it with: docker compose build osmium
+  osmium:
+    build: ./docker/osmium
+    image: curiosity-osmium
+    profiles: [tools]
+
 volumes:
   pgdata:

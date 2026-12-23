@@ -3,6 +3,7 @@ package com.curiosityengine.pipeline.region;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.curiosityengine.pipeline.support.PostgresTestBase;
+import java.net.URI;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -20,5 +21,11 @@ class RegionConfigBindingIT extends PostgresTestBase {
         assertThat(region.bounds()).isEqualTo(new BoundingBox(46.90, -123.30, 48.45, -121.80));
         assertThat(region.tileDegrees()).isEqualTo(0.25);
         assertThat(region.bounds().tiles(region.tileDegrees())).hasSize(7 * 6);
+    }
+
+    @Test
+    void pugetSoundHasAnExtractUrl() {
+        assertThat(catalog.get("puget-sound").osmExtractUrl()).isEqualTo(
+                URI.create("https://download.geofabrik.de/north-america/us/washington-latest.osm.pbf"));
     }
 }

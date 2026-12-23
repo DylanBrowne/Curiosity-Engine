@@ -1,6 +1,7 @@
 package com.curiosityengine.pipeline.enrich;
 
-import com.curiosityengine.pipeline.enrich.DropGuard.DropCheck;
+import com.curiosityengine.pipeline.graph.DropGuard;
+import com.curiosityengine.pipeline.graph.DropGuard.DropCheck;
 import com.curiosityengine.pipeline.graph.QualityCheckRepository;
 import com.curiosityengine.pipeline.graph.QualityCheckResult;
 import com.curiosityengine.pipeline.ingest.IngestRegionJob;

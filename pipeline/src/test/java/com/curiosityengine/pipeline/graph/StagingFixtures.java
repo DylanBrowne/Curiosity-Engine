@@ -1,5 +1,8 @@
 package com.curiosityengine.pipeline.graph;
 
+import com.curiosityengine.pipeline.raw.RawOsmRepository;
+import java.net.URI;
+import java.time.Instant;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -15,11 +18,17 @@ public class StagingFixtures {
     }
 
     public void clearAll() {
-        // Curated enrichment first: it references curated.item.
+        // Curated enrichment and OpenStreetMap links first: they reference curated.item.
+        jdbc.sql("delete from curated.osm_link").update(); // also references curated.osm_feature
+        jdbc.sql("delete from curated.osm_feature").update();
+        jdbc.sql("delete from curated.osm_extract").update();
         jdbc.sql("delete from curated.item_summary").update();
         jdbc.sql("delete from curated.item_image").update();
         jdbc.sql("delete from staging.wikipedia_summary").update();
         jdbc.sql("delete from staging.item_image").update();
+        jdbc.sql("delete from staging.osm_link").update(); // references staging.osm_feature
+        jdbc.sql("delete from staging.osm_feature").update();
+        jdbc.sql("delete from staging.osm_extract").update();
         jdbc.sql("delete from curated.edge").update();
         jdbc.sql("delete from curated.item").update();
         jdbc.sql("delete from staging.place_link").update();
@@ -50,6 +59,65 @@ public class StagingFixtures {
     public void link(String src, String property, String dst) {
         jdbc.sql("insert into staging.place_link (src_qid, property, dst_qid) values (:s, :p, :d)")
                 .param("s", src).param("p", property).param("d", dst).update();
+    }
+
+    /** Stages Wikidata's claim that {@code featureId}, such as {@code w123}, is the place on OpenStreetMap. */
+    public void osmClaim(String qid, String featureId) {
+        jdbc.sql("insert into staging.place_osm_claim (qid, feature_id) values (:q, :f)")
+                .param("q", qid).param("f", featureId).update();
+    }
+
+    /**
+     * Makes an invented OpenStreetMap snapshot the region's current one.
+     *
+     * @param day the snapshot's date, such as {@code 2026-12-01}
+     * @return the snapshot's ID in {@code raw.osm_extract}
+     */
+    public long osmExtract(String regionCode, String day, long runId) {
+        Instant at = Instant.parse(day + "T21:00:00Z");
+        URI url = URI.create("https://download.example.org/" + regionCode + "-" + day + ".osm.pbf");
+        long id = new RawOsmRepository(jdbc).recordExtract(regionCode, url, "aaa", at, at, runId);
+        jdbc.sql("""
+                insert into staging.osm_extract (region_code, extract_id, source_run_id) values (:region, :id, :r)
+                on conflict (region_code) do update set extract_id = excluded.extract_id
+                """).param("region", regionCode).param("id", id).param("r", runId).update();
+        return id;
+    }
+
+    /**
+     * Stages an OpenStreetMap feature named {@code "OSM name " + featureId}, with no visit info.
+     *
+     * @param featureId such as {@code w123}
+     * @param wkt       the shape as well-known text, or null for none
+     */
+    public void osmFeature(String featureId, String wkt, long extractId, long runId) {
+        jdbc.sql("""
+                insert into staging.osm_feature (feature_id, osm_type, osm_id, version, name, geom, extract_id,
+                                                 source_run_id)
+                values (:f, case left(:f, 1) when 'n' then 'node' when 'w' then 'way' else 'relation' end,
+                        cast(substr(:f, 2) as bigint), 3, :name,
+                        cast('SRID=4326;' || cast(:wkt as text) as geometry), :e, :r)
+                """).param("f", featureId).param("name", "OSM name " + featureId).param("wkt", wkt)
+                .param("e", extractId).param("r", runId).update();
+    }
+
+    /** Stages a shown link that an OpenStreetMap tag gave. {@code main} makes it the place's main feature. */
+    public void osmLink(String qid, String featureId, boolean main, long runId) {
+        osmLink(qid, featureId, main, null, runId);
+    }
+
+    /** Stages a link that is held back for being too far away. */
+    public void heldBackOsmLink(String qid, String featureId, long runId) {
+        osmLink(qid, featureId, false, "too_far", runId);
+    }
+
+    private void osmLink(String qid, String featureId, boolean main, String heldBackReason, long runId) {
+        jdbc.sql("""
+                insert into staging.osm_link (qid, feature_id, found_by, is_main, distance_m, held_back_reason,
+                                              source_run_id)
+                values (:q, :f, array['osm_tag'], :main, 12.5, :reason, :r)
+                """).param("q", qid).param("f", featureId).param("main", main).param("reason", heldBackReason)
+                .param("r", runId).update();
     }
 
     /** Sets {@code wikipedia_en_title} on a staged place or topic. */

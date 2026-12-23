@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written input for OsmiumImageIT. All IDs, names and places are made up. -->
+<osm version="0.6" generator="hand">
+  <node id="1" version="1" timestamp="2026-01-01T00:00:00Z" lat="47.60" lon="-122.30"/>
+  <node id="2" version="1" timestamp="2026-01-01T00:00:00Z" lat="47.60" lon="-122.29"/>
+  <node id="3" version="1" timestamp="2026-01-01T00:00:00Z" lat="47.61" lon="-122.29"/>
+  <node id="4" version="1" timestamp="2026-01-01T00:00:00Z" lat="47.61" lon="-122.30"/>
+  <node id="5" version="2" timestamp="2026-01-02T00:00:00Z" lat="47.62" lon="-122.31">
+    <tag k="name" v="Tagged, node"/>
+    <tag k="wikidata" v="Q5"/>
+  </node>
+  <!-- No tags -->
+  <node id="6" version="1" timestamp="2026-01-01T00:00:00Z" lat="47.62" lon="-122.32"/>
+  <!-- Two tags are named like fields that osmium adds -->
+  <node id="7" version="1" timestamp="2026-01-01T00:00:00Z" lat="47.62" lon="-122.33">
+    <tag k="@type" v="way"/>
+    <tag k="@id" v="55"/>
+    <tag k="name" v="Odd tags"/>
+  </node>
+  <!-- A closed way that is a building -->
+  <way id="10" version="3" timestamp="2026-01-03T00:00:00Z">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/>
+    <tag k="building" v="yes"/>
+    <tag k="opening_hours" v="Mo-Fr 08:00-17:00"/>
+  </way>
+  <!-- A stream -->
+  <way id="11" version="1" timestamp="2026-01-01T00:00:00Z">
+    <nd ref="1"/><nd ref="3"/>
+    <tag k="waterway" v="stream"/>
+  </way>
+  <!-- The outer ring of relation 20 -->
+  <way id="12" version="1" timestamp="2026-01-01T00:00:00Z">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="1"/>
+  </way>
+  <!-- A relation that is an area -->
+  <relation id="20" version="4" timestamp="2026-01-04T00:00:00Z">
+    <member type="way" ref="12" role="outer"/>
+    <tag k="type" v="multipolygon"/>
+    <tag k="leisure" v="park"/>
+  </relation>
+  <!-- A relation that osmium does not draw -->
+  <relation id="21" version="5" timestamp="2026-01-05T00:00:00Z">
+    <member type="way" ref="11" role=""/>
+    <tag k="type" v="waterway"/>
+    <tag k="name" v="Ruisseau é, 50% = x"/>
+    <tag k="wikidata" v="Q21"/>
+  </relation>
+</osm>

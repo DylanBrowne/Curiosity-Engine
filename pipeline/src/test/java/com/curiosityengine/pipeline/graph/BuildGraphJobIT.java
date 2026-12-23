@@ -1,6 +1,7 @@
 package com.curiosityengine.pipeline.graph;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.curiosityengine.pipeline.run.PipelineRun;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
@@ -13,6 +14,7 @@ import java.util.TreeMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 class BuildGraphJobIT extends PostgresTestBase {
@@ -67,10 +69,10 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(run.regionCode()).isNull();
         assertThat(results(result.runId())).containsOnlyKeys(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
-                "image_license_allowed", "enrichment_coverage");
+                "image_license_allowed", "enrichment_coverage", "osm_coverage");
         assertThat(result.checks()).extracting(QualityCheckResult::name).containsExactly(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
-                "image_license_allowed", "enrichment_coverage");
+                "image_license_allowed", "enrichment_coverage", "osm_coverage");
         String summary = jdbc.sql("select detail from ops.quality_check_result where run_id = :r and check_name = 'summary'")
                 .param("r", result.runId()).query(String.class).single();
         assertThat(summary).contains("places=3").contains("latestIngestRunId=" + ingestRun);
@@ -92,7 +94,7 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(run.status()).isEqualTo(RunStatus.FAILED);
         assertThat(run.errorMessage()).contains("place_count_drop");
         assertThat(results(second.runId())).containsEntry("place_count_drop", false);
-        assertThat(results(second.runId())).hasSize(7);
+        assertThat(results(second.runId())).hasSize(8);
     }
 
     @Test
@@ -224,5 +226,98 @@ class BuildGraphJobIT extends PostgresTestBase {
                 """).param("r", result.runId()).query(String.class).single();
         assertThat(detail).isEqualTo(
                 "places: summary=2/4 (50.0%) image=1/4 (25.0%); topics: summary=1/1 (100.0%) image=0/1 (0.0%)");
+    }
+
+    @Test
+    void osmCoverageIsRecorded() {
+        places(4);
+        long extract = fixtures.osmExtract("graph-test", "2026-12-01", ingestRun);
+        fixtures.osmFeature("w1", "MULTIPOLYGON(((20 10,20.001 10,20.001 10.001,20 10)))", extract, ingestRun);
+        fixtures.osmFeature("n2", "POINT(20 11)", extract, ingestRun);
+        fixtures.osmFeature("w3", "LINESTRING(20 12,20.001 12)", extract, ingestRun);
+        jdbc.sql("update staging.osm_feature set opening_hours = '24/7' where feature_id in ('n2', 'w3')").update();
+        fixtures.osmLink("Q5000", "w1", true, ingestRun);
+        fixtures.osmLink("Q5001", "n2", true, ingestRun);
+        fixtures.osmLink("Q5002", "w3", true, ingestRun);
+        fixtures.heldBackOsmLink("Q5003", "w1", ingestRun);
+
+        BuildResult result = job.run(false);
+
+        assertThat(result.promoted()).isTrue();
+        assertThat(jdbc.sql("""
+                select severity, passed, detail from ops.quality_check_result
+                where run_id = :r and check_name = 'osm_coverage'
+                """).param("r", result.runId()).query().singleRow())
+                .containsEntry("severity", "INFO").containsEntry("passed", true)
+                .containsEntry("detail", "places: link=3/4 (75.0%) outline=1/4 (25.0%) visit_info=2/4 (50.0%)");
+    }
+
+    @Test
+    void blockedBuildKeepsTheOsmLayer() {
+        places(10);
+        long extract = fixtures.osmExtract("graph-test", "2026-12-01", ingestRun);
+        fixtures.osmFeature("n1", "POINT(20 10)", extract, ingestRun);
+        fixtures.osmFeature("n2", "POINT(20 11)", extract, ingestRun);
+        fixtures.osmLink("Q5000", "n1", true, ingestRun);
+        fixtures.osmLink("Q5001", "n1", true, ingestRun);
+        job.run(false);
+        List<String> before = curatedOsmRows();
+        assertThat(before).as("one feature, two links and one snapshot").hasSize(4);
+
+        // The blocked build deletes Q5000's link with its place, and would bring a new main feature for Q5001.
+        for (int i = 0; i < 3; i++) {
+            fixtures.retire("Q" + (5000 + i));
+        }
+        jdbc.sql("update staging.osm_link set feature_id = 'n2' where qid = 'Q5001'").update();
+        fixtures.osmExtract("graph-test", "2026-12-08", ingestRun);
+        BuildResult blocked = job.run(false);
+
+        assertThat(blocked.promoted()).isFalse();
+        assertThat(curatedOsmRows()).isEqualTo(before);
+    }
+
+    @Test
+    void failedOsmCopyKeepsTheGraphAndIsNotQuotedInTheRunLog() {
+        places(2);
+        long extract = fixtures.osmExtract("graph-test", "2026-12-01", ingestRun);
+        fixtures.osmFeature("n1", "POINT(20 10)", extract, ingestRun);
+        fixtures.osmLink("Q5000", "n1", true, ingestRun);
+        job.run(false);
+        List<String> osmBefore = curatedOsmRows();
+        assertThat(osmBefore).as("one feature, one link and one snapshot").hasSize(3);
+        fixtures.place("Q5002", 12.0, 20.0, ingestRun);
+        jdbc.sql("update staging.osm_feature set name = 'Invented Secret' where feature_id = 'n1'").update();
+
+        // Postgres quotes the whole row when it breaks a check. The table is shared, so the check has to go again.
+        jdbc.sql("""
+                alter table curated.osm_feature add constraint it_curated_refused_name
+                    check (name <> 'Invented Secret')""").update();
+        try {
+            assertThatThrownBy(() -> job.run(false))
+                    .isInstanceOf(IllegalStateException.class)
+                    .cause().as("there was something to leak")
+                    .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("Invented Secret");
+        } finally {
+            jdbc.sql("alter table curated.osm_feature drop constraint it_curated_refused_name").update();
+        }
+
+        assertThat(jdbc.sql("""
+                select status, error_message from ops.pipeline_runs
+                where job_name = 'build-graph' order by id desc limit 1
+                """).query().singleRow())
+                .containsEntry("status", "FAILED")
+                .containsEntry("error_message", "java.lang.IllegalStateException: copying the OpenStreetMap layer"
+                        + " failed (DataIntegrityViolationException); the log has the details");
+        assertThat(curatedPlaces()).as("without the place added since").isEqualTo(2);
+        assertThat(curatedOsmRows()).isEqualTo(osmBefore);
+    }
+
+    private List<String> curatedOsmRows() {
+        return jdbc.sql("""
+                select f::text from curated.osm_feature f
+                union all select l::text from curated.osm_link l
+                union all select e::text from curated.osm_extract e
+                order by 1
+                """).query(String.class).list();
     }
 }

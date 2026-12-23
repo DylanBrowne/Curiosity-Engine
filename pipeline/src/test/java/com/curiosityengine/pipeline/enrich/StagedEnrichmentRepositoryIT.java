@@ -75,6 +75,18 @@ class StagedEnrichmentRepositoryIT extends PostgresTestBase {
     }
 
     @Test
+    void nullAndValueTransitionsAreChangesButNullToNullIsNot() {
+        // Plain "<>" treats a comparison with NULL as unknown; "is distinct from" must catch both directions.
+        assertThat(repo.upsertImage("Q1", image(null), run1)).isTrue();
+        assertThat(repo.upsertImage("Q1", image(null), run1)).as("null -> null").isFalse();
+        assertThat(repo.upsertImage("Q1", image("Ann"), run1)).as("null -> value").isTrue();
+        assertThat(repo.upsertImage("Q1", image(null), run2)).as("value -> null").isTrue();
+
+        assertThat(jdbc.sql("select artist, source_run_id from staging.item_image where qid = 'Q1'").query().singleRow())
+                .containsEntry("artist", null).containsEntry("source_run_id", run2);
+    }
+
+    @Test
     void deleteNotInKeepsListed() {
         for (String q : List.of("Q1", "Q2", "Q3")) {
             repo.upsertSummary(q, summary("x"), run1);

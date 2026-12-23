@@ -21,3 +21,9 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
+
+tasks.test {
+    // OsmiumImageIT builds this image. Without this line Gradle would call the tests up to date after a change to it.
+    inputs.dir(rootDir.resolve("docker/osmium")).withPropertyName("osmiumImage")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

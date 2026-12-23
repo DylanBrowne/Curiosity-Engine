@@ -1,9 +1,27 @@
 package com.curiosityengine.pipeline.region;
 
+import java.net.URI;
+
 /**
  * A geographic area the pipeline ingests.
  *
- * @param code        stable identifier used on the command line and stored on every row, e.g. {@code puget-sound}
- * @param tileDegrees tile size for splitting discovery queries; shrink it if Wikidata queries time out
+ * @param code          stable identifier used on the command line and stored on every row, e.g. {@code puget-sound}
+ * @param tileDegrees   tile size for splitting discovery queries; shrink it if Wikidata queries time out
+ * @param osmExtractUrl address of the latest OpenStreetMap extract covering the region, or null if it has none
  */
-public record Region(String code, String displayName, BoundingBox bounds, double tileDegrees) {}
+public record Region(String code, String displayName, BoundingBox bounds, double tileDegrees, URI osmExtractUrl) {
+
+    /**
+     * The address of the latest extract, for work that cannot be done without one.
+     *
+     * @throws IllegalArgumentException if the region has none; the message names the missing setting
+     */
+    public URI requiredOsmExtractUrl() {
+        if (osmExtractUrl == null) {
+            throw new IllegalArgumentException(
+                    "Region '%1$s' has no OpenStreetMap extract. Set curiosity.regions.%1$s.osm-extract-url"
+                            .formatted(code));
+        }
+        return osmExtractUrl;
+    }
+}

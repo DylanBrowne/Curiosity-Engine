@@ -1,5 +1,6 @@
 package com.curiosityengine.pipeline.region;
 
+import java.net.URI;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -11,5 +12,6 @@ public record RegionProperties(Map<String, RegionConfig> regions) {
         regions = regions == null ? Map.of() : Map.copyOf(regions);
     }
 
-    public record RegionConfig(String displayName, BoundingBox bounds, double tileDegrees) {}
+    /** @param osmExtractUrl optional; null for a region without an OpenStreetMap extract */
+    public record RegionConfig(String displayName, BoundingBox bounds, double tileDegrees, URI osmExtractUrl) {}
 }

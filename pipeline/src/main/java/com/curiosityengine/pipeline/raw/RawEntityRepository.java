@@ -69,28 +69,12 @@ public class RawEntityRepository {
     }
 
     /**
-     * The payload to derive staging from, per QID: highest {@code lastrevid} first (rows without a
-     * revision last), then newest fetch. QIDs with no stored row are left out. Preferring the highest
-     * revision keeps a legacy row or a late-stored older fetch from beating the current content.
+     * The payload to derive staging from, per QID, chosen by the rule in {@link LatestPayloads}.
+     * QIDs with no stored row are left out.
      *
      * @return QID to payload as JSON text
      */
     public Map<String, String> latestPayloads(Collection<String> qids) {
-        if (qids.isEmpty()) {
-            return Map.of();
-        }
-        Map<String, String> payloads = new HashMap<>();
-        jdbc.sql("""
-                select distinct on (qid) qid, payload::text as payload
-                from raw.wikidata_entity
-                where qid = any(:qids)
-                order by qid, lastrevid desc nulls last, fetched_at desc, id desc""")
-                .param("qids", qids.toArray(String[]::new))
-                .query((rs, rowNum) -> {
-                    payloads.put(rs.getString("qid"), rs.getString("payload"));
-                    return null;
-                })
-                .list();
-        return payloads;
+        return LatestPayloads.read(jdbc, "raw.wikidata_entity", "qid", qids);
     }
 }

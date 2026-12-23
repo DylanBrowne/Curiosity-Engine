@@ -3,29 +3,24 @@ package com.curiosityengine.pipeline.enrich;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.curiosityengine.pipeline.enrich.FakeMediaWiki.Article;
 import com.curiosityengine.pipeline.graph.StagingFixtures;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer;
-import com.curiosityengine.pipeline.wikidata.FakeWikidataServer.Request;
-import com.curiosityengine.pipeline.wikidata.FakeWikidataServer.Response;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
 import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The enrich drop guard end to end (spec §5, Dylan's drop-guard requirements 1–5). Each test first
@@ -37,17 +32,11 @@ import tools.jackson.databind.node.ObjectNode;
  */
 class EnrichJobDropGuardIT extends PostgresTestBase {
 
-    static final String WIKIPEDIA = "/wikipedia/api.php";
-    static final String COMMONS = "/commons/api.php";
+    static final String WIKIPEDIA = FakeMediaWiki.WIKIPEDIA;
+    static final String COMMONS = FakeMediaWiki.COMMONS;
     static final int PAGES = 10;
     static final FakeWikidataServer SERVER = new FakeWikidataServer();
-    static final ObjectMapper JSON = JsonMapper.builder().build();
-
-    record Article(long pageId, long revision, String qid, String extract) {}
-
-    static final Map<String, Article> ARTICLES = new ConcurrentHashMap<>();
-    /** Commons files by name, valued by their License code. */
-    static final Map<String, String> FILES = new ConcurrentHashMap<>();
+    static final FakeMediaWiki WIKI = new FakeMediaWiki(SERVER);
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -70,16 +59,19 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
     long fixtureRun;
     String suffix;
 
+    /** The fixture run stands in for the ingest that staged the places; close it like a real run. */
+    @AfterEach
+    void finishFixtureRun() {
+        runs.succeed(fixtureRun);
+    }
+
     @BeforeEach
     void setUp() {
         fx = new StagingFixtures(jdbc);
         fx.clearAll();
         fixtureRun = runs.start("enrich-drop-guard-it-fixture");
         suffix = " " + UUID.randomUUID();
-        ARTICLES.clear();
-        FILES.clear();
-        SERVER.on(WIKIPEDIA, EnrichJobDropGuardIT::wikipedia);
-        SERVER.on(COMMONS, EnrichJobDropGuardIT::commons);
+        WIKI.reset();
     }
 
     @Test
@@ -149,7 +141,7 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
     @Test
     void firstRunPassesWithEmptyStaging() {
         createArticles();
-        IntStream.rangeClosed(1, 3).forEach(i -> ARTICLES.put(title(i), new Article(i, 2000 + i, "Q" + i, "")));
+        IntStream.rangeClosed(1, 3).forEach(i -> WIKI.articles.put(title(i), new Article(i, 2000 + i, "Q" + i, "")));
         assertThat(staged.summaryCount()).isZero();
 
         EnrichResult result = job.run(false);
@@ -239,7 +231,7 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
             String qid = "Q" + i;
             fx.place(qid, i, i, fixtureRun);
             fx.wikipediaTitle(qid, title(i));
-            ARTICLES.put(title(i), new Article(i, 1000 + i, qid, "Intro " + i + "."));
+            WIKI.articles.put(title(i), new Article(i, 1000 + i, qid, "Intro " + i + "."));
         }
     }
 
@@ -251,14 +243,14 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
     private void addImages() {
         for (int i = 1; i <= PAGES; i++) {
             fx.imageFile("Q" + i, file(i));
-            FILES.put(file(i), "pd");
+            WIKI.files.put(file(i), "pd");
         }
     }
 
     /** Upstream relicenses the files of Q1..Qn to a license off the allow-list. */
     private void disallowLicenses(int n) {
         for (int i = 1; i <= n; i++) {
-            FILES.put(file(i), "cc-by-nc-2.0");
+            WIKI.files.put(file(i), "cc-by-nc-2.0");
         }
     }
 
@@ -274,54 +266,8 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
     /** Upstream edits pages Q1..Qn to a blank intro, under a new revision so they are re-fetched. */
     private void blankExtracts(int n) {
         for (int i = 1; i <= n; i++) {
-            ARTICLES.put(title(i), new Article(i, 2000 + i, "Q" + i, ""));
+            WIKI.articles.put(title(i), new Article(i, 2000 + i, "Q" + i, ""));
         }
-    }
-
-    // --- fake Wikipedia -------------------------------------------------------------------------
-
-    private static Response wikipedia(Request request) {
-        boolean extracts = request.query().get("prop").startsWith("extracts");
-        ObjectNode root = JSON.createObjectNode().put("batchcomplete", true);
-        ArrayNode pages = root.putObject("query").putArray("pages");
-        for (String title : request.query().get("titles").split("\\|")) {
-            Article article = ARTICLES.get(title);
-            ObjectNode page = pages.addObject();
-            if (article == null) {
-                page.put("ns", 0).put("title", title).put("missing", true);
-                continue;
-            }
-            page.put("pageid", article.pageId()).put("ns", 0).put("title", title);
-            page.put("lastrevid", article.revision());
-            if (extracts) {
-                page.put("extract", article.extract());
-                page.putObject("pageprops").put("wikibase_item", article.qid());
-            }
-        }
-        return Response.ok(JSON.writeValueAsString(root));
-    }
-
-    private static Response commons(Request request) {
-        ObjectNode root = JSON.createObjectNode().put("batchcomplete", true);
-        ArrayNode pages = root.putObject("query").putArray("pages");
-        for (String title : request.query().get("titles").split("\\|")) {
-            String license = FILES.get(title.substring("File:".length()));
-            ObjectNode page = pages.addObject().put("ns", 6).put("title", title);
-            if (license == null) {
-                page.put("missing", true);
-                continue;
-            }
-            String path = title.substring("File:".length()).replace(' ', '_');
-            ObjectNode info = page.putArray("imageinfo").addObject()
-                    .put("thumburl", "https://upload.example/thumb/" + path)
-                    .put("url", "https://upload.example/" + path)
-                    .put("descriptionurl", "https://commons.example/wiki/File:" + path);
-            ObjectNode meta = info.putObject("extmetadata");
-            meta.putObject("License").put("value", license);
-            meta.putObject("Artist").put("value", "A. Photographer");
-            meta.putObject("AttributionRequired").put("value", license.equals("pd") ? "false" : "true");
-        }
-        return Response.ok(JSON.writeValueAsString(root));
     }
 
     // --- assertion helpers ----------------------------------------------------------------------
