@@ -20,6 +20,9 @@ public class StagingFixtures {
         jdbc.sql("delete from curated.item_image").update();
         jdbc.sql("delete from staging.wikipedia_summary").update();
         jdbc.sql("delete from staging.item_image").update();
+        jdbc.sql("delete from staging.osm_link").update(); // references staging.osm_feature
+        jdbc.sql("delete from staging.osm_feature").update();
+        jdbc.sql("delete from staging.osm_extract").update();
         jdbc.sql("delete from curated.edge").update();
         jdbc.sql("delete from curated.item").update();
         jdbc.sql("delete from staging.place_link").update();
@@ -50,6 +53,12 @@ public class StagingFixtures {
     public void link(String src, String property, String dst) {
         jdbc.sql("insert into staging.place_link (src_qid, property, dst_qid) values (:s, :p, :d)")
                 .param("s", src).param("p", property).param("d", dst).update();
+    }
+
+    /** Stages Wikidata's claim that {@code featureId}, such as {@code w123}, is the place on OpenStreetMap. */
+    public void osmClaim(String qid, String featureId) {
+        jdbc.sql("insert into staging.place_osm_claim (qid, feature_id) values (:q, :f)")
+                .param("q", qid).param("f", featureId).update();
     }
 
     /** Sets {@code wikipedia_en_title} on a staged place or topic. */
