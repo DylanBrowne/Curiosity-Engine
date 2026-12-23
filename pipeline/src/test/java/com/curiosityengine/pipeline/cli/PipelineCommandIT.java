@@ -9,6 +9,7 @@ import com.curiosityengine.pipeline.graph.QualityCheckResult;
 import com.curiosityengine.pipeline.graph.Severity;
 import com.curiosityengine.pipeline.graph.StagingFixtures;
 import com.curiosityengine.pipeline.ingest.IngestRegionJob;
+import com.curiosityengine.pipeline.osm.EnrichOsmJob;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.region.RegionCatalog;
@@ -36,11 +37,20 @@ class PipelineCommandIT extends PostgresTestBase {
         registry.add("curiosity.regions.it-cli.bounds.north", () -> "11");
         registry.add("curiosity.regions.it-cli.bounds.east", () -> "11");
         registry.add("curiosity.regions.it-cli.tile-degrees", () -> "1");
+        registry.add("curiosity.regions.it-cli-osm.display-name", () -> "it-cli-osm");
+        registry.add("curiosity.regions.it-cli-osm.bounds.south", () -> "12");
+        registry.add("curiosity.regions.it-cli-osm.bounds.west", () -> "12");
+        registry.add("curiosity.regions.it-cli-osm.bounds.north", () -> "13");
+        registry.add("curiosity.regions.it-cli-osm.bounds.east", () -> "13");
+        registry.add("curiosity.regions.it-cli-osm.tile-degrees", () -> "1");
+        registry.add("curiosity.regions.it-cli-osm.osm-extract-url",
+                () -> "https://example.invalid/it-cli-latest.osm.pbf");
     }
 
     @Autowired IngestRegionJob job;
     @Autowired BuildGraphJob buildGraphJob;
     @Autowired EnrichJob enrichJob;
+    @Autowired EnrichOsmJob enrichOsmJob;
     @Autowired PipelineRunRepository runs;
     @Autowired JdbcClient jdbc;
     @Autowired RegionCatalog regions;
@@ -48,7 +58,8 @@ class PipelineCommandIT extends PostgresTestBase {
     private final ByteArrayOutputStream err = new ByteArrayOutputStream();
 
     private PipelineCommand command() {
-        return new PipelineCommand(job, enrichJob, buildGraphJob, regions, new PrintStream(err, true, StandardCharsets.UTF_8));
+        return new PipelineCommand(job, enrichJob, enrichOsmJob, buildGraphJob, regions,
+                new PrintStream(err, true, StandardCharsets.UTF_8));
     }
 
     private String errText() {
@@ -82,7 +93,8 @@ class PipelineCommandIT extends PostgresTestBase {
         command.run(new DefaultApplicationArguments("foo"));
 
         assertThat(command.getExitCode()).isEqualTo(2);
-        assertThat(errText()).contains("Usage: ingest --region=<code> | enrich [--accept-drop] | build-graph [--accept-drop]");
+        assertThat(errText()).contains("Usage: ingest --region=<code> | enrich [--accept-drop] "
+                + "| enrich-osm --region=<code> [--accept-drop] | build-graph [--accept-drop]");
     }
 
     @Test
@@ -208,7 +220,7 @@ class PipelineCommandIT extends PostgresTestBase {
                         "1200 of 3900 (31%) < 80%"),
                 new QualityCheckResult("image_count_drop", Severity.BLOCKING, true, "ok")),
                 RunCounts.ZERO));
-        PipelineCommand command = new PipelineCommand(job, stub, buildGraphJob, regions,
+        PipelineCommand command = new PipelineCommand(job, stub, enrichOsmJob, buildGraphJob, regions,
                 new PrintStream(err, true, StandardCharsets.UTF_8));
 
         command.run(new DefaultApplicationArguments("enrich"));
@@ -223,7 +235,7 @@ class PipelineCommandIT extends PostgresTestBase {
     void enrichAcceptDropIsPassedToTheJob() {
         EnrichJob stub = Mockito.mock(EnrichJob.class);
         Mockito.when(stub.run(true)).thenReturn(new EnrichResult(2L, true, List.of(), RunCounts.ZERO));
-        PipelineCommand command = new PipelineCommand(job, stub, buildGraphJob, regions,
+        PipelineCommand command = new PipelineCommand(job, stub, enrichOsmJob, buildGraphJob, regions,
                 new PrintStream(err, true, StandardCharsets.UTF_8));
 
         command.run(new DefaultApplicationArguments("enrich", "--accept-drop"));
@@ -235,12 +247,161 @@ class PipelineCommandIT extends PostgresTestBase {
     void enrichFailureExitsOne() {
         EnrichJob stub = Mockito.mock(EnrichJob.class);
         Mockito.when(stub.run(false)).thenThrow(new IllegalStateException("boom"));
-        PipelineCommand command = new PipelineCommand(job, stub, buildGraphJob, regions,
+        PipelineCommand command = new PipelineCommand(job, stub, enrichOsmJob, buildGraphJob, regions,
                 new PrintStream(err, true, StandardCharsets.UTF_8));
 
         command.run(new DefaultApplicationArguments("enrich"));
 
         assertThat(command.getExitCode()).isEqualTo(1);
         assertThat(errText()).contains("Enrich failed: java.lang.IllegalStateException: boom");
+    }
+
+    @Test
+    void ingestRejectsAcceptDrop() {
+        IngestRegionJob stub = Mockito.mock(IngestRegionJob.class);
+        PipelineCommand command = new PipelineCommand(stub, enrichJob, enrichOsmJob, buildGraphJob, regions,
+                new PrintStream(err, true, StandardCharsets.UTF_8));
+
+        command.run(new DefaultApplicationArguments("ingest", "--region=x", "--accept-drop"));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("Usage");
+        Mockito.verifyNoInteractions(stub);
+    }
+
+    @Test
+    void enrichRejectsRegion() {
+        EnrichJob stub = Mockito.mock(EnrichJob.class);
+        PipelineCommand command = new PipelineCommand(job, stub, enrichOsmJob, buildGraphJob, regions,
+                new PrintStream(err, true, StandardCharsets.UTF_8));
+
+        command.run(new DefaultApplicationArguments("enrich", "--region=x"));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("Usage");
+        Mockito.verifyNoInteractions(stub);
+    }
+
+    /** A command whose enrich-osm job is a mock, so that no test here can start a download. */
+    private PipelineCommand commandWith(EnrichOsmJob stub) {
+        return new PipelineCommand(job, enrichJob, stub, buildGraphJob, regions,
+                new PrintStream(err, true, StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void enrichOsmRequiresRegion() {
+        EnrichOsmJob stub = Mockito.mock(EnrichOsmJob.class);
+        PipelineCommand command = commandWith(stub);
+
+        command.run(new DefaultApplicationArguments("enrich-osm"));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("Usage");
+        Mockito.verifyNoInteractions(stub);
+    }
+
+    @Test
+    void enrichOsmUnknownRegionListsKnownRegions() {
+        EnrichOsmJob stub = Mockito.mock(EnrichOsmJob.class);
+        PipelineCommand command = commandWith(stub);
+
+        command.run(new DefaultApplicationArguments("enrich-osm", "--region=atlantis"));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("atlantis").contains("it-cli-osm");
+        Mockito.verifyNoInteractions(stub);
+    }
+
+    @Test
+    void enrichOsmRegionWithoutExtractUrlExitsTwo() {
+        EnrichOsmJob stub = Mockito.mock(EnrichOsmJob.class);
+        PipelineCommand command = commandWith(stub);
+
+        command.run(new DefaultApplicationArguments("enrich-osm", "--region=it-cli"));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("curiosity.regions.it-cli.osm-extract-url");
+        Mockito.verifyNoInteractions(stub);
+    }
+
+    @Test
+    void enrichOsmUnknownOptionExitsTwo() {
+        EnrichOsmJob stub = Mockito.mock(EnrichOsmJob.class);
+        PipelineCommand command = commandWith(stub);
+
+        command.run(new DefaultApplicationArguments("enrich-osm", "--region=it-cli-osm", "--force"));
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("Usage");
+        Mockito.verifyNoInteractions(stub);
+    }
+
+    @Test
+    void enrichOsmRejectsBadOptionValues() {
+        List<List<String>> cases = List.of(
+                List.of("enrich-osm", "--region=it-cli-osm", "--region=it-cli-osm"),
+                List.of("enrich-osm", "--region="),
+                List.of("enrich-osm", "--region=it-cli-osm", "--accept-drop=false"));
+        EnrichOsmJob stub = Mockito.mock(EnrichOsmJob.class);
+        for (List<String> arguments : cases) {
+            err.reset();
+            PipelineCommand command = commandWith(stub);
+
+            command.run(new DefaultApplicationArguments(arguments.toArray(String[]::new)));
+
+            assertThat(command.getExitCode()).as("%s", arguments).isEqualTo(2);
+            assertThat(errText()).as("%s", arguments).contains("Usage");
+        }
+        Mockito.verifyNoInteractions(stub);
+    }
+
+    @Test
+    void enrichOsmPassesRegionAndAcceptDrop() {
+        EnrichOsmJob stub = Mockito.mock(EnrichOsmJob.class);
+        Mockito.when(stub.run("it-cli-osm", true))
+                .thenReturn(new EnrichResult(3L, true, List.of(), RunCounts.ZERO));
+        PipelineCommand command = commandWith(stub);
+
+        command.run(new DefaultApplicationArguments("enrich-osm", "--region=it-cli-osm", "--accept-drop"));
+
+        assertThat(command.getExitCode()).isZero();
+        Mockito.verify(stub).run("it-cli-osm", true);
+    }
+
+    @Test
+    void enrichOsmBlockedExitsOne() {
+        EnrichOsmJob stub = Mockito.mock(EnrichOsmJob.class);
+        Mockito.when(stub.run("it-cli-osm", false)).thenReturn(new EnrichResult(4L, false, List.of(
+                new QualityCheckResult("osm_link_count_drop", Severity.BLOCKING, false, "10 of 40 (25%) < 80%")),
+                RunCounts.ZERO));
+        PipelineCommand command = commandWith(stub);
+
+        command.run(new DefaultApplicationArguments("enrich-osm", "--region=it-cli-osm"));
+
+        assertThat(command.getExitCode()).isEqualTo(1);
+        assertThat(errText()).contains("OSM data not written; blocked by: osm_link_count_drop (10 of 40 (25%) < 80%)");
+    }
+
+    /** An IllegalArgumentException from the job is a failed run, not a bad argument. */
+    @Test
+    void enrichOsmFailureExitsOne() {
+        EnrichOsmJob stub = Mockito.mock(EnrichOsmJob.class);
+        Mockito.when(stub.run("it-cli-osm", false)).thenThrow(new IllegalArgumentException("boom"));
+        PipelineCommand command = commandWith(stub);
+
+        command.run(new DefaultApplicationArguments("enrich-osm", "--region=it-cli-osm"));
+
+        assertThat(command.getExitCode()).isEqualTo(1);
+        assertThat(errText()).contains("Enrich-osm failed: java.lang.IllegalArgumentException: boom");
+    }
+
+    @Test
+    void usageListsEnrichOsm() {
+        PipelineCommand command = command();
+
+        command.run(new DefaultApplicationArguments());
+
+        assertThat(command.getExitCode()).isEqualTo(2);
+        assertThat(errText()).contains("enrich-osm --region=<code> [--accept-drop]");
     }
 }
