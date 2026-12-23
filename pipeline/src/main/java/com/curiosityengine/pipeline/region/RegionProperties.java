@@ -12,6 +12,10 @@ public record RegionProperties(Map<String, RegionConfig> regions) {
         regions = regions == null ? Map.of() : Map.copyOf(regions);
     }
 
-    /** @param osmExtractUrl optional; null for a region without an OpenStreetMap extract */
-    public record RegionConfig(String displayName, BoundingBox bounds, double tileDegrees, URI osmExtractUrl) {}
+    /**
+     * @param osmExtractUrl          optional; null for a region without an OpenStreetMap extract
+     * @param openLibraryPlaceSuffix optional; null for a region without an Open Library place suffix
+     */
+    public record RegionConfig(String displayName, BoundingBox bounds, double tileDegrees, URI osmExtractUrl,
+            String openLibraryPlaceSuffix) {}
 }

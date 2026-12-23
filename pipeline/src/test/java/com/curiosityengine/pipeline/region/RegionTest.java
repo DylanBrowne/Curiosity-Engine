@@ -14,12 +14,12 @@ class RegionTest {
     void requiredOsmExtractUrlReturnsTheConfiguredUrl() {
         URI url = URI.create("https://example.test/somewhere-latest.osm.pbf");
 
-        assertThat(new Region("somewhere", "Somewhere", BOUNDS, 1, url).requiredOsmExtractUrl()).isEqualTo(url);
+        assertThat(new Region("somewhere", "Somewhere", BOUNDS, 1, url, null).requiredOsmExtractUrl()).isEqualTo(url);
     }
 
     @Test
     void requiredOsmExtractUrlNamesTheRegionAndTheMissingSetting() {
-        Region region = new Region("nowhere", "Nowhere", BOUNDS, 1, null);
+        Region region = new Region("nowhere", "Nowhere", BOUNDS, 1, null, null);
 
         assertThatThrownBy(region::requiredOsmExtractUrl)
                 .isInstanceOf(IllegalArgumentException.class)

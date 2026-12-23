@@ -23,6 +23,8 @@ curiosity:
       tile-degrees: 0.25
       # OpenStreetMap extract covering the region. Redirects to a dated file, which is what gets recorded.
       osm-extract-url: https://download.geofabrik.de/north-america/us/washington-latest.osm.pbf
+      # What Open Library adds to a place name in its subjects, for example "tacoma (wash.)".
+      open-library-place-suffix: "(wash.)"
   graph:
     nearby-k: 8
     nearby-radius-m: 1500

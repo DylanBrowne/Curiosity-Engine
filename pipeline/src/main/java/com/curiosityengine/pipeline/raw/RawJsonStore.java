@@ -17,10 +17,11 @@ import tools.jackson.databind.ObjectMapper;
 @Repository
 public class RawJsonStore {
 
-    /** The tables of this shape, each with the license of what it holds. */
+    /** The tables of this shape, each with the license of what it holds; {@code none-named} if none was given. */
     public enum Table {
         MUSICBRAINZ_VENUE("raw.musicbrainz_venue", "CC0-1.0"),
-        MUSICBRAINZ_RELEASE("raw.musicbrainz_release", "CC0-1.0");
+        MUSICBRAINZ_RELEASE("raw.musicbrainz_release", "CC0-1.0"),
+        OPENLIBRARY_RESULT("raw.openlibrary_result", "none-named");
 
         private final String tableName;
         private final String license;

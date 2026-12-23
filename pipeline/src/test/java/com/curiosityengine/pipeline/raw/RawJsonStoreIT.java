@@ -81,6 +81,15 @@ class RawJsonStoreIT extends PostgresTestBase {
         }
     }
 
+    @Test
+    void openLibraryRowsSayThatNoLicenseIsNamed() {
+        assertThat(insert(Table.OPENLIBRARY_RESULT, "{\"works\": []}", FIRST_FETCH)).isTrue();
+        assertThat(insert(Table.OPENLIBRARY_RESULT, "{\"works\": []}", SECOND_FETCH)).isFalse();
+
+        assertThat(jdbc.sql("select license from raw.openlibrary_result where key = :key")
+                .param("key", key).query(String.class).single()).isEqualTo("none-named");
+    }
+
     private boolean insert(Table table, String json, Instant fetchedAt) {
         return store.insertIfChanged(
                 table, new FetchedJson(key, json, "https://example.org/record", fetchedAt), runId);
