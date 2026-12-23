@@ -9,7 +9,11 @@ import java.util.regex.Pattern;
 
 /**
  * Splits the plain text of a Wikipedia summary into sentences. One of them may be shown to people on its own, so a
- * broken sentence is worse than two joined ones: where it is unclear, the text is not split.
+ * broken sentence is worse than two joined ones or a lost one: where it is unclear, the text is not split.
+ *
+ * <p>Only text that ends in closing punctuation is a sentence. A line without it at the end is a heading, a list item
+ * or a sentence cut in half by the line break. It is left out, and so is the first piece of the next line, which may
+ * be the other half.
  */
 final class SentenceSplitter {
 
@@ -21,6 +25,9 @@ final class SentenceSplitter {
      */
     private static final Pattern END = Pattern.compile(
             "[.!?…]+[\"'”’)\\]]*(?=[\\s\\p{Zs}]+[\\p{Lu}\\p{Lt}\\p{Nd}\"'“‘(\\[])");
+
+    /** Ends in closing punctuation. A colon, a semicolon or a comma does not close a sentence. */
+    private static final Pattern FINISHED = Pattern.compile("[.!?…][\"'”’)\\]]*$");
 
     /** A lone capital, as in "J. D. Howard", or letters with periods between them, as in "U.S" and "A.M.A". */
     private static final Pattern INITIALS = Pattern.compile("\\p{Lu}|(\\p{L}{1,2}\\.)+\\p{L}{1,2}");
@@ -44,22 +51,43 @@ final class SentenceSplitter {
 
     private SentenceSplitter() {}
 
-    /** The sentences in order. Each is an exact part of the text, without the space around it. */
+    /**
+     * The sentences in order. Each is an exact part of the text, without the space around it, and ends in closing
+     * punctuation.
+     */
     static List<String> split(String text) {
         List<String> sentences = new ArrayList<>();
+        boolean cut = false; // whether the last line that was not blank ended without closing punctuation
         for (String line : LINE_BREAK.split(text)) {
-            BitSet quoted = quoted(line);
-            Matcher end = END.matcher(line);
-            int start = 0;
-            while (end.find()) {
-                if (!quoted.get(end.end()) && !endsWithAbbreviation(line, end)) {
-                    add(sentences, line.substring(start, end.end()));
-                    start = end.end();
-                }
+            List<String> pieces = pieces(line);
+            if (pieces.isEmpty()) {
+                continue;
             }
-            add(sentences, line.substring(start));
+            boolean unfinished = !FINISHED.matcher(pieces.getLast()).find();
+            int from = cut ? 1 : 0;
+            int to = unfinished ? pieces.size() - 1 : pieces.size();
+            if (from < to) {
+                sentences.addAll(pieces.subList(from, to));
+            }
+            cut = unfinished;
         }
         return sentences;
+    }
+
+    /** The line cut after each end of a sentence. The last piece may have none. */
+    private static List<String> pieces(String line) {
+        List<String> pieces = new ArrayList<>();
+        BitSet quoted = quoted(line);
+        Matcher end = END.matcher(line);
+        int start = 0;
+        while (end.find()) {
+            if (!quoted.get(end.end()) && !endsWithAbbreviation(line, end)) {
+                add(pieces, line.substring(start, end.end()));
+                start = end.end();
+            }
+        }
+        add(pieces, line.substring(start));
+        return pieces;
     }
 
     /**
@@ -128,7 +156,7 @@ final class SentenceSplitter {
         return Character.isWhitespace(c) || Character.isSpaceChar(c);
     }
 
-    private static void add(List<String> sentences, String part) {
+    private static void add(List<String> pieces, String part) {
         int from = 0;
         int to = part.length();
         while (from < to && isSpace(part.charAt(from))) {
@@ -138,7 +166,7 @@ final class SentenceSplitter {
             to--;
         }
         if (from < to) {
-            sentences.add(part.substring(from, to));
+            pieces.add(part.substring(from, to));
         }
     }
 }

@@ -80,9 +80,39 @@ class SentenceSplitterTest {
     }
 
     @Test
-    void lineBreakAlwaysEndsASentence() {
-        assertThat(SentenceSplitter.split("A park in the U.S.\nand its pond\r\n\r\nThe end"))
-                .containsExactly("A park in the U.S.", "and its pond", "The end");
+    void lineBreakAfterClosingPunctuationEndsASentence() {
+        assertThat(SentenceSplitter.split("A park in the U.S.\nIts pond is deep!\r\n\r\n(It floats.)\nDone…"))
+                .containsExactly("A park in the U.S.", "Its pond is deep!", "(It floats.)", "Done…");
+    }
+
+    /** Neither half of it may be offered. */
+    @Test
+    void sentenceCutByALineBreakIsLeftOut() {
+        assertThat(SentenceSplitter.split(
+                "It is old. It is a high school in Seattle,\n \n located in Mount Baker. It is big.\nIt is open."))
+                .containsExactly("It is old.", "It is big.", "It is open.");
+        for (String cut : List.of("the", "Seattle,", "are:", "Arts;", "(Tacoma City Theaters)", "\"patterns of")) {
+            assertThat(SentenceSplitter.split("It closed. It was near " + cut + "\nthe bay. It burned."))
+                    .as(cut)
+                    .containsExactly("It closed.", "It burned.");
+        }
+    }
+
+    /** The line after them is left out too: it may be the other half of the last one. */
+    @Test
+    void headingsAndListItemsAreNotSentences() {
+        assertThat(SentenceSplitter.split("History")).isEmpty();
+        assertThat(SentenceSplitter.split(
+                "The buildings include:\nKing County Courthouse (1916)\nSeattle City Hall (2005)\nAll are downtown."))
+                .isEmpty();
+        assertThat(SentenceSplitter.split("It is a museum.\n\nCollections\nIt has grown. It is free."))
+                .containsExactly("It is a museum.", "It is free.");
+    }
+
+    @Test
+    void unfinishedLastPieceOfTheTextIsLeftOut() {
+        assertThat(SentenceSplitter.split("It is a park. The boundaries of the area are"))
+                .containsExactly("It is a park.");
     }
 
     @Test
