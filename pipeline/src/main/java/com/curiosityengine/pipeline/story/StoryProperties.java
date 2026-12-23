@@ -10,8 +10,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param notADestination Wikidata types (P31) that nobody visits. A place whose types are all on the list is not
  *                        asked about. Set in {@code application.yml}, with the name of each type.
- * @param maxAttempts     for the calls to the model, which are not built yet: total attempts per request,
- *                        including the first
+ * @param maxAttempts     total attempts to ask the picker about one place, including the first
+ * @param retryDelayMs    sets the pause before another attempt: twice this before the second, and twice as long
+ *                        before each one after that
  * @param approvedPicker  for publishing hooks, which is not built yet: names the model and prompt version whose
  *                        picks were reviewed and may be shown. Empty while none is approved.
  */
@@ -19,6 +20,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record StoryProperties(
         List<String> notADestination,
         @DefaultValue("2") int maxAttempts,
+        @DefaultValue("1000") long retryDelayMs,
         @DefaultValue("") String approvedPicker) {
 
     private static final Pattern QID = Pattern.compile("Q[1-9][0-9]*");
@@ -36,6 +38,9 @@ public record StoryProperties(
         notADestination = List.copyOf(notADestination);
         if (maxAttempts < 1) {
             throw new IllegalArgumentException("curiosity.stories.max-attempts must be >= 1");
+        }
+        if (retryDelayMs < 0) {
+            throw new IllegalArgumentException("curiosity.stories.retry-delay-ms must be >= 0");
         }
         approvedPicker = approvedPicker == null ? "" : approvedPicker;
     }

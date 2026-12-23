@@ -5,10 +5,11 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 
 /**
- * The drop guard of {@code enrich-music}, {@code enrich-books}, {@code enrich} and {@code enrich-osm}: what a run
- * would stage must be at least 80% of what is staged now, or staging is left untouched. {@code enrich-music} counts
- * the region's places with a music moment, {@code enrich-books} its places and their linked topics with a book,
- * {@code enrich} the rows of each source, {@code enrich-osm} the region's places with a shown OpenStreetMap link.
+ * The drop guard of {@code enrich-music}, {@code enrich-books}, {@code enrich}, {@code pick-stories} and
+ * {@code enrich-osm}: what a run would stage must be at least 80% of what is staged now, or staging is left untouched.
+ * {@code enrich-music} counts the region's places with a music moment, {@code enrich-books} its places and their linked
+ * topics with a book, {@code enrich} the rows of each source, {@code pick-stories} the history hooks,
+ * {@code enrich-osm} the region's places with a shown OpenStreetMap link.
  * Pure rules, no I/O.
  *
  * <p>The minimum is {@code ceil(0.8 × current)} in integer arithmetic, the same rule as the
@@ -24,6 +25,7 @@ public final class DropGuard {
     public static final String OSM_LINK_COUNT_DROP = "osm_link_count_drop";
     public static final String MUSIC_PLACE_COUNT_DROP = "music_place_count_drop";
     public static final String BOOK_ITEM_COUNT_DROP = "book_item_count_drop";
+    public static final String STORY_HOOK_COUNT_DROP = "story_hook_count_drop";
     static final String OVERRIDDEN = "overridden by --accept-drop";
 
     /**
