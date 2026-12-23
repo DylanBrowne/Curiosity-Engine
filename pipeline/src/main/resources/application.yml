@@ -28,3 +28,16 @@ curiosity:
   graph:
     nearby-k: 8
     nearby-radius-m: 1500
+  stories:
+    # Wikidata types (P31) of places nobody visits. A place is not asked for a history hook if every type it has
+    # is on this list.
+    not-a-destination:
+      - Q14350     # radio station
+      - Q43229     # organization
+      - Q163740    # nonprofit organization
+      - Q192611    # electoral unit
+      - Q104146934 # state-level electoral district
+      - Q7972581   # state legislative district
+      - Q398141    # school district
+      - Q15726209  # school district
+      - Q180958    # faculty

@@ -1,0 +1,104 @@
+package com.curiosityengine.pipeline.story;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class SentenceSplitterTest {
+
+    @Test
+    void sentencesEndAtTheirPunctuation() {
+        assertThat(SentenceSplitter.split("It burned in 1889. Who did it? Nobody knows! 1890 was quiet."))
+                .containsExactly("It burned in 1889.", "Who did it?", "Nobody knows!", "1890 was quiet.");
+    }
+
+    @Test
+    void abbreviationsDoNotEndASentence() {
+        for (String sentence : List.of(
+                "The choir of St. Mark's sings on Sundays.",
+                "It was rated by the A.M.A. Committee in 1910.",
+                "The land belongs to the U.S. Army today.",
+                "The road to Mt. Rainier starts here.",
+                "The outlaw J. D. Howard hid in the cellar.",
+                "Engine House No. 1 still stands.",
+                "It was built for Gov. Elisha P. Ferry by Dr. Smith.",
+                "The mill of Smith & Co. Lumber closed.",
+                "The fort (est. 1856) guarded the bay.",
+                "Some trees, e.g. Douglas firs, are older.",
+                "A statue of Martin Luther King Jr. Way walkers know stands here.",
+                "Chateau Ste. Michelle is a winery.",
+                "The sculpture is by Lee Kelly (b. 1932) of Oregon.")) {
+            assertThat(SentenceSplitter.split(sentence)).containsExactly(sentence);
+        }
+    }
+
+    @Test
+    void sentenceEndingInAnAbbreviationStillEnds() {
+        assertThat(SentenceSplitter.split("It is the oldest in the U.S. The park opened later."))
+                .containsExactly("It is the oldest in the U.S.", "The park opened later.");
+        assertThat(SentenceSplitter.split("He moved to Washington, D.C. In 1901 he returned."))
+                .containsExactly("He moved to Washington, D.C.", "In 1901 he returned.");
+        assertThat(SentenceSplitter.split("It was run by Boeing Co. It closed."))
+                .containsExactly("It was run by Boeing Co.", "It closed.");
+    }
+
+    @Test
+    void quotesAndBracketsStayWithTheirSentence() {
+        assertThat(SentenceSplitter.split(
+                "They call it \"The Rock.\" It is old (very old.) He said “no.” 'Fine.' Done."))
+                .containsExactly("They call it \"The Rock.\"", "It is old (very old.)", "He said “no.”",
+                        "'Fine.'", "Done.");
+        assertThat(SentenceSplitter.split("It is a museum. \"Old Ironsides\" is inside. (It floats.)"))
+                .containsExactly("It is a museum.", "\"Old Ironsides\" is inside.", "(It floats.)");
+    }
+
+    @Test
+    void quotationIsNotBrokenApart() {
+        for (String sentence : List.of(
+                "A critic wrote, \"It may be young. It is not modern.\"",
+                "The chief said: “Enough is enough. We need to get back.”",
+                "Their slogans read \"Built Green? Nope black!\" on the fence.")) {
+            assertThat(SentenceSplitter.split(sentence + " It closed."))
+                    .containsExactly(sentence, "It closed.");
+        }
+    }
+
+    /** Wikipedia has some, and one must not join everything after it. */
+    @Test
+    void quoteWithoutItsPartnerDoesNotJoinSentences() {
+        assertThat(SentenceSplitter.split("It hosted a Party\" in June. It was part of \"Fire Stations. It closed."))
+                .containsExactly("It hosted a Party\" in June.", "It was part of \"Fire Stations.", "It closed.");
+        assertThat(SentenceSplitter.split("It is “flattened. It is square. Then “Fine.” Done."))
+                .containsExactly("It is “flattened.", "It is square.", "Then “Fine.”", "Done.");
+    }
+
+    @Test
+    void lowerCaseAfterAPeriodDoesNotEndASentence() {
+        assertThat(SentenceSplitter.split("The show Jeopardy! was taped at approx. noon."))
+                .containsExactly("The show Jeopardy! was taped at approx. noon.");
+    }
+
+    @Test
+    void lineBreakAlwaysEndsASentence() {
+        assertThat(SentenceSplitter.split("A park in the U.S.\nand its pond\r\n\r\nThe end"))
+                .containsExactly("A park in the U.S.", "and its pond", "The end");
+    }
+
+    @Test
+    void everySentenceIsInTheText() {
+        String text = "  Port Townsend  is a city.\u00a0 It has 10,148 people.\n\u00a0In 1.5 miles, see Mt. Baker.  ";
+
+        List<String> sentences = SentenceSplitter.split(text);
+
+        assertThat(sentences).containsExactly(
+                "Port Townsend  is a city.", "It has 10,148 people.", "In 1.5 miles, see Mt. Baker.");
+        assertThat(sentences).allSatisfy(sentence -> assertThat(text).contains(sentence));
+    }
+
+    @Test
+    void emptyTextGivesNothing() {
+        assertThat(SentenceSplitter.split("")).isEmpty();
+        assertThat(SentenceSplitter.split(" \n\u00a0\n ")).isEmpty();
+    }
+}
