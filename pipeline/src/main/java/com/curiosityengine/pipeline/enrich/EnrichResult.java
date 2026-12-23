@@ -5,7 +5,7 @@ import com.curiosityengine.pipeline.run.RunCounts;
 import java.util.List;
 
 /**
- * What one {@code enrich} or {@code enrich-osm} run did.
+ * What one {@code enrich-music}, {@code enrich} or {@code enrich-osm} run did.
  *
  * @param runId   the run's id in {@code ops.pipeline_runs}
  * @param written whether staging was written (the drop guard passed)

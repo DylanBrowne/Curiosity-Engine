@@ -10,7 +10,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
+@ExtendWith(OutputCaptureExtension.class)
 class MomentSelectorTest {
 
     private final MomentSelector selector = new MomentSelector();
@@ -109,6 +113,21 @@ class MomentSelectorTest {
                 "b", new ArtistItem("Q2", 5, 1992));
 
         assertThat(selector.select(List.of(impossible, lastYear), artists)).containsExactly(lastYear);
+    }
+
+    @Test
+    void momentDroppedForItsDeadArtistIsLogged(CapturedOutput output) {
+        Moment impossible = release("tchaikovsky", "r1", year(1992));
+        Moment kept = session("b", day("1992-03-01"));
+        Map<String, ArtistItem> artists = Map.of(
+                "tchaikovsky", new ArtistItem("Q7315", 200, 1893),
+                "b", new ArtistItem("Q2", 5, 1992));
+
+        selector.select(List.of(impossible, kept), artists);
+
+        assertThat(output.getOut().lines().filter(line -> line.contains(impossible.text())))
+                .singleElement().asString().contains("INFO").contains("Q7315").contains("1893");
+        assertThat(output).doesNotContain(kept.text());
     }
 
     @Test

@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 class MomentBuilder {
 
     private static final Logger log = LoggerFactory.getLogger(MomentBuilder.class);
-    private static final String SITE = "https://musicbrainz.org/";
+    static final String SITE = "https://musicbrainz.org/";
 
     /** Nothing but a fixed order, so that the order of MusicBrainz's reply never matters. */
     private static final Comparator<Moment> ORDER = Comparator.comparing(Moment::kind)

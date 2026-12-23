@@ -7,6 +7,7 @@ import com.curiosityengine.pipeline.graph.BuildResult;
 import com.curiosityengine.pipeline.graph.QualityCheckResult;
 import com.curiosityengine.pipeline.graph.Severity;
 import com.curiosityengine.pipeline.ingest.IngestRegionJob;
+import com.curiosityengine.pipeline.music.EnrichMusicJob;
 import com.curiosityengine.pipeline.osm.EnrichOsmJob;
 import com.curiosityengine.pipeline.region.Region;
 import com.curiosityengine.pipeline.region.RegionCatalog;
@@ -23,8 +24,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The single command-line entry point: {@code ingest --region=<code>},
- * {@code enrich [--accept-drop]}, {@code enrich-osm --region=<code> [--accept-drop]} and
- * {@code build-graph [--accept-drop]}. It routes on the one non-option argument,
+ * {@code enrich-music --region=<code> [--accept-drop]}, {@code enrich [--accept-drop]},
+ * {@code enrich-osm --region=<code> [--accept-drop]} and {@code build-graph [--accept-drop]}. It routes on the one non-option argument,
  * so adding a command means adding a case to {@link #run}.
  *
  * <p>Exit codes: 0 success, 1 the run failed (including an enrichment or build blocked by a quality check), 2 bad arguments (nothing was run). Distinct codes let
@@ -37,10 +38,12 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
     static final int OK = 0;
     static final int RUN_FAILED = 1;
     static final int BAD_ARGUMENTS = 2;
-    private static final String USAGE = "Usage: ingest --region=<code> | enrich [--accept-drop] "
+    private static final String USAGE = "Usage: ingest --region=<code> "
+            + "| enrich-music --region=<code> [--accept-drop] | enrich [--accept-drop] "
             + "| enrich-osm --region=<code> [--accept-drop] | build-graph [--accept-drop]";
 
     private final IngestRegionJob ingestJob;
+    private final EnrichMusicJob enrichMusicJob;
     private final EnrichJob enrichJob;
     private final EnrichOsmJob enrichOsmJob;
     private final BuildGraphJob buildGraphJob;
@@ -49,14 +52,15 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
     private int exitCode = OK;
 
     @Autowired
-    public PipelineCommand(IngestRegionJob ingestJob, EnrichJob enrichJob, EnrichOsmJob enrichOsmJob,
-            BuildGraphJob buildGraphJob, RegionCatalog regions) {
-        this(ingestJob, enrichJob, enrichOsmJob, buildGraphJob, regions, System.err);
+    public PipelineCommand(IngestRegionJob ingestJob, EnrichMusicJob enrichMusicJob, EnrichJob enrichJob,
+            EnrichOsmJob enrichOsmJob, BuildGraphJob buildGraphJob, RegionCatalog regions) {
+        this(ingestJob, enrichMusicJob, enrichJob, enrichOsmJob, buildGraphJob, regions, System.err);
     }
 
-    PipelineCommand(IngestRegionJob ingestJob, EnrichJob enrichJob, EnrichOsmJob enrichOsmJob,
-            BuildGraphJob buildGraphJob, RegionCatalog regions, PrintStream err) {
+    PipelineCommand(IngestRegionJob ingestJob, EnrichMusicJob enrichMusicJob, EnrichJob enrichJob,
+            EnrichOsmJob enrichOsmJob, BuildGraphJob buildGraphJob, RegionCatalog regions, PrintStream err) {
         this.ingestJob = ingestJob;
+        this.enrichMusicJob = enrichMusicJob;
         this.enrichJob = enrichJob;
         this.enrichOsmJob = enrichOsmJob;
         this.buildGraphJob = buildGraphJob;
@@ -70,6 +74,7 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
         String command = commands.size() == 1 ? commands.getFirst() : "";
         switch (command) {
             case "ingest" -> ingest(args);
+            case "enrich-music" -> enrichMusic(args);
             case "enrich" -> enrich(args);
             case "enrich-osm" -> enrichOsm(args);
             case "build-graph" -> buildGraph(args);
@@ -90,6 +95,33 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
             exitCode = OK;
         } catch (RuntimeException failed) {
             err.println("Ingest failed: " + failed); // details and the run id are in the log and ops.pipeline_runs
+            exitCode = RUN_FAILED;
+        }
+    }
+
+    private void enrichMusic(ApplicationArguments args) {
+        if (!takesOnly(args, "region", "accept-drop")) {
+            return;
+        }
+        Boolean acceptDrop = parseAcceptDrop(args);
+        if (acceptDrop == null) {
+            return;
+        }
+        Region region = parseRegion(args);
+        if (region == null) {
+            return;
+        }
+        try {
+            EnrichResult result = enrichMusicJob.run(region.code(), acceptDrop);
+            if (result.written()) {
+                exitCode = OK;
+            } else {
+                err.println("Music not written; blocked by: " + failedChecks(result.checks()));
+                exitCode = RUN_FAILED;
+            }
+        } catch (RuntimeException failed) {
+            // Details and the run id are in the log and ops.pipeline_runs.
+            err.println("Enrich-music failed: " + failed);
             exitCode = RUN_FAILED;
         }
     }

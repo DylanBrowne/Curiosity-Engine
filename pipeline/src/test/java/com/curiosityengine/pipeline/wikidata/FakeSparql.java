@@ -56,4 +56,18 @@ public final class FakeSparql {
                 .collect(Collectors.joining(","));
         return "{\"head\":{\"vars\":[\"item\",\"rev\"]},\"results\":{\"bindings\":[" + rows + "]}}";
     }
+
+    /** One row of the answer to an artist query; {@code died} can be null. */
+    public static String artistRow(String qid, String mbid, String sitelinks, String died) {
+        String diedBinding = died == null ? "" : ",\"died\":{\"type\":\"literal\",\"value\":\"" + died + "\"}";
+        return "{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/" + qid + "\"},"
+                + "\"mbid\":{\"type\":\"literal\",\"value\":\"" + mbid + "\"},"
+                + "\"sitelinks\":{\"type\":\"literal\",\"value\":\"" + sitelinks + "\"}" + diedBinding + "}";
+    }
+
+    /** The answer to an artist query. */
+    public static String artistRows(String... rows) {
+        return "{\"head\":{\"vars\":[\"item\",\"mbid\",\"sitelinks\",\"died\"]},\"results\":{\"bindings\":["
+                + String.join(",", rows) + "]}}";
+    }
 }

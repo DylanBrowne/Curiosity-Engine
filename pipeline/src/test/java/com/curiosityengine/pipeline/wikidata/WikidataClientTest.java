@@ -1,5 +1,7 @@
 package com.curiosityengine.pipeline.wikidata;
 
+import static com.curiosityengine.pipeline.wikidata.FakeSparql.artistRow;
+import static com.curiosityengine.pipeline.wikidata.FakeSparql.artistRows;
 import static com.curiosityengine.pipeline.wikidata.FakeWikidataServer.fixture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -197,18 +199,6 @@ class WikidataClientTest {
 
     private static String mbid(int number) {
         return "00000000-0000-0000-0000-%012d".formatted(number);
-    }
-
-    private static String artistRow(String qid, String mbid, String sitelinks, String died) {
-        String diedBinding = died == null ? "" : ",\"died\":{\"type\":\"literal\",\"value\":\"" + died + "\"}";
-        return "{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/" + qid + "\"},"
-                + "\"mbid\":{\"type\":\"literal\",\"value\":\"" + mbid + "\"},"
-                + "\"sitelinks\":{\"type\":\"literal\",\"value\":\"" + sitelinks + "\"}" + diedBinding + "}";
-    }
-
-    private static String artistRows(String... rows) {
-        return "{\"head\":{\"vars\":[\"item\",\"mbid\",\"sitelinks\",\"died\"]},\"results\":{\"bindings\":["
-                + String.join(",", rows) + "]}}";
     }
 
     @Test

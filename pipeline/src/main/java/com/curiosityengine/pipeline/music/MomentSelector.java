@@ -8,12 +8,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /** Picks the few moments of one place that give the best reasons to visit it. */
 @Component
 class MomentSelector {
 
+    private static final Logger log = LoggerFactory.getLogger(MomentSelector.class);
     private static final int MAX_MOMENTS = 3;
 
     /** Nobody recorded music for release before this, so it stands in for the date of an undated moment. */
@@ -29,7 +32,7 @@ class MomentSelector {
      * @return at most {@value #MAX_MOMENTS}, the best first, whatever the order of the candidates
      */
     List<Moment> select(List<Moment> candidates, Map<String, ArtistItem> artists) {
-        List<Moment> possible = candidates.stream().filter(moment -> !diedBefore(moment, artists)).toList();
+        List<Moment> possible = candidates.stream().filter(moment -> isPossible(moment, artists)).toList();
         // An event has no artist to draw anyone, so it is only shown where there is nothing else.
         boolean recordings = possible.stream().anyMatch(moment -> moment.kind() != MomentKind.EVENT);
         List<Moment> ranked = possible.stream()
@@ -63,15 +66,17 @@ class MomentSelector {
     }
 
     /**
-     * True if the artist cannot have been here. MusicBrainz credits some recordings to composers who were dead
-     * long before.
+     * False if the artist had already died, which is logged. MusicBrainz credits some recordings to composers who
+     * were dead long before.
      */
-    private static boolean diedBefore(Moment moment, Map<String, ArtistItem> artists) {
+    private static boolean isPossible(Moment moment, Map<String, ArtistItem> artists) {
         ArtistItem artist = item(moment, artists);
-        if (artist == null || artist.diedYear() == null) {
-            return false;
+        if (artist == null || artist.diedYear() == null
+                || artist.diedYear() >= (moment.date() == null ? FIRST_RECORDINGS : moment.date().year())) {
+            return true;
         }
-        return artist.diedYear() < (moment.date() == null ? FIRST_RECORDINGS : moment.date().year());
+        log.info("Artist {} died in {}, so this is left out: {}", artist.qid(), artist.diedYear(), moment.text());
+        return false;
     }
 
     /**
