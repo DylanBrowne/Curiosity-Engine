@@ -7,8 +7,12 @@ import static org.assertj.core.api.Assertions.within;
 import com.curiosityengine.pipeline.staging.ParseResult.Parsed;
 import com.curiosityengine.pipeline.staging.ParseResult.Rejected;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import tools.jackson.databind.json.JsonMapper;
 
+@ExtendWith(OutputCaptureExtension.class)
 class WikidataPlaceParserTest {
 
     private final WikidataPlaceParser parser = new WikidataPlaceParser(JsonMapper.builder().build());
@@ -26,7 +30,7 @@ class WikidataPlaceParserTest {
         assertThat(place.longitude()).isCloseTo(-122.3491, within(1e-4));
         assertThat(place.instanceOf()).contains("Q1440300");
         assertThat(place.wikipediaEnTitle()).isEqualTo("Space Needle");
-        assertThat(place.osmRelationId()).isNull();
+        assertThat(place.osmClaims()).isEmpty();
         assertThat(place.imageFile()).isEqualTo("Seattle, October 6, 2023 - 60.jpg");
     }
 
@@ -57,7 +61,47 @@ class WikidataPlaceParserTest {
                 {"en":{"language":"en","value":"Lake"}}""", coord("normal", 47.5, -122.2), """
                 ,"P402":[{"mainsnak":{"snaktype":"value","property":"P402","datavalue":{"value":"237385","type":"string"}},"rank":"normal"}]""");
 
-        assertThat(((Parsed) parser.parse(json)).place().osmRelationId()).isEqualTo("237385");
+        assertThat(((Parsed) parser.parse(json)).place().osmClaims()).containsExactly("r237385");
+    }
+
+    @Test
+    void osmClaimsFromAllThreeProperties() {
+        String claims = ",\"P11693\":[" + string("P11693", "3", "normal") + "],"
+                + "\"P10689\":[" + string("P10689", "2", "normal") + "],"
+                + "\"P402\":[" + string("P402", "1", "normal") + "]";
+
+        assertThat(parsePlace(claims).osmClaims()).containsExactly("r1", "w2", "n3");
+    }
+
+    @Test
+    void preferredOsmClaimsReplaceNormalOnes() {
+        String claims = ",\"P402\":[" + string("P402", "1", "normal") + "," + string("P402", "2", "preferred") + ","
+                + string("P402", "3", "deprecated") + "]";
+
+        assertThat(parsePlace(claims).osmClaims()).containsExactly("r2");
+    }
+
+    @Test
+    void severalNormalOsmClaimsAreAllKept() {
+        String claims = ",\"P10689\":[" + string("P10689", "5", "normal") + "," + string("P10689", "4", "normal") + ","
+                + string("P10689", "5", "normal") + "]";
+
+        assertThat(parsePlace(claims).osmClaims()).containsExactly("w5", "w4");
+    }
+
+    @Test
+    void osmClaimThatIsNotANumberIsIgnored(CapturedOutput output) {
+        String number = "{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P11693\","
+                + "\"datavalue\":{\"value\":7}},\"rank\":\"normal\"}";
+        String claims = ",\"P402\":[" + string("P402", "12a", "normal") + "," + string("P402", "0", "normal") + "],"
+                + "\"P10689\":[" + string("P10689", " 7", "normal") + ","
+                + string("P10689", "1234567890123456789", "normal") + "],"
+                + "\"P11693\":[" + number + "]";
+
+        assertThat(parsePlace(claims).osmClaims()).isEmpty();
+        assertThat(output).contains("Q9: ignoring P402 value \"12a\"", "Q9: ignoring P402 value \"0\"",
+                "Q9: ignoring P10689 value \" 7\"", "Q9: ignoring P10689 value \"1234567890123456789\"",
+                "Q9: ignoring P11693 value 7");
     }
 
     @Test
@@ -244,6 +288,12 @@ class WikidataPlaceParserTest {
         return """
                 {"mainsnak":{"snaktype":"value","property":"P18","datavalue":{"value":"%s","type":"string"}},"rank":"%s"}"""
                 .formatted(name, rank);
+    }
+
+    private static String string(String property, String value, String rank) {
+        return """
+                {"mainsnak":{"snaktype":"value","property":"%s","datavalue":{"value":"%s","type":"string"}},"rank":"%s"}"""
+                .formatted(property, value, rank);
     }
 
     private static String item(String property, String target, String rank) {

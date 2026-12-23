@@ -99,6 +99,29 @@ final class WikidataJson {
     }
 
     /**
+     * String values of the preferred-rank statements if there are any, else of the normal-rank ones
+     * (the same rule as {@link #truthyItemIds}). {@code somevalue}/{@code novalue}, deprecated
+     * statements and values that are not strings are ignored. Order is kept; duplicates are not removed.
+     */
+    static List<String> truthyStrings(JsonNode statements) {
+        List<String> preferred = new ArrayList<>();
+        List<String> normal = new ArrayList<>();
+        for (JsonNode statement : statements) {
+            JsonNode snak = statement.path("mainsnak");
+            JsonNode value = snak.path("datavalue").path("value");
+            if (!"value".equals(snak.path("snaktype").asString()) || !value.isString()) {
+                continue;
+            }
+            switch (statement.path("rank").asString()) {
+                case "preferred" -> preferred.add(value.asString());
+                case "normal" -> normal.add(value.asString());
+                default -> { } // deprecated
+            }
+        }
+        return preferred.isEmpty() ? normal : preferred;
+    }
+
+    /**
      * The string value of the best statement (preferred, else first normal; see {@link #bestStatement}),
      * or null. Used for P18 (image), whose value is a Commons file name without the {@code File:} prefix.
      */

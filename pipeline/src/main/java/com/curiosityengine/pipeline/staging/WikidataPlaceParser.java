@@ -6,17 +6,21 @@ import static com.curiosityengine.pipeline.staging.WikidataJson.itemIds;
 import static com.curiosityengine.pipeline.staging.WikidataJson.pickByLanguage;
 import static com.curiosityengine.pipeline.staging.WikidataJson.textOrNull;
 import static com.curiosityengine.pipeline.staging.WikidataJson.truthyItemIds;
+import static com.curiosityengine.pipeline.staging.WikidataJson.truthyStrings;
 
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Turns raw Wikidata entity JSON into a {@link StagedPlace}. Pure: no I/O, so every rule is unit-tested.
+ * Turns raw Wikidata entity JSON into a {@link StagedPlace}. No I/O apart from logging, so every rule is unit-tested.
  *
  * <p>Rules:
  * <ul>
@@ -26,9 +30,13 @@ import tools.jackson.databind.ObjectMapper;
  *       one. {@code deprecated} statements and statements without a concrete value are ignored.
  *       Only valid Earth coordinates count: numeric latitude/longitude in range, globe Earth (Q2)
  *       or unstated. None at all: "no coordinates"; only invalid ones: "invalid coordinates".
- *   <li>Types (P31), English Wikipedia title, OSM relation (P402), and image (P18) are optional.
+ *   <li>Types (P31), English Wikipedia title, OSM IDs, and image (P18) are optional.
  *       The image is the Commons file name (no {@code File:} prefix) of the preferred-rank
  *       statement, else the first normal-rank one; deprecated and non-string statements are ignored.
+ *   <li>OSM IDs: P402 (relation, {@code r}), then P10689 (way, {@code w}), then P11693 (node, {@code n}),
+ *       without duplicates. For each, the preferred-rank values if there are any, else the normal-rank
+ *       ones. A value must be a string holding a positive number of at most 18 digits, with no leading
+ *       zero or spaces; anything else is skipped with a warning.
  *   <li>Links: for each property in {@link LinkProperties#EDGE_TYPES}, the item values of the
  *       preferred-rank statements if there are any, else of the normal-rank ones (the rule behind
  *       SPARQL's {@code wdt:}, which drops historical values). {@code somevalue}/{@code novalue},
@@ -38,7 +46,9 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class WikidataPlaceParser {
 
+    private static final Logger log = LoggerFactory.getLogger(WikidataPlaceParser.class);
     private static final String EARTH = "http://www.wikidata.org/entity/Q2";
+    private static final Pattern OSM_NUMBER = Pattern.compile("[1-9][0-9]{0,17}");
 
     private final ObjectMapper mapper;
 
@@ -71,11 +81,42 @@ public class WikidataPlaceParser {
                 coord.path("longitude").asDouble(),
                 itemIds(entity.path("claims").path("P31")),
                 textOrNull(entity.path("sitelinks").path("enwiki").path("title")),
-                bestStatement(entity.path("claims").path("P402"), s -> true)
-                        .map(s -> s.path("mainsnak").path("datavalue").path("value").asString())
-                        .orElse(null),
+                osmClaims(entity),
                 bestStringValue(entity.path("claims").path("P18")),
                 links(entity)));
+    }
+
+    private static List<String> osmClaims(JsonNode entity) {
+        String qid = entity.path("id").asString();
+        Set<String> claims = new LinkedHashSet<>();
+        addOsmClaims(claims, qid, entity.path("claims"), "P402", "r");
+        addOsmClaims(claims, qid, entity.path("claims"), "P10689", "w");
+        addOsmClaims(claims, qid, entity.path("claims"), "P11693", "n");
+        return List.copyOf(claims);
+    }
+
+    private static void addOsmClaims(Set<String> claims, String qid, JsonNode allClaims, String property,
+            String typePrefix) {
+        JsonNode statements = allClaims.path(property);
+        warnAboutNonStrings(qid, property, statements);
+        for (String number : truthyStrings(statements)) {
+            if (OSM_NUMBER.matcher(number).matches()) {
+                claims.add(typePrefix + number);
+            } else {
+                log.warn("{}: ignoring {} value \"{}\": not an OpenStreetMap ID", qid, property, number);
+            }
+        }
+    }
+
+    /** {@code truthyStrings} drops values that are not strings without a word, so they are reported here. */
+    private static void warnAboutNonStrings(String qid, String property, JsonNode statements) {
+        for (JsonNode statement : statements) {
+            JsonNode value = statement.path("mainsnak").path("datavalue").path("value");
+            if (!value.isMissingNode() && !value.isString()
+                    && !"deprecated".equals(statement.path("rank").asString())) {
+                log.warn("{}: ignoring {} value {}: not an OpenStreetMap ID", qid, property, value);
+            }
+        }
     }
 
     private static List<PlaceLink> links(JsonNode entity) {

@@ -23,33 +23,32 @@ public class StagedPlaceRepository {
      * keeps its original {@code source_run_id} and {@code updated_at}, and the return value counts
      * only real changes. {@code is distinct from} treats two nulls as equal, unlike {@code <>}.
      *
-     * <p>The place's links are replaced to match: links not in the new set are deleted, new ones
-     * inserted. Links are written even when the place row itself is unchanged, so a crash between
-     * the two writes heals on the next run.
+     * <p>The place's links and OSM claims are replaced to match: those not in the new set are deleted,
+     * new ones inserted. They are written even when the place row itself is unchanged, so a crash
+     * between the writes heals on the next run.
      *
-     * @return true if the place row or its links were inserted or actually changed
+     * @return true if the place row, its links or its OSM claims were inserted or actually changed
      */
     public boolean upsert(StagedPlace p, String regionCode, long runId) {
         int changed = jdbc.sql("""
                 insert into staging.place (qid, region_code, label, label_lang, description, latitude, longitude,
-                                           instance_of, wikipedia_en_title, osm_relation_id, image_file,
+                                           instance_of, wikipedia_en_title, image_file,
                                            source_run_id, updated_at)
                 values (:qid, :region, :label, :labelLang, :description, :lat, :lon,
-                        :instanceOf, :wiki, :osm, :image, :runId, now())
+                        :instanceOf, :wiki, :image, :runId, now())
                 on conflict (qid) do update set
                     region_code = excluded.region_code, label = excluded.label, label_lang = excluded.label_lang,
                     description = excluded.description, latitude = excluded.latitude, longitude = excluded.longitude,
                     instance_of = excluded.instance_of, wikipedia_en_title = excluded.wikipedia_en_title,
-                    osm_relation_id = excluded.osm_relation_id, image_file = excluded.image_file,
+                    image_file = excluded.image_file,
                     source_run_id = excluded.source_run_id,
                     updated_at = now()
                 where (place.region_code, place.label, place.label_lang, place.description, place.latitude,
-                       place.longitude, place.instance_of, place.wikipedia_en_title, place.osm_relation_id,
-                       place.image_file)
+                       place.longitude, place.instance_of, place.wikipedia_en_title, place.image_file)
                       is distinct from
                       (excluded.region_code, excluded.label, excluded.label_lang, excluded.description,
                        excluded.latitude, excluded.longitude, excluded.instance_of, excluded.wikipedia_en_title,
-                       excluded.osm_relation_id, excluded.image_file)""")
+                       excluded.image_file)""")
                 .param("qid", p.qid())
                 .param("region", regionCode)
                 .param("label", p.label())
@@ -59,15 +58,15 @@ public class StagedPlaceRepository {
                 .param("lon", p.longitude())
                 .param("instanceOf", p.instanceOf().toArray(String[]::new))
                 .param("wiki", p.wikipediaEnTitle())
-                .param("osm", p.osmRelationId())
                 .param("image", p.imageFile())
                 .param("runId", runId)
                 .update();
         boolean linksChanged = replaceLinks(p);
-        return changed == 1 || linksChanged;
+        boolean claimsChanged = replaceOsmClaims(p);
+        return changed == 1 || linksChanged || claimsChanged;
     }
 
-    /** Removes the place and, through the foreign key's cascade, its links. Returns whether it existed. */
+    /** Removes the place and, through the foreign keys' cascade, its links and OSM claims. Returns whether it existed. */
     public boolean delete(String qid) {
         return jdbc.sql("delete from staging.place where qid = :qid").param("qid", qid).update() == 1;
     }
@@ -145,6 +144,24 @@ public class StagedPlaceRepository {
                 .param("qid", p.qid())
                 .param("props", properties)
                 .param("dsts", targets)
+                .update();
+        return deleted + inserted > 0;
+    }
+
+    private boolean replaceOsmClaims(StagedPlace p) {
+        String[] features = p.osmClaims().toArray(String[]::new);
+        int deleted = jdbc.sql("""
+                delete from staging.place_osm_claim
+                where qid = :qid and feature_id <> all(cast(:features as text[]))""")
+                .param("qid", p.qid())
+                .param("features", features)
+                .update();
+        int inserted = jdbc.sql("""
+                insert into staging.place_osm_claim (qid, feature_id)
+                select :qid, f from unnest(cast(:features as text[])) as f
+                on conflict do nothing""")
+                .param("qid", p.qid())
+                .param("features", features)
                 .update();
         return deleted + inserted > 0;
     }

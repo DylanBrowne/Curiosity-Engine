@@ -3,11 +3,13 @@ package com.curiosityengine.pipeline.staging;
 import java.util.List;
 
 /**
- * A cleaned, typed place. {@code description}, {@code wikipediaEnTitle}, {@code osmRelationId}
- * and {@code imageFile} may be null.
+ * A cleaned, typed place. {@code description}, {@code wikipediaEnTitle}, {@code imageFile}
+ * may be null.
  *
  * @param labelLang  language code of {@code label} (en, mul, or a fallback language)
  * @param instanceOf QIDs of the item's types (Wikidata P31), e.g. Q1440300 "observation tower"
+ * @param osmClaims  OpenStreetMap feature IDs Wikidata claims for the place, e.g. "r237385" (n, w or r plus
+ *                   the number), without duplicates
  * @param imageFile  Commons file name from Wikidata P18, without the {@code File:} prefix
  * @param links      statements to other items for the whitelisted properties, without self-links or duplicates
  */
@@ -20,12 +22,13 @@ public record StagedPlace(
         double longitude,
         List<String> instanceOf,
         String wikipediaEnTitle,
-        String osmRelationId,
+        List<String> osmClaims,
         String imageFile,
         List<PlaceLink> links) {
 
     public StagedPlace {
         instanceOf = List.copyOf(instanceOf);
+        osmClaims = List.copyOf(osmClaims);
         links = List.copyOf(links);
     }
 }
