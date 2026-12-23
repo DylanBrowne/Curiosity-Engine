@@ -170,7 +170,8 @@ class StagedBookRepositoryIT extends PostgresTestBase {
                 third, List.of(book(4))), run1);
 
         // The second has an empty list, the third is not mentioned.
-        int changed = repo.replace(Set.of("Q1", "Q2", "Q3"), Map.of(first, List.of(book(1)), second, List.of()), run2);
+        int changed = repo.replace(REGION, Set.of("Q1", "Q2", "Q3"),
+                Map.of(first, List.of(book(1)), second, List.of()), run2);
 
         assertThat(changed).as("four links and three books").isEqualTo(7);
         assertThat(links()).containsExactly("Q1|1|OL1W|about_place");
@@ -197,6 +198,44 @@ class StagedBookRepositoryIT extends PostgresTestBase {
         assertThat(changed).as("four links and three books").isEqualTo(7);
         assertThat(links()).containsExactly("Q1|1|OL1W|about_place");
         assertThat(rows("select work_key from staging.book")).containsExactly("OL1W");
+    }
+
+    /** No region's guard counts these, and no region's own run would ever remove them. */
+    @Test
+    void itemsOfNoRegionLoseTheirBooksInARunOfAnyRegion() {
+        BookTarget town = town("Q1", REGION);
+        BookTarget otherTown = town("Q2", OTHER_REGION);
+        BookTarget retired = town("Q3", OTHER_REGION);
+        BookTarget unlinked = person("Q11", "Q2", "OL1A");
+        BookTarget linkedFromRetired = person("Q12", "Q3", "OL2A");
+        replace(Map.of(town, List.of(book(1)), otherTown, List.of(book(2)), retired, List.of(book(3)),
+                unlinked, List.of(book(4)), linkedFromRetired, List.of(book(5))), run1);
+        staging.retire("Q3");
+        jdbc.sql("delete from staging.place_link where dst_qid = 'Q11'").update();
+
+        int changed = replace(Map.of(town, List.of(book(1))), run2);
+
+        assertThat(changed).as("three links and three books").isEqualTo(6);
+        assertThat(links()).containsExactly("Q1|1|OL1W|about_place", "Q2|1|OL2W|about_place");
+    }
+
+    /** Only that region's guard counts them, so only that region's run may remove them. */
+    @Test
+    void anotherRegionsItemsThatAreNoTargetAnyMoreKeepTheirBooks() {
+        BookTarget town = town("Q1", REGION);
+        BookTarget withoutArea = town("Q2", OTHER_REGION);
+        BookTarget withoutAuthorId = person("Q11", "Q2", "OL1A");
+        staging.link("Q1", "P361", "Q2"); // the link does not make a place of the other region ours
+        replace(Map.of(town, List.of(book(1)), withoutArea, List.of(book(2)), withoutAuthorId, List.of(book(3))),
+                run1);
+        jdbc.sql("delete from staging.place_external_id where qid = 'Q2'").update();
+        jdbc.sql("delete from staging.topic_external_id where qid = 'Q11'").update();
+
+        assertThat(replace(Map.of(town, List.of(book(1))), run2)).isZero();
+        assertThat(links()).hasSize(3);
+
+        assertThat(repo.replace(OTHER_REGION, Set.of(), Map.of(), run2)).as("two links and two books").isEqualTo(4);
+        assertThat(links()).containsExactly("Q1|1|OL1W|about_place");
     }
 
     @Test
@@ -236,7 +275,7 @@ class StagedBookRepositoryIT extends PostgresTestBase {
         replace(Map.of(town, List.of(book(1))), run1);
         List<String> before = everything();
 
-        assertThatThrownBy(() -> repo.replace(Set.of("Q1"), Map.of(other, List.of(book(2))), run2))
+        assertThatThrownBy(() -> repo.replace(REGION, Set.of("Q1"), Map.of(other, List.of(book(2))), run2))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Q2");
 
         assertThat(everything()).isEqualTo(before);
@@ -332,11 +371,11 @@ class StagedBookRepositoryIT extends PostgresTestBase {
         return new Book("OL" + number + "W", "Title " + number, List.of("Author " + number), 1900 + number, 1);
     }
 
-    /** Replaces the books of exactly the targets given. */
+    /** Replaces the books of exactly the targets given, in a run of {@link #REGION}. */
     private int replace(Map<BookTarget, List<Book>> books, long runId) {
         Set<String> qids = books.keySet().stream().map(BookTarget::qid)
                 .collect(Collectors.toSet());
-        return repo.replace(qids, books, runId);
+        return repo.replace(REGION, qids, books, runId);
     }
 
     private List<String> links() {

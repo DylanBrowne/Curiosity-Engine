@@ -111,7 +111,7 @@ public class EnrichBooksJob {
             }
 
             Set<String> targetQids = targets.stream().map(BookTarget::qid).collect(Collectors.toSet());
-            counter.enriched = staging.replace(targetQids, books, runId);
+            counter.enriched = staging.replace(region.code(), targetQids, books, runId);
             RunCounts counts = counter.snapshot();
             runs.succeed(runId, counts);
             log.info("Run {} succeeded: {}. {}", runId, counts, summary(targets, books));

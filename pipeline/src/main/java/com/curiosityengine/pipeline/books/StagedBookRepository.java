@@ -85,25 +85,42 @@ class StagedBookRepository {
      * write. They need not be targets any more: if many are not, that is a loss the drop guard has to see.
      */
     int itemsWithBooks(String regionCode) {
-        return jdbc.sql("""
-                select count(distinct b.qid)
-                from staging.book_link b
-                left join staging.place own on own.qid = b.qid and own.retired_at is null
-                where own.region_code = :region
-                   or (own.qid is null
-                       and exists (select 1 from staging.current_topic_link l
-                                   join staging.place p on p.qid = l.src_qid
-                                   where l.dst_qid = b.qid and p.region_code = :region))""")
-                .param("region", regionCode)
-                .query(Integer.class)
-                .single();
+        return findItemsWithBooks(regionCode).size();
     }
 
     /**
-     * Makes staging hold exactly these books for the targets, or changes nothing if any part fails. Items that are
-     * no target of any region lose their books too, because no run asks for those again. A row whose data is the
-     * same is left alone: a book keeps its {@code source_run_id} and {@code updated_at}.
+     * The one rule for which region an item with books belongs to. A current place belongs to its own region, also if
+     * another region links to it. Any other item belongs to every region with a current place that links to it, so to
+     * several, or to none.
      *
+     * @param regionCode null for the items that belong to any region
+     */
+    private List<String> findItemsWithBooks(String regionCode) {
+        return jdbc.sql("""
+                select distinct b.qid
+                from staging.book_link b
+                left join staging.place own on own.qid = b.qid and own.retired_at is null
+                where (own.qid is not null
+                       and (cast(:region as text) is null or own.region_code = :region))
+                   or (own.qid is null
+                       and exists (select 1 from staging.current_topic_link l
+                                   join staging.place p on p.qid = l.src_qid
+                                   where l.dst_qid = b.qid
+                                     and (cast(:region as text) is null or p.region_code = :region)))""")
+                .param("region", regionCode)
+                .query(String.class)
+                .list();
+    }
+
+    /**
+     * Makes staging hold exactly these books for the targets, or changes nothing if any part fails. A row whose data
+     * is the same is left alone: a book keeps its {@code source_run_id} and {@code updated_at}.
+     *
+     * <p>An item that is no target of any region any more loses its books too, because no run asks for them again.
+     * But one that belongs only to other regions is left to their runs: this region's drop guard does not count it, so
+     * removing it here would hide the loss.
+     *
+     * @param regionCode the region whose targets these are
      * @param targetQids the targets that were looked up. One without an entry in {@code books}, or with an empty
      *                   one, loses its books.
      * @param books      the chosen books, best first. If two targets describe a work differently, the one with the
@@ -112,7 +129,7 @@ class StagedBookRepository {
      * @throws IllegalArgumentException if there are books for an item that is not in {@code targetQids}; nothing is
      *                                  written then
      */
-    int replace(Set<String> targetQids, Map<BookTarget, List<Book>> books, long runId) {
+    int replace(String regionCode, Set<String> targetQids, Map<BookTarget, List<Book>> books, long runId) {
         List<String> others = books.keySet().stream().map(BookTarget::qid)
                 .filter(qid -> !targetQids.contains(qid)).sorted().toList();
         if (!others.isEmpty()) {
@@ -123,12 +140,13 @@ class StagedBookRepository {
         Collection<Book> works = distinctWorks(links);
         Written written = tx.execute(status -> {
             int changed = upsertBooks(works, runId);
-            int deleted = deleteOtherLinks(targetQids, links);
+            int deleted = deleteOtherLinks(regionCode, targetQids, links);
             changed += upsertLinks(links);
             deleted += deleteUnlinkedBooks();
             return new Written(changed, deleted);
         });
-        log.info("{} books and links inserted or changed, {} deleted", written.changed(), written.deleted());
+        log.info("Region {}: {} books and links inserted or changed, {} deleted",
+                regionCode, written.changed(), written.deleted());
         return written.changed() + written.deleted();
     }
 
@@ -180,16 +198,22 @@ class StagedBookRepository {
         return changed;
     }
 
-    /** Deletes the targets' links that are not among these, and all links of items that are no target any more. */
-    private int deleteOtherLinks(Set<String> targetQids, List<Link> links) {
-        List<BookTarget> everyTarget = find(null);
+    /**
+     * Deletes the targets' links that are not among these, and all links of items that are no target any more and
+     * belong to this region or to none.
+     */
+    private int deleteOtherLinks(String regionCode, Set<String> targetQids, List<Link> links) {
         return jdbc.sql("""
                 delete from staging.book_link l
-                where l.qid <> all(cast(:everyTarget as text[]))
+                where (l.qid <> all(cast(:everyTarget as text[]))
+                       and (l.qid = any(cast(:ofThisRegion as text[]))
+                            or l.qid <> all(cast(:ofAnyRegion as text[]))))
                    or (l.qid = any(cast(:targets as text[]))
                        and (l.qid, l.work_key) not in
                            (select * from unnest(cast(:qids as text[]), cast(:workKeys as text[]))))""")
-                .param("everyTarget", texts(everyTarget, BookTarget::qid))
+                .param("everyTarget", texts(find(null), BookTarget::qid))
+                .param("ofThisRegion", findItemsWithBooks(regionCode).toArray(String[]::new))
+                .param("ofAnyRegion", findItemsWithBooks(null).toArray(String[]::new))
                 .param("targets", targetQids.toArray(String[]::new))
                 .param("qids", texts(links, link -> link.target().qid()))
                 .param("workKeys", texts(links, link -> link.book().workKey()))

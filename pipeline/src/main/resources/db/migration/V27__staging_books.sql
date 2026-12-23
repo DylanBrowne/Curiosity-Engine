@@ -15,7 +15,8 @@ create table staging.book (
 
 -- Which books belong to which item, best first. Source and license are those of the book.
 -- qid has no foreign key: it is a place (about_place) or a topic (written_by), and those are in two tables. So nothing
--- removes these rows with their item: enrich-books does, on its next run.
+-- removes these rows with their item: enrich-books does. It does so in a run of the item's region, or in a run of any
+-- region if the item belongs to none any more.
 create table staging.book_link (
     qid      text not null,
     work_key text not null references staging.book (work_key),

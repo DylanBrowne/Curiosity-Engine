@@ -200,8 +200,7 @@ class EnrichBooksJobIT extends PostgresTestBase {
     void personSharedByTwoRegionsKeepsBooks() {
         seedTowns(5);
         town(6);
-        jdbc.sql("update staging.place set region_code = :other where qid = 'Q77006'").param("other", OTHER_REGION)
-                .update();
+        moveToOtherRegion(6);
         person(1, 1, "OL1A");
         staging.link("Q77006", "P138", "Q77101");
         authorHas("OL1A", work(20, 5));
@@ -375,6 +374,30 @@ class EnrichBooksJobIT extends PostgresTestBase {
         assertThat(stagedRows()).isEqualTo(before);
     }
 
+    /** Otherwise the other region's run would delete what this region's guard has just protected. */
+    @Test
+    void otherRegionsLossIsLeftToItsOwnGuard() {
+        seedTowns(10);
+        town(11);
+        moveToOtherRegion(11);
+        works.put("place_key:\"town_11_(other.)\"", work(11, 1));
+        job.run(REGION, false);
+        job.run(OTHER_REGION, false);
+        List<String> before = stagedRows();
+        assertThat(links()).hasSize(11);
+        loseAreaIds(3);
+        assertThat(job.run(REGION, false).written()).isFalse();
+
+        EnrichResult other = job.run(OTHER_REGION, false);
+
+        assertThat(other.written()).isTrue();
+        assertThat(other.counts().enriched()).isZero();
+        assertThat(stagedRows()).isEqualTo(before);
+        EnrichResult again = job.run(REGION, false);
+        assertThat(again.written()).isFalse();
+        assertThat(checks(again.runId())).containsExactly("book_item_count_drop|BLOCKING|f|current=10 next=7 min=8");
+    }
+
     @Test
     void guardMessageStaysFirstWhenRecordingTheCheckFails() {
         List<String> before = seedTenTownsAndLose(3);
@@ -420,6 +443,11 @@ class EnrichBooksJobIT extends PostgresTestBase {
         jdbc.sql("update staging.place set region_code = :region, label = :label where qid = :qid")
                 .param("region", REGION).param("label", "Town " + number).param("qid", townQid(number)).update();
         staging.placeExternalId(townQid(number), "P982", "area-" + number);
+    }
+
+    private void moveToOtherRegion(int town) {
+        jdbc.sql("update staging.place set region_code = :other where qid = :qid")
+                .param("other", OTHER_REGION).param("qid", townQid(town)).update();
     }
 
     /** Someone the town is named after. */
