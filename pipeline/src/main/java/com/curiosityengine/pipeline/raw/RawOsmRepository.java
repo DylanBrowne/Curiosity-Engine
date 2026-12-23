@@ -12,8 +12,11 @@ import org.springframework.stereotype.Repository;
  *
  * <p>An OSM version does not move when only a feature's outline does, so a feature gets a new row
  * whenever its content differs from its latest row. A feature that changes and changes back therefore
- * gets three rows. "Latest" here uses the same order as {@link LatestPayloads}, and the two must agree:
- * otherwise the row compared against would not be the row staging is derived from.
+ * gets three rows. "Latest" here uses the same order as {@link LatestPayloads}, so that the word means the
+ * same for every source.
+ *
+ * <p>Unlike for the other sources, staging is not derived from these rows. It is written from the run's
+ * own snapshot, and raw is the history.
  *
  * <p>The license column of both tables takes its default, {@code ODbL-1.0}.
  */

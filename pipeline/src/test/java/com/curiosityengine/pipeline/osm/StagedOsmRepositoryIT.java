@@ -139,6 +139,29 @@ class StagedOsmRepositoryIT extends PostgresTestBase {
     }
 
     @Test
+    void valueThatAppearsAndDisappearsIsAChange() {
+        place("Q1", REGION);
+        LinkKey link = key("Q1", "w10");
+        OsmFeature closed = feature("w10", BLOCK, Map.of());
+        OsmFeature open = feature("w10", BLOCK, Map.of("opening_hours", "24/7"));
+        // Only the reason differs, because any other difference would hide a comparison that fails on null.
+        OsmLink shown = new OsmLink(link, foundBy(FoundBy.OSM_TAG), false, 20_000.0, null);
+        OsmLink heldBack = new OsmLink(link, foundBy(FoundBy.OSM_TAG), false, 20_000.0, FindingKind.TOO_FAR);
+        String values = """
+                select concat_ws('|', coalesce(f.opening_hours, 'no hours'), coalesce(l.held_back_reason, 'shown'))
+                from staging.osm_feature f join staging.osm_link l on l.feature_id = f.feature_id""";
+
+        assertThat(repo.replace(REGION, extract1, byId(closed), List.of(shown), run1)).isEqualTo(2);
+        assertThat(rows(values)).containsExactly("no hours|shown");
+
+        assertThat(repo.replace(REGION, extract2, byId(open), List.of(heldBack), run2)).isEqualTo(2);
+        assertThat(rows(values)).containsExactly("24/7|too_far");
+
+        assertThat(repo.replace(REGION, extract2, byId(closed), List.of(shown), run2)).isEqualTo(2);
+        assertThat(rows(values)).containsExactly("no hours|shown");
+    }
+
+    @Test
     void mainFeatureCanMoveToAnotherLink() {
         place("Q1", REGION);
         Map<String, OsmFeature> features = byId(feature("w10", BLOCK, Map.of()), feature("w20", BLOCK, Map.of()));

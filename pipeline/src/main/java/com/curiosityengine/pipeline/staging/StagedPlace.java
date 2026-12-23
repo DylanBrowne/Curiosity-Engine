@@ -3,7 +3,7 @@ package com.curiosityengine.pipeline.staging;
 import java.util.List;
 
 /**
- * A cleaned, typed place. {@code description}, {@code wikipediaEnTitle}, {@code imageFile}
+ * A cleaned, typed place. {@code description}, {@code wikipediaEnTitle} and {@code imageFile}
  * may be null.
  *
  * @param labelLang  language code of {@code label} (en, mul, or a fallback language)
