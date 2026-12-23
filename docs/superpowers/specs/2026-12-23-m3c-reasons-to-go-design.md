@@ -212,6 +212,10 @@ and one of its IDs is marked ended.
   that gives 77. **(my call)** The subject key is built from the name and a suffix in the region's config, for example
   `place:tacoma_(wash.)`. A place with its own P3847 value uses that instead. This is the one name match in the
   milestone. The state suffix makes it exact.
+- **(corrected in Task 9)** The works of a subject come from Open Library's search (`place_key`), with only the fields we
+  use. Its subject pages list the same works in the same order, but add loan dates that change whenever someone
+  borrows a book, so every run would store new raw rows. An author name with a `|` in it is ignored: spammers renamed
+  an author record that real works about Port Townsend point to.
 - **People:** only topics that are humans (P31 = Q5). This leaves out the Forest Service and its 868 works.
 - **Order:** most editions first, then the Open Library key. A work needs an author and a title. **(my call)**
 - **(corrected)** For towns, government documents are left out: a title that starts with `[`, or a work whose authors
