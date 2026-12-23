@@ -2,6 +2,7 @@
 
 - Status: Approved by Dylan, 2026-12-23, including the `none-named` license label for Open Library (section 8).
   Four details were corrected the same day while planning, after checking them live. They are marked **(corrected)**.
+  One more was corrected during the build, marked **(corrected in Task 3)**: how a release names its artist.
 - Date: 2026-12-23
 - Builds on: `docs/superpowers/specs/2026-12-22-m3-enrichment-design.md` (M3) and
   `docs/superpowers/specs/2026-12-22-m3b-osm-design.md` (M3b)
@@ -136,7 +137,7 @@ staging. A failure before the write leaves staging as it was.
 ### 2. Music moments
 
 **Fetch.** For each current place in the region with a P1004 value, one venue lookup per ID with recording, release
-and event relations and artist credits. Then one lookup per linked release, for its status. That is about 130
+and event relations and artist credits. Then one lookup per linked release, for its status and performers. That is about 130
 requests today.
 
 - MusicBrainz has no revision number to check, so it is always fetched, and raw keeps a row only when the content
@@ -154,7 +155,7 @@ requests today.
 
 | Kind | From | Reads as |
 |---|---|---|
-| `release` | a release recorded at the venue whose status is Official | "John Coltrane recorded *A Love Supreme: Live in Seattle* here." |
+| `release` | a release recorded at the venue whose status is Official | "“A Love Supreme: Live in Seattle” by John Coltrane was recorded here on 2 October 1965." **(corrected in Task 3)** |
 | `session` | recordings at the venue, grouped by date and artist | "Ahmad Jamal recorded here on 20 June 1963." |
 | `event` | an event held at the venue | the event's own title, with its date |
 
@@ -162,6 +163,11 @@ requests today.
   one single day. A range inside one year shows the year, and a longer one shows both years.
 - **(corrected)** A session or event dated after its venue closed is dropped and logged. MusicBrainz lists one at The
   Penthouse in 1996, though the club closed in 1968.
+- **(corrected in Task 3)** MusicBrainz credits classical releases to the composer first. "Tchaikovsky recorded here" is
+  false, and McCaw Hall has such a release. So the text says "by", which is true of writers and performers. The artist
+  who counts, and is linked, is the first credited one who is also credited on a recording of that release. A moment
+  whose artist had died before its date is dropped.
+- **(corrected in Task 3)** Links marked as partial, such as "additional", are ignored: 11 of 5,833.
 - A session needs at least a year. Its text never names a release, so a bootleg can prove a date but is never
   mentioned or linked.
 - "Recorded here" is used for concerts and studios alike, because it is true of both.
@@ -170,7 +176,7 @@ requests today.
 - **Joint credits (my call):** the text shows the full credit as MusicBrainz writes it, and the first credited artist is
   the one that counts and is linked.
 - **Placeholder artists (my call)** such as "Various Artists" and "[unknown]" are never linked and never become a topic.
-  A session credited to one is dropped. A release keeps its title and loses the artist: "*Title* was recorded here."
+  A session credited to one is dropped. A release keeps its title and loses the artist: "“Title” was recorded here."
 
 **Choose at most three per venue, one per artist (my call).** Order: `release`, then `session`, then `event`; then
 the artist with more Wikipedia language editions; then the earlier date; then the artist's MusicBrainz ID, or the
