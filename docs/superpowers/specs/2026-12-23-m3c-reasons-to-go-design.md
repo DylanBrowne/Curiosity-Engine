@@ -232,16 +232,18 @@ and one of its IDs is marked ended.
 A summary goes to the picker only if its place passes both rules:
 
 1. The place is current and has a staged English Wikipedia summary.
-2. None of its Wikidata types (P31) is on a **not-a-destination list** in config: electoral districts, radio and
-   television stations, sports competitions, and organizations with no public site. The first list is written by hand
-   from the types these 3,434 places actually have, and Dylan reviews it. **(my call)**
+2. It has no Wikidata type (P31), or at least one that is not on a **not-a-destination list** in config. A place is
+   left out only if all its types are listed, because museums, an aquarium and a zoo are also typed as nonprofit
+   organizations. The list holds types such as electoral districts, radio and television stations, sports competitions,
+   and organizations with no public site. The first list is written by hand from the types these 3,434 places actually
+   have, and Dylan reviews it. **(my call)**
 
 The picker can also refuse a place itself, for what types cannot show: a private home, an encampment.
 
 ### 5. Picking the sentence
 
-**Input and answer.** Code splits the summary into numbered sentences. The model gets the place's name, its
-description and the numbered sentences. It answers with a fixed structure:
+**Input and answer.** Code splits the summary into numbered sentences, and leaves out unfinished text around a line
+break. The model gets the place's name, its description and the numbered sentences. It answers with a fixed structure:
 
 ```
 { "destination": true | false,       // would you send a visitor here?
