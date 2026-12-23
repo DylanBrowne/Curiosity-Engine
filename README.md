@@ -6,8 +6,8 @@ A discovery app that widens people's interests by showing unfamiliar places, cul
 as a web of connected discoveries, built on an open-data ingestion pipeline.
 
 **What's here today:** a Java 25 / Spring Boot batch pipeline that ingests Wikidata, plus Wikipedia
-summaries, Commons images, OpenStreetMap data and MusicBrainz records, into PostgreSQL through layered
-`raw` → `staging` → `curated` storage.
+summaries, Commons images, OpenStreetMap data, MusicBrainz records and Open Library book facts, into
+PostgreSQL through layered `raw` → `staging` → `curated` storage.
 - Ingest is incremental by Wikidata revision ID, so an unchanged re-run makes no entity calls for places. Neighbor
   targets that were deleted or redirected upstream are re-checked each run.
 - Items that disappear upstream are retired.
@@ -23,13 +23,15 @@ summaries, Commons images, OpenStreetMap data and MusicBrainz records, into Post
 - An `enrich-music` job adds up to three music moments to a place from MusicBrainz, such as a session or
   a release recorded there. `build-graph` links the place to their artists and picks one sentence to show
   first.
+- An `enrich-books` job adds a few books from Open Library: books about a town or county, and books by the
+  people that places link to.
 - An `enrich-osm` job links places to OpenStreetMap by ID for outlines, opening hours, website, address
   and wheelchair access, and reports where OpenStreetMap and Wikidata disagree. That data stays in its
   own tables because of its license.
 - It is tested against real PostGIS with Testcontainers and a local fake server for Wikidata,
-  Wikipedia, Commons, MusicBrainz and the OpenStreetMap download.
+  Wikipedia, Commons, MusicBrainz, Open Library and the OpenStreetMap download.
 
-The graph holds 8,253 Puget Sound places and 458 topics (2026-12-23). Books are next (M3c). The
+The graph holds 8,253 Puget Sound places and 458 topics (2026-12-23). The
 [roadmap](docs/superpowers/plans/2026-12-19-m1-pipeline-foundation.md) shows every milestone and its status.
 
 - Design: [`docs/superpowers/specs/2026-12-19-curiosity-engine-design.md`](docs/superpowers/specs/2026-12-19-curiosity-engine-design.md)
@@ -58,13 +60,13 @@ docker compose up -d        # local Postgres+PostGIS on port 5432 (re-run after 
 
 | Module | What it does |
 |---|---|
-| `pipeline/` | Batch jobs: `ingest` (Wikidata → `raw` → `staging`), `enrich-music` (MusicBrainz → `raw` → `staging`), `enrich` (Wikipedia and Commons → `raw` → `staging`), `enrich-osm` (OpenStreetMap → `raw` → `staging`) and `build-graph` (`staging` → `curated`), with a run log and quality-check results in `ops` |
+| `pipeline/` | Batch jobs: `ingest` (Wikidata → `raw` → `staging`), `enrich-music` (MusicBrainz → `raw` → `staging`), `enrich-books` (Open Library → `raw` → `staging`), `enrich` (Wikipedia and Commons → `raw` → `staging`), `enrich-osm` (OpenStreetMap → `raw` → `staging`) and `build-graph` (`staging` → `curated`), with a run log and quality-check results in `ops` |
 
 ## Running the pipeline
 
 Wikimedia asks automated clients to identify themselves. Set your own User-Agent with contact info
 (a project URL or email), in your environment, not in committed files. The same User-Agent goes to
-MusicBrainz.
+MusicBrainz and Open Library.
 
 ```bash
 # Spring maps curiosity.http.user-agent to this variable (dashes dropped)
@@ -72,20 +74,27 @@ export CURIOSITY_HTTP_USERAGENT="CuriosityEngine/0.1 (https://github.com/<you>/c
 docker compose up -d
 ./gradlew :pipeline:bootRun --args="ingest --region=puget-sound"
 ./gradlew :pipeline:bootRun --args="enrich-music --region=puget-sound"   # --accept-drop works here too
+./gradlew :pipeline:bootRun --args="enrich-books --region=puget-sound"   # --accept-drop works here too
 ./gradlew :pipeline:bootRun --args="enrich"                 # add --accept-drop to accept an intended shrink
 docker compose build osmium                                 # once; the image enrich-osm needs
 ./gradlew :pipeline:bootRun --args="enrich-osm --region=puget-sound"   # --accept-drop works here too
 ./gradlew :pipeline:bootRun --args="build-graph"            # add --accept-drop to promote an intended shrink
 ```
 
-Run them in this order: `ingest` → `enrich-music` → `enrich` → `enrich-osm` → `build-graph`. Nothing enforces
-it, but each step reads what an earlier one wrote:
+Run them in this order: `ingest` → `enrich-music` → `enrich-books` → `enrich` → `enrich-osm` → `build-graph`.
+Nothing enforces it, but each step reads what an earlier one wrote:
 - `enrich-music` looks up the region's current places by their MusicBrainz IDs, so it needs an `ingest`
   first. It runs before `enrich` because the artists it finds become topics, and `enrich` fetches their
   summaries and images.
 - **On a database that already holds places, run `ingest` once before the first `enrich-music`.** That
   fills the new table of MusicBrainz IDs. Without it the run fails with
   `no place has a MusicBrainz ID; run ingest first`.
+- `enrich-books` looks up towns and people by IDs that `ingest` stages, so it needs an `ingest` first. It
+  runs after `enrich-music` because the artists that job finds are linked topics too: a person among them
+  with an Open Library author ID gets books.
+- **The same holds for `enrich-books`: on a database that already holds places, run `ingest` once first.**
+  That fills the new tables of external IDs. If they give no town and no person, the run fails with
+  `no town has a MusicBrainz area ID and no person an Open Library ID; run ingest first`.
 - `enrich` picks its targets (items with a Wikipedia sitelink or a P18 image) from staging, so it
   finds nothing before the first `ingest`.
 - `enrich-osm` links the region's current places, so it needs an `ingest` first. It does not depend on
@@ -94,15 +103,16 @@ it, but each step reads what an earlier one wrote:
   places. That fills the new table of OpenStreetMap IDs that Wikidata claims. Without it, `enrich-osm`
   still works but only logs a warning and misses the places that only Wikidata links.
 - `build-graph` copies enrichment staging into `curated`. If you `ingest` and then `build-graph`
-  without `enrich-music`, `enrich` or `enrich-osm`, the graph is rebuilt from fresh places but the music,
-  summaries, images and OpenStreetMap data are whatever the last run left in staging, which can be stale or
-  missing for new items.
+  without `enrich-music`, `enrich-books`, `enrich` or `enrich-osm`, the graph is rebuilt from fresh places
+  but the music, books, summaries, images and OpenStreetMap data are whatever the last run left in staging,
+  which can be stale or missing for new items.
 
 Exit codes: `0` success, `1` the run failed or was blocked (a quality gate in `build-graph`, or the
-drop guard in `enrich-music`, `enrich` or `enrich-osm`; see `ops.pipeline_runs` and `ops.quality_check_result`),
-`2` bad arguments.
+drop guard in `enrich-music`, `enrich-books`, `enrich` or `enrich-osm`; see `ops.pipeline_runs` and
+`ops.quality_check_result`), `2` bad arguments.
 Re-running is always safe. Unchanged Wikidata items and Wikipedia pages are not fetched again (Commons metadata is re-fetched
-and deduplicated in raw, as are MusicBrainz records), and staging is re-derived from raw.
+and deduplicated in raw, as are MusicBrainz records and Open Library replies), and staging is re-derived from
+raw.
 
 ### Enrich and the drop guard
 
@@ -185,6 +195,48 @@ fell. It does not override the 25% limit, or the failure when no venue has a usa
 
 MusicBrainz core data is [CC0](https://musicbrainz.org/doc/About/Data_License). Tags, ratings and
 annotations are not CC0 and are never requested. See [ADR 0006](docs/adr/0006-music-and-book-sources.md).
+
+### Open Library: `enrich-books`
+
+`enrich-books` adds books to two kinds of item:
+
+- **Towns and counties:** current places in the region with a MusicBrainz area ID. Each gets up to five books
+  about it. It is looked up by the Open Library place subject that Wikidata names, else by its name and the
+  region's suffix, such as `place:tacoma_(wash.)`.
+- **People:** humans that the region's places link to, artists included, who have an Open Library author ID
+  and are not places themselves. Each gets up to three books they wrote, looked up by that ID.
+
+A book here is a work, whatever its editions. The most printed come first, by the number of editions. No
+place gets a book because it shares an author's name: a place only gets books found by a place subject.
+
+Subjects are full of government documents, so a town's list leaves some works out: titles that start with
+`[`, and works whose authors are all public bodies. A name counts as one if it starts with "United States",
+contains `(state)` or the region's suffix, or has a word such as "department", "council" or "office".
+`build-graph` copies the books into `curated`. They make no edges and are never a place's main hook.
+
+The job makes one search request per place subject or author ID, at least 1 s apart, and stores a reply in
+`raw` only if it changed. Settings (`curiosity.openlibrary.*`), all with defaults:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `base-url` | `https://openlibrary.org` | Root of the site. |
+| `min-delay-ms` | `1000` | Minimum gap between requests. |
+| `max-attempts` | `3` | Attempts per request, including the first. |
+
+A region needs `open-library-place-suffix` in its config (`curiosity.regions.<code>`): what Open Library adds
+to a place name in its subjects, `(wash.)` for `puget-sound`. Without it, or if it is blank, the command
+exits `2` and nothing runs.
+
+Unlike `enrich-music`, one request that still fails ends the run, and nothing is written to staging. Only
+429, 503 and I/O errors are retried. The run also fails, even with `--accept-drop`, if Open Library has no
+book for any town or person: check `base-url`. Before writing staging, the job checks that at least 80% of
+the places and linked people that have a book now would still have one (`book_item_count_drop`). Use
+`--accept-drop` as for `enrich`: only once you know why the number fell.
+
+Open Library names no license for its data, so the `license` field says `none-named`. Only facts are stored:
+work and author keys, titles, author names, first publication years and edition counts, with a link to the
+book's page. Descriptions and covers are never requested. See
+[ADR 0006](docs/adr/0006-music-and-book-sources.md).
 
 ### OpenStreetMap: `enrich-osm`
 
@@ -452,36 +504,39 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
 6. **Music** (`enrich-music`): fetches venues and releases into `raw.musicbrainz_venue` and
    `raw.musicbrainz_release`, chooses the moments in memory, applies the drop guard, then stages the
    artists as topics, and after them `staging.music_moment` and `staging.venue_end` in one transaction.
-7. **Enrich** (`enrich`): fetches Wikipedia intros and Commons image metadata into
+7. **Books** (`enrich-books`): fetches lists of works into `raw.openlibrary_result`, chooses the books in
+   memory, applies the drop guard, then writes `staging.book` and `staging.book_link` in one transaction.
+8. **Enrich** (`enrich`): fetches Wikipedia intros and Commons image metadata into
    `raw.wikipedia_page` and `raw.commons_file`, parses them in memory, applies the drop guard, then
    writes `staging.wikipedia_summary` and `staging.item_image`. Items that fail a rule are removed
    from staging and recorded in `ops.rejected_record` with their `source`.
-8. **OpenStreetMap** (`enrich-osm`): downloads the region's extract, filters it with osmium, stores the
+9. **OpenStreetMap** (`enrich-osm`): downloads the region's extract, filters it with osmium, stores the
    linked features in `raw.osm_feature`, then links, cross-checks, applies the drop guard and writes
    `staging.osm_feature` and `staging.osm_link` in one transaction.
-9. **Graph** (`build-graph`): rebuilds `curated.item` and `curated.edge` in one REPEATABLE READ
-   transaction, plus `curated.item_summary` and `curated.item_image` from enrichment staging, and
-   `curated.osm_*` from the OpenStreetMap staging tables.
-   - It also rebuilds `curated.music_moment` and `curated.venue_end` from music staging, links each place
-     to the artists of its moments with a `recorded_here` edge, and gives a place with a moment one main
-     hook in `curated.place_hook`: its first release or session whose artist is in the graph, else its
-     first moment.
-   - Each place gets up to 8 `nearby` edges to places within 1.5 km, found with a PostGIS KNN query.
-   - Two blocking checks on the graph: the place count may not drop more than 20%, and at most 10% of links
-     from current places may point at a target that is not a curated item (rejected, missing or
-     redirected upstream, or not yet staged).
-   - A third blocking check, `image_license_allowed`: every curated image must have an allow-listed
-     license and its required attribution.
-   - Warnings: isolated places, and hub topics. `enrichment_coverage` reports how many places and
-     topics have a summary and an image. `osm_coverage` reports how many places have an OpenStreetMap
-     link, an outline and visit info. `reasons_coverage` reports how many places have a music moment and a
-     main hook.
-   - If a blocking check fails, the build rolls back and the last good graph stays. The check
-     results are recorded either way.
-   See [ADR 0002](docs/adr/0002-curated-graph-postgis-and-transactional-build.md) and, for
-   enrichment, [ADR 0003](docs/adr/0003-enrichment-sources-and-licensing.md). For OpenStreetMap, see
-   [ADR 0004](docs/adr/0004-osm-odbl-boundary.md) and [ADR 0005](docs/adr/0005-osm-extract-and-osmium.md).
-   For music, see [ADR 0006](docs/adr/0006-music-and-book-sources.md).
+10. **Graph** (`build-graph`): rebuilds `curated.item` and `curated.edge` in one REPEATABLE READ
+    transaction, plus `curated.item_summary` and `curated.item_image` from enrichment staging, and
+    `curated.osm_*` from the OpenStreetMap staging tables.
+    - It also rebuilds `curated.music_moment` and `curated.venue_end` from music staging, links each place
+      to the artists of its moments with a `recorded_here` edge, and gives a place with a moment one main
+      hook in `curated.place_hook`: its first release or session whose artist is in the graph, else its
+      first moment.
+    - It also rebuilds `curated.book` and `curated.book_link` from book staging, for items in the graph.
+    - Each place gets up to 8 `nearby` edges to places within 1.5 km, found with a PostGIS KNN query.
+    - Two blocking checks on the graph: the place count may not drop more than 20%, and at most 10% of links
+      from current places may point at a target that is not a curated item (rejected, missing or
+      redirected upstream, or not yet staged).
+    - A third blocking check, `image_license_allowed`: every curated image must have an allow-listed
+      license and its required attribution.
+    - Warnings: isolated places, and hub topics. `enrichment_coverage` reports how many places and
+      topics have a summary and an image. `osm_coverage` reports how many places have an OpenStreetMap
+      link, an outline and visit info. `reasons_coverage` reports how many places have a music moment, a
+      main hook and a book, and how many topics have a book.
+    - If a blocking check fails, the build rolls back and the last good graph stays. The check
+      results are recorded either way.
+    See [ADR 0002](docs/adr/0002-curated-graph-postgis-and-transactional-build.md) and, for
+    enrichment, [ADR 0003](docs/adr/0003-enrichment-sources-and-licensing.md). For OpenStreetMap, see
+    [ADR 0004](docs/adr/0004-osm-odbl-boundary.md) and [ADR 0005](docs/adr/0005-osm-extract-and-osmium.md).
+    For music and books, see [ADR 0006](docs/adr/0006-music-and-book-sources.md).
 
 ## Known limitations
 
@@ -524,4 +579,9 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   next, its old moments show again until MusicBrainz answers.
 - **A small region has no room for a skipped venue.** With three or fewer venues, one skipped venue is more
   than 25% and ends the run. The same holds for releases.
+- **A book subject is a loose match.** A town's list can hold novels set there and census reports.
+- **An author name that contains `|` is treated as spam and ignored.** A work with no other author name is
+  left out.
+- **The town filter also drops works by some private groups,** such as a historical society whose name
+  carries the region's suffix, if no other author is listed.
 - Details and the A→B→A same-revision staleness case: [ADR 0003](docs/adr/0003-enrichment-sources-and-licensing.md).
