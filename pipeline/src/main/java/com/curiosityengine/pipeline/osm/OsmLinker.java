@@ -117,10 +117,12 @@ class OsmLinker {
                 && !tagged.contains(candidate.key().qid());
     }
 
-    /** Lines are exempt: Wikidata marks a river at its mouth, so a far segment is normal. */
+    /**
+     * Lines are exempt: Wikidata marks a river at its mouth, so a far segment is normal. A feature without a
+     * shape can have a distance, if its outline was invalid. It is not exempt.
+     */
     private boolean isTooFar(Shape shape, Double distanceM) {
-        return (shape == Shape.AREA || shape == Shape.POINT)
-                && distanceM != null && distanceM > properties.maxDistanceM();
+        return shape != Shape.LINE && distanceM != null && distanceM > properties.maxDistanceM();
     }
 
     /** Only an area has an outline for the place's point to be outside of. */

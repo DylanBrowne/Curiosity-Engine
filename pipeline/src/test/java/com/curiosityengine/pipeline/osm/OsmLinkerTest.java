@@ -144,6 +144,8 @@ class OsmLinkerTest {
         "POINT, 10000.1, TOO_FAR, TOO_FAR",
         "LINE,  90000,   -,       -",
         "NONE,  -,       -,       -",
+        "NONE,  10000.0, -,       -", // an invalid outline: measured, but its shape is not used
+        "NONE,  10000.1, TOO_FAR, TOO_FAR",
         "POINT, -,       -,       -"
     })
     void distanceLimits(Shape shape, Double distance, FindingKind heldBack, String findings) {

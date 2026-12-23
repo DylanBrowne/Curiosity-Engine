@@ -33,7 +33,7 @@ class OsmDistances {
     /**
      * @param invalidFeatureIds features whose shape PostGIS calls invalid, such as an outline that crosses itself
      * @param distances         metres from the place's point to the nearest part of the feature, 0 inside an
-     *                          outline. A link whose feature has no shape, or an invalid one, is absent.
+     *                          outline. A link whose feature has no shape is absent.
      */
     record Result(Set<String> invalidFeatureIds, Map<LinkKey, Double> distances) {
 
@@ -43,7 +43,11 @@ class OsmDistances {
         }
     }
 
-    /** Checks the shape of every feature, and measures every link whose feature has a valid one. */
+    /**
+     * Checks the shape of every feature, and measures every link whose feature has one. An invalid shape is
+     * measured as PostGIS repairs it. That is good enough to tell that a feature is far away, although the
+     * shape itself is not good enough to show.
+     */
     Result measure(Map<String, OsmFeature> features, List<CandidateLink> links) {
         List<OsmFeature> withShape = features.values().stream().filter(f -> f.geometry() != null).toList();
         if (withShape.isEmpty()) {
@@ -51,10 +55,10 @@ class OsmDistances {
         }
         return tx.execute(status -> {
             jdbc.sql("""
-                    create temporary table osm_shape (feature_id text primary key, geom geometry not null)
+                    create temporary table osm_shape (feature_id text primary key, geom geometry)
                     on commit drop""").update();
             withShape.stream().gather(Gatherers.windowFixed(BATCH_SIZE)).forEach(this::loadShapes);
-            Set<String> invalid = removeInvalidShapes();
+            Set<String> invalid = repairInvalidShapes();
             Map<LinkKey, Double> distances = new HashMap<>();
             links.stream().gather(Gatherers.windowFixed(BATCH_SIZE))
                     .forEach(batch -> distances.putAll(distances(batch)));
@@ -72,13 +76,16 @@ class OsmDistances {
                 .update();
     }
 
-    private Set<String> removeInvalidShapes() {
-        return jdbc.sql("delete from osm_shape where not ST_IsValid(geom) returning feature_id")
+    /** Returns the features whose shape was invalid. A shape that PostGIS cannot repair becomes null or empty. */
+    private Set<String> repairInvalidShapes() {
+        return jdbc.sql("""
+                update osm_shape set geom = ST_MakeValid(geom) where not ST_IsValid(geom)
+                returning feature_id""")
                 .query(String.class)
                 .set();
     }
 
-    /** An empty shape is valid, but its distance to anything is null, so it is left out as well. */
+    /** The distance from anything to an empty shape, or to none, is null, so those are left out. */
     private Map<LinkKey, Double> distances(List<CandidateLink> links) {
         Map<LinkKey, Double> distances = new HashMap<>();
         jdbc.sql("""

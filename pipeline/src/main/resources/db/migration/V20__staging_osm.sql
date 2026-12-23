@@ -39,7 +39,9 @@ create table staging.osm_link (
     found_by         text[]      not null
         check (cardinality(found_by) > 0 and found_by <@ array['wikidata_claim', 'osm_tag']),
     is_main          boolean     not null,
-    distance_m       double precision,  -- null if the feature has no usable shape
+    -- Null if there was nothing to measure. An invalid outline is measured but not stored, so this can be set
+    -- although the feature's geom is null.
+    distance_m       double precision,
     held_back_reason text        check (held_back_reason in ('id_disagreement', 'too_far')),
     license          text        not null default 'ODbL-1.0' check (license = 'ODbL-1.0'),
     source_run_id    bigint      not null references ops.pipeline_runs (id),

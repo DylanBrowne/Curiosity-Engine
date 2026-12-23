@@ -255,7 +255,8 @@ public class EnrichOsmJob {
 
     /**
      * Takes the shape away from features whose outline PostGIS calls invalid. Staging refuses such an
-     * outline, and one bad outline must not stop the whole write. Their other tags are still useful.
+     * outline, and one bad outline must not stop the whole write. Their tags are still useful. Their distances
+     * stay, so that one that is far away is still held back.
      */
     private static Map<String, OsmFeature> withoutInvalidShapes(Map<String, OsmFeature> features,
             Set<String> invalidIds, long runId) {

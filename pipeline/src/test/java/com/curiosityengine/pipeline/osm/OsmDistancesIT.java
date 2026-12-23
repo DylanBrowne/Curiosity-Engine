@@ -25,6 +25,10 @@ class OsmDistancesIT extends PostgresTestBase {
     private static final String BLOCK = """
             {"type":"MultiPolygon","coordinates":[[[[-122.31,47.60],[-122.30,47.60],[-122.30,47.61],\
             [-122.31,47.61],[-122.31,47.60]]]]}""";
+    /** The same corners in an order that makes the outline cross itself. It has the same east edge. */
+    private static final String CROSSING_ITSELF = """
+            {"type":"MultiPolygon","coordinates":[[[[-122.31,47.60],[-122.30,47.61],[-122.30,47.60],\
+            [-122.31,47.61],[-122.31,47.60]]]]}""";
     private static final double EAST_EDGE = -122.30;
     private static final double MIDDLE = 47.605;
     private static final Offset<Double> HALF_A_METRE = within(0.5);
@@ -96,9 +100,7 @@ class OsmDistancesIT extends PostgresTestBase {
     @Test
     void selfCrossingOutlineIsReportedInvalid() {
         staging.place("Q1", MIDDLE, -122.305, runId);
-        feature("w1", Shape.AREA, """
-                {"type":"MultiPolygon","coordinates":[[[[-122.31,47.60],[-122.30,47.61],[-122.30,47.60],\
-                [-122.31,47.61],[-122.31,47.60]]]]}""");
+        feature("w1", Shape.AREA, CROSSING_ITSELF);
         feature("w2", Shape.AREA, BLOCK);
         link("Q1", "w1");
         link("Q1", "w2");
@@ -106,7 +108,37 @@ class OsmDistancesIT extends PostgresTestBase {
         OsmDistances.Result result = measure();
 
         assertThat(result.invalidFeatureIds()).containsExactly("w1");
-        assertThat(result.distances()).containsOnlyKeys(key("Q1", "w2"));
+        assertThat(result.distances()).containsOnlyKeys(key("Q1", "w1"), key("Q1", "w2"));
+    }
+
+    @Test
+    void distanceToAnInvalidOutline() {
+        placeEastOf("Q1", MIDDLE, EAST_EDGE, 10_001);
+        feature("w1", Shape.AREA, CROSSING_ITSELF);
+        link("Q1", "w1");
+
+        OsmDistances.Result result = measure();
+
+        assertThat(result.invalidFeatureIds()).containsExactly("w1");
+        assertThat(result.distances()).containsOnlyKeys(key("Q1", "w1"));
+        assertThat(result.distances().get(key("Q1", "w1"))).isCloseTo(10_001, HALF_A_METRE);
+    }
+
+    @Test
+    void distanceToAnInvalidOutlineThatIsRepairedToMixedParts() {
+        // The block with a spike of no width to the east. PostGIS repairs it to a block and a line.
+        double tip = -122.29;
+        placeEastOf("Q1", MIDDLE, tip, 400);
+        feature("w1", Shape.AREA, """
+                {"type":"MultiPolygon","coordinates":[[[[-122.31,47.60],[-122.30,47.60],[-122.30,47.605],\
+                [-122.29,47.605],[-122.30,47.605],[-122.30,47.61],[-122.31,47.61],[-122.31,47.60]]]]}""");
+        link("Q1", "w1");
+
+        OsmDistances.Result result = measure();
+
+        assertThat(result.invalidFeatureIds()).containsExactly("w1");
+        assertThat(result.distances()).containsOnlyKeys(key("Q1", "w1"));
+        assertThat(result.distances().get(key("Q1", "w1"))).isCloseTo(400, HALF_A_METRE);
     }
 
     @Test

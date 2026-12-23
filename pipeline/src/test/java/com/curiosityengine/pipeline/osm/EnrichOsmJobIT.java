@@ -70,6 +70,8 @@ class EnrichOsmJobIT extends PostgresTestBase {
             area("[-122.3101,47.6],[-122.3,47.6],[-122.3,47.61],[-122.31,47.61],[-122.3101,47.6]");
     private static final String CROSSING_ITSELF =
             area("[-122.31,47.6],[-122.3,47.61],[-122.3,47.6],[-122.31,47.61],[-122.31,47.6]");
+    private static final String CROSSING_ITSELF_FAR_AWAY =
+            area("[-121.01,47.6],[-121.0,47.61],[-121.0,47.6],[-121.01,47.61],[-121.01,47.6]");
 
     private static final FakeWikidataServer SERVER = new FakeWikidataServer();
     private static final FakeExtractFilter FILTER = new FakeExtractFilter();
@@ -276,9 +278,27 @@ class EnrichOsmJobIT extends PostgresTestBase {
                 .containsExactlyInAnyOrder("w8801|Invented Crossing", "n8801|ST_Point");
         assertThat(links()).as("without its outline the way is not preferred")
                 .containsExactly("Q8801|n8801|{wikidata_claim,osm_tag}|t", "Q8801|w8801|{osm_tag}|f");
+        assertThat(jdbc.sql("select distance_m from staging.osm_link where feature_id = 'w8801'")
+                .query(Double.class).single()).as("the outline crosses itself where the place is").isLessThan(1);
         assertThat(rawGeometries("w8801")).containsExactly(CROSSING_ITSELF);
         assertThat(output.getOut().lines().filter(line -> line.contains("WARN") && line.contains("[w8801]")))
                 .hasSize(1);
+    }
+
+    @Test
+    void farAwayOutlineThatCrossesItselfIsHeldBack() {
+        place("Q8801");
+        publish("261221", feature("w8801", 3, CROSSING_ITSELF_FAR_AWAY, "wikidata", "Q8801"));
+
+        EnrichResult result = job.run(REGION, false);
+
+        assertThat(links()).as("not shown").containsExactly("Q8801|w8801|{osm_tag}|f|too_far");
+        assertThat(findings(result.runId())).containsExactly("Q8801|w8801|too_far");
+        assertThat(result.counts()).isEqualTo(new RunCounts(1, 1, 1, 0, 1, 0, 0, 0, 2));
+        assertThat(rows("""
+                select concat_ws('|', f.geom is null, l.distance_m > 90000)
+                from staging.osm_link l join staging.osm_feature f on f.feature_id = l.feature_id"""))
+                .as("no shape, but a distance").containsExactly("t|t");
     }
 
     @Test
