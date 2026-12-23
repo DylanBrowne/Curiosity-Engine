@@ -1,5 +1,8 @@
 # M1 — Pipeline Foundation Implementation Plan
 
+> **Status:** Done (2026-12-19). This is the plan as it was approved, so its steps stay unticked. Where it differs from
+> the code or a later spec, those are right. Only the roadmap below is kept up to date.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build a re-runnable pipeline that pulls every Wikidata item with coordinates in the Puget Sound region. It stores the item data exactly as received (raw layer), then turns it into cleaned, typed place records (staging layer). Every run is logged.
@@ -20,18 +23,18 @@
 
 ## Roadmap (one plan per milestone; this document is M1 only)
 
-| # | Milestone | Outcome |
-|---|---|---|
-| **M1** | Pipeline foundation (this plan) | Puget Sound places land in raw and staging, every run logged, safe to re-run |
-| M2 | Curated graph + quality checks | Typed `edges` table with PostGIS nearby links, checks that block promotion to the next layer, incremental updates and retirement (cross-source merging moved to M3) |
-| M3 | Wikipedia summaries + Commons images | English Wikipedia intros and Commons image metadata for curated places and topics, license and attribution stored per record, allow-listed image licenses only |
-| M3b phase 1 | OpenStreetMap by ID | Places linked to OpenStreetMap by ID in both directions, with outlines, visit info and cross-checks, in ODbL tables of their own (ADR 0004, 0005) |
-| M3b phase 2 | OpenStreetMap-only places | Places that Wikidata does not have, matched by name and distance so that none is added twice |
-| M3c | Open Library, MusicBrainz | Books and music as new content types |
-| M4 | API | Spring Boot REST API with OpenAPI docs, item pages, link-following via recursive SQL |
-| M5 | Discovery UI | React + TS single-page app: discovery → item page → follow links, plus an attribution component |
-| M6 | Accounts, collections, novelty | Login, collections, familiar/stretch/wildcard feed mix |
-| M7 | More regions + deploy + polish | Japan / Portugal / US Southwest added; hosted live |
+| # | Milestone | Status | Outcome |
+|---|---|---|---|
+| **M1** | Pipeline foundation (this plan) | Done, 2026-12-19 | Puget Sound places land in raw and staging, every run logged, safe to re-run |
+| M2 | Curated graph + quality checks | Done, 2026-12-22 | Typed `edges` table with PostGIS nearby links, checks that block promotion to the next layer, incremental updates and retirement (cross-source merging moved to M3) |
+| M3 | Wikipedia summaries + Commons images | Done, 2026-12-22 | English Wikipedia intros and Commons image metadata for curated places and topics, license and attribution stored per record, allow-listed image licenses only |
+| M3b phase 1 | OpenStreetMap by ID | Done, 2026-12-23 | Places linked to OpenStreetMap by ID in both directions, with outlines, visit info and cross-checks, in ODbL tables of their own (ADR 0004, 0005) |
+| M3b phase 2 | OpenStreetMap-only places | Later | Places that Wikidata does not have, matched by name and distance so that none is added twice |
+| M3c | Open Library, MusicBrainz | **Next** | Books and music as new content types |
+| M4 | API | Planned | Spring Boot REST API with OpenAPI docs, item pages, link-following via recursive SQL |
+| M5 | Discovery UI | Planned | React + TS single-page app: discovery → item page → follow links, plus an attribution component |
+| M6 | Accounts, collections, novelty | Planned | Login, collections, familiar/stretch/wildcard feed mix |
+| M7 | More regions + deploy + polish | Planned | Japan / Portugal / US Southwest added; hosted live |
 
 ## Global Constraints
 

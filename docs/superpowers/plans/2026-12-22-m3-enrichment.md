@@ -1,5 +1,8 @@
 # M3 — Enrichment (Wikipedia Summaries + Commons Images) Implementation Plan
 
+> **Status:** Done, merged to `main` on 2026-12-22. This is the plan as it was approved, so its steps stay unticked.
+> Where it differs from the spec or the code, those are right.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add a global `enrich` job that stores English Wikipedia intros and Commons image metadata for curated places and topics, incrementally and with license provenance. Expose the results in two curated tables that `build-graph` rebuilds.

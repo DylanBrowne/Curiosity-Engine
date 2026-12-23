@@ -1,5 +1,8 @@
 # M2 — Curated Graph Implementation Plan
 
+> **Status:** Done, merged to `main` on 2026-12-22. This is the plan as it was approved, so its steps stay unticked.
+> Where it differs from the spec or the code, those are right.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make ingest incremental, add retirement and one-hop neighbors, and build a promoted-only-if-checks-pass graph (`curated.item` + `curated.edge`) with PostGIS "nearby" edges.

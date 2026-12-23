@@ -1,12 +1,13 @@
 # M3b — OpenStreetMap: Outlines, Visit Info and Cross-Checks (Phase 1): Design
 
-- Status: Accepted. Approved by Dylan, 2026-12-22, including hiding doubtful links (section 6) and
+- Status: Accepted — built and merged to `main` (2026-12-23, merge ca4ca8f); live runs done, numbers in the README.
+  Approved by Dylan, 2026-12-22, including hiding doubtful links (section 6) and
   outline-first for the main feature (section 7). The builder check is done and its findings are folded in.
   The order in section 7 was changed after the first live run. Approved by Dylan, 2026-12-23.
 - Date: 2026-12-22
 - Builds on: `docs/superpowers/specs/2026-12-22-m3-enrichment-design.md` (M3 enrichment)
 - Licensing decided in: `docs/adr/0004-osm-odbl-boundary.md` (accepted). Its rules 1–8 bind this design.
-- To record with the plan: ADR 0005, how OSM data is fetched
+- How OSM data is fetched: `docs/adr/0005-osm-extract-and-osmium.md` (accepted)
 
 Items marked **(my call)** are the author's choices, not Dylan's. Dylan can overrule any of them.
 
@@ -61,8 +62,10 @@ the live database of 8,253 places, by applying the rules below in a throwaway sc
 | Main feature has any visit info | 1,505 | 18% |
 | ...address / website / opening hours / wheelchair | 1,193 / 1,040 / 495 / 190 | |
 
-The main-feature rows were measured before the order in section 7 changed on 2026-12-23. The change gives
-visit info to one more place and leaves the shapes as they are.
+These are the numbers the design was based on, and "today" in the tables below means that day. The built job
+gives slightly different ones, which are in the README. One reason is that a website field with two addresses
+does not count. Another is that the order in section 7 changed on 2026-12-23, which gives visit info to one
+more place.
 
 **Visit info is thinner than the link count suggests.** Fewer than one place in five gets any, and
 about one in seventeen gets opening hours. That is what OSM holds for these places, not a matching problem.
@@ -136,7 +139,8 @@ A failure in steps 1–6 leaves staging exactly as it was. Re-running is always 
   what gets recorded, and its `.md5` file verifies the download. A mismatch fails the run.
 - Files go to a git-ignored cache directory (`curiosity.osm.cache-dir`). A cached file with the right
   name and checksum is reused. After a successful run, the job deletes the older extracts it
-  downloaded for that region, and nothing else in the directory.
+  downloaded for the same area, and nothing else in the directory. It knows them by the `.md5` file it
+  writes beside each download.
 - The download streams to disk, so it needs a new method beside `HttpFetcher.get`, which returns a
   string. User-Agent and retry rules stay the same.
 
@@ -182,6 +186,7 @@ raw.osm_feature                             -- append-only
 - `lastrevid` holds the OSM version, so the shared `LatestPayloads` rule works unchanged.
 - The payload is osmium's rendering of the feature, not the original bytes. The dated URL and
   checksum in `raw.osm_extract` identify the original.
+- A tag that is named like one of osmium's own fields, such as `@id`, is dropped.
 - When a feature is exported twice, the area is kept and the line dropped. The exception is a feature
   tagged as linear (`highway`, `railway`, `waterway`, `barrier`) without `area=yes`, such as a loop
   trail, which keeps its line. **(my call)**
@@ -223,15 +228,17 @@ staging.osm_link
 ```
 
 **Field rules:**
-- `website`: the `website` tag, else `contact:website`. Only `http` and `https` URLs are accepted.
+- `website`: the `website` tag, else `contact:website`. Only `http` and `https` URLs are accepted, and a
+  value with two addresses is not.
 - `wheelchair`: only `yes`, `no`, `limited` or `designated`. Anything else becomes null.
-- `geom`: an outline PostGIS reports as invalid is stored as null and logged. There are none today.
+- `geom`: an outline PostGIS reports as invalid is stored as null and logged. There are none today. Its distance
+  is still measured, on a repaired copy, so that the 10 km rule covers it.
 - Every other field is the tag's text, trimmed, with blank stored as null.
 - A `wikidata` tag may list several QIDs separated by `;`. Each one counts.
 
 **Only places in this region that are current get links.** Links and features that no longer apply are
 deleted on a successful run. An unchanged row keeps its `source_run_id` and `updated_at`, as in M2 and
-M3, even when a newer snapshot was read.
+M3, even when a newer snapshot was read. If two regions share a feature, the last run to write it wins.
 
 ### 6. Holding back doubtful links
 
@@ -301,7 +308,7 @@ ops.osm_finding
 |---|---|---|
 | `id_disagreement` | The claimed feature names another item. Held back. | 11 |
 | `too_far` | A point or area more than 10 km away. Held back. | 18 |
-| `point_outside_outline` | The point is over 250 m outside the outline. Still shown, unless it is also too far. | 66, including the too-far areas |
+| `point_outside_outline` | The point is over 250 m outside the outline. Still shown, unless it is held back for another reason. | 66, including the too-far areas |
 | `different_feature` | Wikidata and OSM name different features for the place, with none in common. Recorded against each claimed feature. | 11 places |
 | `claim_not_found` | The claimed ID is not in the extract, or has no tags. | 35 |
 
@@ -311,7 +318,8 @@ ops.osm_finding
 - They have their own table because they are computed using OSM, and `ops.rejected_record` is not part
   of the OSM layer (ADR rule 2). `ops.quality_check_result` and `ops.pipeline_runs` only ever get
   totals from this job, never feature data. **(my call)** I read ADR rule 2 as covering data about
-  individual features, not totals such as "4,254 places linked".
+  individual features, not totals such as "4,254 places linked". A failed run's error message names the step and
+  the kind of error, and leaves out text that could quote a feature.
 - The README gets a query that lists them with Wikidata and OSM links. It also says that a fix in
   Wikidata must rest on evidence other than OSM (ADR rule 6).
 - 250 m is configuration. At that distance the list is short enough to review by hand.
@@ -329,9 +337,9 @@ ops.osm_finding
 `build-graph` rebuilds three more tables in its existing transaction, for curated items only:
 
 ```
-curated.osm_feature   -- shown features: same fields as staging, plus osm_url
+curated.osm_feature   -- shown features: the data fields of staging, plus osm_url
 curated.osm_link      -- shown links: qid → curated.item, feature_id → curated.osm_feature, is_main
-curated.osm_extract   -- region, snapshot_at, source_url, copied from staging.osm_extract
+curated.osm_extract   -- region, extract_id, snapshot_at, source_url, license; one row per region
 ```
 
 - `curated.item` and every other existing table stay untouched, as ADR 0004 requires.

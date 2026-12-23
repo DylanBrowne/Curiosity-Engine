@@ -6,7 +6,8 @@ A discovery app that widens people's interests by showing unfamiliar places, cul
 as a web of connected discoveries, built on an open-data ingestion pipeline.
 
 **What's here today:** a Java 25 / Spring Boot batch pipeline that ingests Wikidata, plus Wikipedia
-summaries and Commons images, into PostgreSQL through layered `raw` → `staging` → `curated` storage.
+summaries, Commons images and OpenStreetMap data, into PostgreSQL through layered `raw` → `staging` →
+`curated` storage.
 - Ingest is incremental by Wikidata revision ID, so an unchanged re-run makes no entity calls for places. Neighbor
   targets that were deleted or redirected upstream are re-checked each run.
 - Items that disappear upstream are retired.
@@ -25,7 +26,8 @@ summaries and Commons images, into PostgreSQL through layered `raw` → `staging
 - It is tested against real PostGIS with Testcontainers and a local fake server for Wikidata,
   Wikipedia, Commons and the OpenStreetMap download.
 
-The first live run loaded 8,279 Puget Sound places.
+The graph holds 8,253 Puget Sound places and 458 topics (2026-12-23). Next are books and music (M3c). The
+[roadmap](docs/superpowers/plans/2026-12-19-m1-pipeline-foundation.md) shows every milestone and its status.
 
 - Design: [`docs/superpowers/specs/2026-12-19-curiosity-engine-design.md`](docs/superpowers/specs/2026-12-19-curiosity-engine-design.md)
 - M2 (curated graph) design: [`docs/superpowers/specs/2026-12-20-m2-curated-graph-design.md`](docs/superpowers/specs/2026-12-20-m2-curated-graph-design.md)
@@ -197,8 +199,8 @@ back, so it does not reach `curated`.
 |---|---|---|
 | `id_disagreement` | Wikidata names a feature whose `wikidata` tag names another item | no |
 | `too_far` | The feature is more than 10 km from the Wikidata point (lines are exempt) | no |
-| `point_outside_outline` | The Wikidata point is more than 250 m outside the outline | yes, unless also too far |
-| `different_feature` | Wikidata names one feature, and the tag for this item is on another | yes |
+| `point_outside_outline` | The Wikidata point is more than 250 m outside the outline | yes, unless one of the first two also applies |
+| `different_feature` | Wikidata names one feature, and the tag for this item is on another | yes, unless one of the first two also applies |
 | `claim_not_found` | The feature Wikidata names is not in the extract, or has no tags | there is none |
 
 ```sql
@@ -322,8 +324,8 @@ Inspect the results:
 
 ```sql
 -- latest runs
-select id, region_code, status, discovered, fetched, raw_inserted, staged_upserted, rejected, skipped,
-       retired, topics_staged,
+select id, job_name, region_code, status, discovered, fetched, raw_inserted, staged_upserted, enriched,
+       rejected, skipped, retired, topics_staged,
        finished_at - started_at as duration, error_message
 from ops.pipeline_runs order by id desc limit 5;
 
@@ -362,6 +364,10 @@ from ops.pipeline_runs where job_name = 'enrich' order by id desc limit 3;
 -- Space Needle: curated summary and image
 select s.extract, i.license_code, i.attribution_required, i.artist
 from curated.item_summary s left join curated.item_image i using (qid) where s.qid = 'Q5317';
+
+-- Space Needle: OpenStreetMap visit info and outline (ODbL)
+select f.name, f.opening_hours, f.website, f.wheelchair, ST_NPoints(f.geom) as outline_points, f.osm_url, f.license
+from curated.osm_link l join curated.osm_feature f using (feature_id) where l.qid = 'Q5317' and l.is_main;
 ```
 
 A transient blank extract stays until the article's next edit (see Known limitations). To force a
@@ -420,8 +426,13 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   still invalid from an earlier run is recorded as rejected again; the count is "rejections recorded
   in this run", not "newly rejected".
 - **Regions must not overlap.** The last run to see a place owns it for retirement.
-- **A run killed mid-way stays `RUNNING`** in `ops.pipeline_runs`; nothing closes it yet.
+- **A run killed mid-way stays `RUNNING`** in `ops.pipeline_runs`; nothing closes it yet. No job
+  reads that status, so the next run works as usual.
 - **A Wikidata query timeout fails the run** (HTTP 500 is not retried). Use a smaller `tile-degrees`.
+- **A request can hang if a server stalls in the middle of a response.** The 75-second limit covers only the
+  wait for the response to start. The OpenStreetMap download has a limit of its own and is not affected.
+- **A few `nearby` edges can differ between two builds of the same data,** about 25 of 45,004. They are places at
+  exactly the same distance competing for the last of the 8 slots, and there is no tie-break yet.
 - **Skipped items are counted, not listed.** Only rejections get a row with a reason.
 - **A transient blank Wikipedia extract is sticky.** It stays until the article's next edit. Delete
   that title's latest `raw.wikipedia_page` row and re-run `enrich`.
@@ -431,7 +442,7 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   escape them.
 - **`enrich-osm` needs Docker at run time,** unless `filter-command` points to an osmium on the host.
 - **`enrich-osm` reads the whole extract each run.** For Washington state that is a 351 MB cached file,
-  about 800 MB of temporary space and 1 GB of container memory. A bigger extract needs more.
+  about 800 MB of temporary space and up to 1.3 GB of container memory. A bigger extract needs more.
 - **A feature that crosses the extract's border may have no outline.** Geofabrik cuts extracts at the
   state line.
 - **A few places still show the wrong OpenStreetMap feature.** A new business can carry the ID of the one it

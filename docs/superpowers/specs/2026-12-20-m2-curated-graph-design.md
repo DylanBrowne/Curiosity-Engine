@@ -1,6 +1,6 @@
 # M2 — Curated Graph with Quality Gates: Design
 
-- Status: Accepted — built on branch m2-curated-graph (2026-12-20). The built image tag is `postgis/postgis:17-3.7-alpine`: 3.5 was superseded by the newest existing tag, as the plan allowed.
+- Status: Accepted — built and merged to `main` (2026-12-22); live runs done, numbers in the README. The built image tag is `postgis/postgis:17-3.7-alpine`: 3.5 was superseded by the newest existing tag, as the plan allowed.
 - Date: 2026-12-20
 - Builds on: `docs/superpowers/specs/2026-12-19-curiosity-engine-design.md`, M1 (raw → staging ingest)
 - Decisions recorded in: `docs/adr/0002-curated-graph-postgis-and-transactional-build.md`

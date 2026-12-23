@@ -2,7 +2,7 @@
 
 - Status: Accepted (Dylan, 2026-12-22): option A and its rules
 - Date: 2026-12-22
-- Spec: M3b design (to be written after this decision)
+- Spec: `docs/superpowers/specs/2026-12-22-m3b-osm-design.md`
 
 ## Context
 
@@ -114,7 +114,8 @@ This is not legal advice.
 
 ## Related decision, not made here
 
-How OSM data is fetched is part of the M3b design:
+How OSM data is fetched was decided later, in [ADR 0005](0005-osm-extract-and-osmium.md): the Geofabrik extract. These
+were the options when this ADR was written:
 - **Overpass API:** the main instance is "for use by the OSM community", and usage in apps is
   discouraged.
 - **Geofabrik Washington extract:** `washington-latest.osm.pbf`, 351 MB, with near-daily

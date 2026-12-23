@@ -1,5 +1,9 @@
 # Curiosity-Engine — Product & Architecture Design
 
+- Status: Accepted, 2026-12-19. This is the starting design for the whole project. Where a later spec or ADR is more
+  specific, that one applies.
+- Progress: the roadmap in `docs/superpowers/plans/2026-12-19-m1-pipeline-foundation.md`
+
 ## Context
 
 The repo is empty apart from the guideline files. This design defines what Curiosity-Engine is and how version 1 will be built, so we can write a step-by-step implementation plan from it next.
@@ -43,7 +47,7 @@ Frontend (Dylan picked): **React + TypeScript** single-page app.
 - **Wikidata** is the backbone. It is already a graph, and it stores the IDs other sources use for the same thing (OSM, Open Library, MusicBrainz). Matching items across sources is therefore an ID lookup first and a fuzzy match only as a fallback.
 - **Enrichment:**
   - Wikipedia: summaries and history.
-  - OpenStreetMap: locations and nearby places.
+  - OpenStreetMap: outlines and visit info. Locations and nearby links stay with Wikidata (ADR 0004).
   - Open Library: books.
   - MusicBrainz: music.
   - Wikimedia Commons: images.
