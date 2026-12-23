@@ -19,20 +19,27 @@ summaries and Commons images, into PostgreSQL through layered `raw` → `staging
   instead of failing the run.
 - An `enrich` job adds each item's English Wikipedia intro and a Commons image, with license and
   attribution stored per record. Only allow-listed image licenses are kept.
+- An `enrich-osm` job links places to OpenStreetMap by ID for outlines, opening hours, website, address
+  and wheelchair access, and reports where OpenStreetMap and Wikidata disagree. That data stays in its
+  own tables because of its license.
 - It is tested against real PostGIS with Testcontainers and a local fake server for Wikidata,
-  Wikipedia and Commons.
+  Wikipedia, Commons and the OpenStreetMap download.
 
 The first live run loaded 8,279 Puget Sound places.
 
 - Design: [`docs/superpowers/specs/2026-12-19-curiosity-engine-design.md`](docs/superpowers/specs/2026-12-19-curiosity-engine-design.md)
 - M2 (curated graph) design: [`docs/superpowers/specs/2026-12-20-m2-curated-graph-design.md`](docs/superpowers/specs/2026-12-20-m2-curated-graph-design.md)
 - M3 (enrichment) design: [`docs/superpowers/specs/2026-12-22-m3-enrichment-design.md`](docs/superpowers/specs/2026-12-22-m3-enrichment-design.md)
+- M3b (OpenStreetMap) design: [`docs/superpowers/specs/2026-12-22-m3b-osm-design.md`](docs/superpowers/specs/2026-12-22-m3b-osm-design.md)
 - Architecture decisions: [`docs/adr/`](docs/adr/)
+
+OpenStreetMap data is © OpenStreetMap contributors, available under the
+[Open Database License](https://www.openstreetmap.org/copyright).
 
 ## Prerequisites
 
 - Java 25 (the Gradle wrapper downloads Gradle itself; no global install needed)
-- Docker Desktop, running (local database and integration tests)
+- Docker Desktop, running (local database, integration tests and `enrich-osm`)
 
 ## Getting started
 
@@ -46,7 +53,7 @@ docker compose up -d        # local Postgres+PostGIS on port 5432 (re-run after 
 
 | Module | What it does |
 |---|---|
-| `pipeline/` | Batch jobs: `ingest` (Wikidata → `raw` → `staging`), `enrich` (Wikipedia and Commons → `raw` → `staging`) and `build-graph` (`staging` → `curated`), with a run log and quality-check results in `ops` |
+| `pipeline/` | Batch jobs: `ingest` (Wikidata → `raw` → `staging`), `enrich` (Wikipedia and Commons → `raw` → `staging`), `enrich-osm` (OpenStreetMap → `raw` → `staging`) and `build-graph` (`staging` → `curated`), with a run log and quality-check results in `ops` |
 
 ## Running the pipeline
 
@@ -59,19 +66,23 @@ export CURIOSITY_HTTP_USERAGENT="CuriosityEngine/0.1 (https://github.com/<you>/c
 docker compose up -d
 ./gradlew :pipeline:bootRun --args="ingest --region=puget-sound"
 ./gradlew :pipeline:bootRun --args="enrich"                 # add --accept-drop to accept an intended shrink
+docker compose build osmium                                 # once; the image enrich-osm needs
+./gradlew :pipeline:bootRun --args="enrich-osm --region=puget-sound"   # --accept-drop works here too
 ./gradlew :pipeline:bootRun --args="build-graph"            # add --accept-drop to promote an intended shrink
 ```
 
-Run them in this order: `ingest` → `enrich` → `build-graph`. Nothing enforces it, but each step reads
-what the previous one wrote:
+Run them in this order: `ingest` → `enrich` → `enrich-osm` → `build-graph`. Nothing enforces it, but each
+step reads what an earlier one wrote:
 - `enrich` picks its targets (items with a Wikipedia sitelink or a P18 image) from staging, so it
   finds nothing before the first `ingest`.
+- `enrich-osm` links the region's current places, so it needs an `ingest` first. It does not depend on
+  `enrich`, and either can fail without affecting the other.
 - `build-graph` copies enrichment staging into `curated`. If you `ingest` and then `build-graph`
-  without `enrich`, the graph is rebuilt from fresh places but the summaries and images are whatever
-  the last `enrich` left in staging, which can be stale or missing for new items.
+  without `enrich` or `enrich-osm`, the graph is rebuilt from fresh places but the summaries, images and
+  OpenStreetMap data are whatever the last run left in staging, which can be stale or missing for new items.
 
 Exit codes: `0` success, `1` the run failed or was blocked (a quality gate in `build-graph`, or the
-drop guard in `enrich`; see `ops.pipeline_runs` and `ops.quality_check_result`), `2` bad arguments.
+drop guard in `enrich` or `enrich-osm`; see `ops.pipeline_runs` and `ops.quality_check_result`), `2` bad arguments.
 Re-running is always safe. Unchanged Wikidata items and Wikipedia pages are not fetched again (Commons metadata is re-fetched
 and deduplicated in raw), and staging is re-derived from raw.
 
@@ -110,6 +121,86 @@ articles, or you tightened the license allow-list on purpose, re-run with `--acc
 pass, its `detail` records `overridden by --accept-drop`. Parsing, the license allow-list, the attribution rule, and the
 `image_license_allowed` check in `build-graph` still apply. It is the only override; there is no
 config setting that disables the guard.
+
+### OpenStreetMap: `enrich-osm`
+
+`enrich-osm` adds outlines, opening hours, website, address and wheelchair access from OpenStreetMap to
+places we already have, and records where the two sources disagree. A place and a feature are linked only
+by ID: Wikidata names the OSM feature, or the OSM feature carries a `wikidata` tag. Names and distances
+never create a link.
+
+Build the filter image once, and again after a change in `docker/osmium/`:
+
+```bash
+docker compose build osmium
+```
+
+The job then:
+1. downloads the region's extract from [Geofabrik](https://download.geofabrik.de/), or uses the cached copy
+   if Geofabrik has nothing newer, and checks its MD5;
+2. runs osmium in a container to narrow the extract down to features that may be ours;
+3. stores each linked feature in `raw.osm_feature`, only if it changed;
+4. links, picks one main feature per place, measures distances with PostGIS and records findings;
+5. checks that at least 80% of the places that show a link now would still show one
+   (`osm_link_count_drop`), and writes staging only then.
+
+If any step fails, staging stays as it was. Use `--accept-drop` as for `enrich`: only once you know why
+the number fell.
+
+Settings (`curiosity.osm.*`), all with defaults:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `cache-dir` | `.osm-cache` | Where extracts are kept. You can empty it when no run is active; the next run downloads again. |
+| `download-timeout` | `30m` | Limit for one attempt. There are three, so the worst case is about 90 minutes. |
+| `filter-command` | `docker run … curiosity-osmium …` | Replace it to use an osmium installed on the host. |
+| `filter-timeout` | `15m` | Limit for the filter. If you kill the job, the container may run on until this limit. |
+| `max-distance-m` | `10000` | A point or outline farther than this from the Wikidata point is held back. |
+| `outline-tolerance-m` | `250` | A Wikidata point farther than this outside the outline is reported. |
+
+A region needs `osm-extract-url` in its config (`curiosity.regions.<code>`).
+
+#### Findings
+
+A finding is a disagreement for a person to look at. It never fails a run. Two kinds also hold the link
+back, so it does not reach `curated`.
+
+| Kind | Meaning | Link shown? |
+|---|---|---|
+| `id_disagreement` | Wikidata names a feature whose `wikidata` tag names another item | no |
+| `too_far` | The feature is more than 10 km from the Wikidata point (lines are exempt) | no |
+| `point_outside_outline` | The Wikidata point is more than 250 m outside the outline | yes, unless also too far |
+| `different_feature` | Wikidata names one feature, and the tag for this item is on another | yes |
+| `claim_not_found` | The feature Wikidata names is not in the extract, or has no tags | there is none |
+
+```sql
+-- findings of the latest run, with links to both sites
+select f.kind, p.label, f.detail,
+       'https://www.wikidata.org/wiki/' || f.qid as wikidata,
+       'https://www.openstreetmap.org/' || case left(f.feature_id, 1)
+           when 'n' then 'node' when 'w' then 'way' else 'relation' end || '/' || substr(f.feature_id, 2) as osm
+from ops.osm_finding f left join staging.place p on p.qid = f.qid
+where f.run_id = (select max(id) from ops.pipeline_runs where job_name = 'enrich-osm')
+order by f.kind, p.label;
+```
+
+**Correcting Wikidata needs evidence other than OSM,** such as the place's own website. Copying a value
+from OSM into Wikidata would put ODbL data into a CC0 database.
+
+#### License
+
+© OpenStreetMap contributors, available under the
+[Open Database License (ODbL)](https://www.openstreetmap.org/copyright). Everything from OSM, or computed
+with it, is in tables named `osm_*`, and every row carries its license. The other tables hold no OSM data.
+See [ADR 0004](docs/adr/0004-osm-odbl-boundary.md) and [ADR 0005](docs/adr/0005-osm-extract-and-osmium.md).
+
+This exports all of it, for anyone who asks for the data:
+
+```bash
+docker compose exec -T postgres pg_dump -U curiosity -d curiosity --table='*.osm_*' > osm-tables.sql
+```
+
+### Live runs
 
 First live run (2026-12-19, Puget Sound, 42 tiles): 8,279 items stored in raw and staged, 0 rejected,
 0 skipped, 3 min 28 s. An immediate re-run stored 0 new raw rows and changed 0 staged rows; it took
@@ -237,8 +328,12 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
    `raw.wikipedia_page` and `raw.commons_file`, parses them in memory, applies the drop guard, then
    writes `staging.wikipedia_summary` and `staging.item_image`. Items that fail a rule are removed
    from staging and recorded in `ops.rejected_record` with their `source`.
-7. **Graph** (`build-graph`): rebuilds `curated.item` and `curated.edge` in one REPEATABLE READ
-   transaction, plus `curated.item_summary` and `curated.item_image` from enrichment staging.
+7. **OpenStreetMap** (`enrich-osm`): downloads the region's extract, filters it with osmium, stores the
+   linked features in `raw.osm_feature`, then links, cross-checks, applies the drop guard and writes
+   `staging.osm_feature` and `staging.osm_link` in one transaction.
+8. **Graph** (`build-graph`): rebuilds `curated.item` and `curated.edge` in one REPEATABLE READ
+   transaction, plus `curated.item_summary` and `curated.item_image` from enrichment staging, and
+   `curated.osm_*` from the OpenStreetMap staging tables.
    - Each place gets up to 8 `nearby` edges to places within 1.5 km, found with a PostGIS KNN query.
    - Two blocking checks on the graph: the place count may not drop more than 20%, and at most 10% of links
      from current places may point at a target that is not a curated item (rejected, missing or
@@ -246,11 +341,13 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
    - A third blocking check, `image_license_allowed`: every curated image must have an allow-listed
      license and its required attribution.
    - Warnings: isolated places, and hub topics. `enrichment_coverage` reports how many places and
-     topics have a summary and an image.
+     topics have a summary and an image. `osm_coverage` reports how many places have an OpenStreetMap
+     link, an outline and visit info.
    - If a blocking check fails, the build rolls back and the last good graph stays. The check
      results are recorded either way.
    See [ADR 0002](docs/adr/0002-curated-graph-postgis-and-transactional-build.md) and, for
-   enrichment, [ADR 0003](docs/adr/0003-enrichment-sources-and-licensing.md).
+   enrichment, [ADR 0003](docs/adr/0003-enrichment-sources-and-licensing.md). For OpenStreetMap, see
+   [ADR 0004](docs/adr/0004-osm-odbl-boundary.md) and [ADR 0005](docs/adr/0005-osm-extract-and-osmium.md).
 
 ## Known limitations
 
@@ -272,4 +369,13 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   renamed file is rejected as `commons: file missing` until Wikidata's P18 is updated.
 - **Attribution and extract are plain text that may contain a literal `<`.** The M5 frontend must
   escape them.
+- **`enrich-osm` needs Docker at run time,** unless `filter-command` points to an osmium on the host.
+- **`enrich-osm` reads the whole extract each run.** For Washington state that is a 351 MB cached file,
+  about 800 MB of temporary space and 1 GB of container memory. A bigger extract needs more.
+- **A feature that crosses the extract's border may have no outline.** Geofabrik cuts extracts at the
+  state line.
+- **Most streams have no outline.** OpenStreetMap maps a stream as a `waterway` relation, which osmium
+  does not turn into a shape. Such a place still gets its link and visit info.
+- **A run killed during `enrich-osm` leaves files behind:** a `run-<id>` folder or `download.part` in the
+  cache directory. You can delete them, or the whole folder, when no run is active.
 - Details and the A→B→A same-revision staleness case: [ADR 0003](docs/adr/0003-enrichment-sources-and-licensing.md).
