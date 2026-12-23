@@ -1,0 +1,29 @@
+{
+  "date": "",
+  "barcode": "082839537421",
+  "title": "Badmotorfinger",
+  "text-representation": {"script": "Latn", "language": "eng"},
+  "id": "640d305c-c4f5-334a-9104-97c32256501d",
+  "release-events": [{"area": {"id": "ef1b7cc0-cd26-36f4-8ea0-04d9623786c7", "sort-name": "Netherlands", "disambiguation": "", "name": "Netherlands", "type-id": null, "iso-3166-1-codes": ["NL"], "type": null}, "date": ""}],
+  "artist-credit": [{"joinphrase": "", "name": "Soundgarden", "artist": {"type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b", "type": "Group", "sort-name": "Soundgarden", "country": "US", "id": "153c9281-268f-4cf3-8938-f5a4593e5df4", "name": "Soundgarden", "disambiguation": ""}}],
+  "cover-art-archive": {"artwork": true, "back": true, "darkened": false, "front": true, "count": 7},
+  "country": "NL",
+  "quality": "normal",
+  "status": "Official",
+  "packaging-id": null,
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "disambiguation": "",
+  "packaging": null,
+  "asin": null,
+  "relations": [
+    {"type-id": "5d075afa-6bb8-4327-9528-e3e4d3d68f49", "attribute-ids": {}, "source-credit": "", "type": "mastered at", "target-credit": "", "attribute-values": {}, "begin": null, "attributes": [], "target-type": "place", "end": null, "ended": false, "direction": "backward", "place": {"name": "Masterdisk", "type": "Studio", "area": {"name": "New York", "disambiguation": "", "sort-name": "New York", "id": "74e50e58-5deb-4b99-93a2-decbb365c07f", "type": "City", "type-id": "6fd8f29a-3d0a-32fc-980d-ea697b69da78"}, "coordinates": {"latitude": 40.76286, "longitude": -73.99584}, "disambiguation": "American mastering studio located in Peekskill, New York, operating under this name since 1973. Previously known as Mercury Records Mastering.", "id": "cd3269f5-be2d-438c-baf3-94f47b865269", "address": "260 W 36th St, New York, NY 10018", "type-id": "05fa6a09-ff92-3d34-bdbb-5141d3c24f38"}},
+    {"target-credit": "", "begin": "1991-03", "attribute-values": {}, "target-type": "place", "attributes": [], "ended": true, "end": "1991-04", "direction": "backward", "place": {"type": "Studio", "area": {"id": "a3c12ded-d072-4401-8200-9139e9760317", "sort-name": "Woodinville", "disambiguation": "", "name": "Woodinville", "type-id": "6fd8f29a-3d0a-32fc-980d-ea697b69da78", "type": "City"}, "name": "Bear Creek Studios", "address": "6313 Maltby Road, Woodinville, WA 98072", "type-id": "05fa6a09-ff92-3d34-bdbb-5141d3c24f38", "disambiguation": "", "coordinates": {"latitude": 47.8052, "longitude": -122.1495}, "id": "c635e0ac-9722-4a3a-bcc6-d656b8242a67"}, "type-id": "3b1fae9f-5b22-42c5-a40c-d1e5c9b90251", "attribute-ids": {}, "source-credit": "", "type": "recorded at"},
+    {"direction": "backward", "place": {"address": "425 Coloma Street, Sausalito, CA 94965", "type-id": "05fa6a09-ff92-3d34-bdbb-5141d3c24f38", "coordinates": {"latitude": 37.868798, "longitude": -122.502624}, "disambiguation": "", "id": "738fb62b-e4bb-4c4f-8837-e5d7578135e5", "type": "Studio", "area": {"id": "d5358f74-9437-491b-b95d-c266cf9dee5c", "sort-name": "Sausalito", "disambiguation": "", "name": "Sausalito", "type-id": "6fd8f29a-3d0a-32fc-980d-ea697b69da78", "type": "City"}, "name": "Studio D Recording"}, "end": "1991-04", "ended": true, "target-type": "place", "attributes": [], "target-credit": "", "begin": "1991-03", "attribute-values": {}, "source-credit": "", "type": "recorded at", "attribute-ids": {}, "type-id": "3b1fae9f-5b22-42c5-a40c-d1e5c9b90251"},
+    {"target-type": "place", "attributes": [], "target-credit": "", "begin": null, "attribute-values": {}, "direction": "backward", "place": {"name": "A&M Studios", "area": {"type-id": "6fd8f29a-3d0a-32fc-980d-ea697b69da78", "type": "City", "id": "96bbe327-f9cd-42e0-a689-eb9febe1693f", "sort-name": "Hollywood", "disambiguation": "", "name": "Hollywood"}, "type": "Studio", "id": "168b836f-5f74-4d06-90c5-a00f7ca77e83", "disambiguation": "", "coordinates": {"longitude": -118.34393, "latitude": 34.096745}, "type-id": "05fa6a09-ff92-3d34-bdbb-5141d3c24f38", "address": "1416 N. LA Brea Ave, Hollywood, CA 90028"}, "end": null, "ended": false, "attribute-ids": {}, "type-id": "3b1fae9f-5b22-42c5-a40c-d1e5c9b90251", "source-credit": "", "type": "recorded at"}
+  ],
+  "media": [
+    {"track-offset": 0, "id": "147a5fd7-71aa-3e4d-b188-45664e9b4810", "format-id": "9712d52a-4509-3d4b-a1a2-67c88c643e31", "position": 1, "title": "", "format": "CD", "track-count": 12, "tracks": [
+      {"id": "038d179d-3b10-3327-b60c-d7de2b2231b0", "recording": {"artist-credit": [{"name": "Soundgarden", "joinphrase": "", "artist": {"id": "153c9281-268f-4cf3-8938-f5a4593e5df4", "country": "US", "sort-name": "Soundgarden", "disambiguation": "", "name": "Soundgarden", "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b", "type": "Group"}}], "disambiguation": "", "first-release-date": "1991-09-24", "id": "94a9d512-cdc7-41d0-81bb-1e51ba731866", "video": false, "length": 266333, "title": "Rusty Cage"}, "position": 1, "number": "1", "artist-credit": [{"artist": {"country": "US", "id": "153c9281-268f-4cf3-8938-f5a4593e5df4", "sort-name": "Soundgarden", "disambiguation": "", "name": "Soundgarden", "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b", "type": "Group"}, "joinphrase": "", "name": "Soundgarden"}], "title": "Rusty Cage", "length": 266800}
+    ]}
+  ]
+}

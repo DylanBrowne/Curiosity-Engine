@@ -1,0 +1,27 @@
+{
+  "packaging-id": "ec27701a-4a22-37f4-bfac-6616e0f9750a",
+  "id": "64177a8b-1efe-4bbf-86dd-9ce30b2f052b",
+  "disambiguation": "",
+  "packaging": "Jewel Case",
+  "date": "1992",
+  "artist-credit": [{"artist": {"disambiguation": "", "name": "The Afghan Whigs", "id": "2feb192c-2363-46d6-b476-1c88a25cb294", "type": "Group", "country": "US", "sort-name": "Afghan Whigs, The", "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b"}, "joinphrase": "", "name": "The Afghan Whigs"}],
+  "country": "XE",
+  "quality": "normal",
+  "release-events": [{"date": "1992", "area": {"type": null, "disambiguation": "", "sort-name": "Europe", "name": "Europe", "iso-3166-1-codes": ["XE"], "id": "89a675c2-3e37-3518-b83c-418bad59a85a", "type-id": null}}],
+  "text-representation": {"language": "eng", "script": "Latn"},
+  "status": "Official",
+  "asin": "B0000035F3",
+  "barcode": "098787013023",
+  "cover-art-archive": {"darkened": false, "count": 1, "artwork": true, "front": true, "back": false},
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "title": "Congregation",
+  "relations": [
+    {"target-credit": "k disc", "ended": false, "type-id": "5d075afa-6bb8-4327-9528-e3e4d3d68f49", "end": null, "attribute-values": {}, "source-credit": "", "attribute-ids": {}, "target-type": "place", "type": "mastered at", "attributes": [], "place": {"type-id": "05fa6a09-ff92-3d34-bdbb-5141d3c24f38", "type": "Studio", "address": "6550 Sunset Boulevard, Hollywood, CA 90028", "area": {"type": "City", "disambiguation": "", "name": "Hollywood", "sort-name": "Hollywood", "type-id": "6fd8f29a-3d0a-32fc-980d-ea697b69da78", "id": "96bbe327-f9cd-42e0-a689-eb9febe1693f"}, "id": "b6e39119-14a8-4c31-a741-9df4f1d090dd", "name": "K Disc Mastering", "coordinates": {"latitude": 34.097739, "longitude": -118.333364}, "disambiguation": ""}, "begin": null, "direction": "backward"},
+    {"end": "1991-08", "type-id": "3b1fae9f-5b22-42c5-a40c-d1e5c9b90251", "ended": true, "target-credit": "Bear Creek", "direction": "backward", "begin": "1991-07", "place": {"id": "c635e0ac-9722-4a3a-bcc6-d656b8242a67", "area": {"type-id": "6fd8f29a-3d0a-32fc-980d-ea697b69da78", "id": "a3c12ded-d072-4401-8200-9139e9760317", "name": "Woodinville", "sort-name": "Woodinville", "disambiguation": "", "type": "City"}, "name": "Bear Creek Studios", "coordinates": {"longitude": -122.1495, "latitude": 47.8052}, "disambiguation": "", "type-id": "05fa6a09-ff92-3d34-bdbb-5141d3c24f38", "address": "6313 Maltby Road, Woodinville, WA 98072", "type": "Studio"}, "attributes": [], "type": "recorded at", "target-type": "place", "attribute-ids": {}, "source-credit": "", "attribute-values": {}}
+  ],
+  "media": [
+    {"format": "CD", "title": "", "id": "8516dc1c-0bad-3c07-a564-3c7c749237ab", "track-offset": 0, "position": 1, "format-id": "9712d52a-4509-3d4b-a1a2-67c88c643e31", "track-count": 12, "tracks": [
+      {"number": "1", "artist-credit": [{"joinphrase": "", "artist": {"id": "2feb192c-2363-46d6-b476-1c88a25cb294", "name": "The Afghan Whigs", "disambiguation": "", "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b", "sort-name": "Afghan Whigs, The", "country": "US", "type": "Group"}, "name": "The Afghan Whigs"}], "title": "Her Against Me", "length": 47360, "position": 1, "id": "a61a92eb-5e5d-3047-8319-3978df95f404", "recording": {"disambiguation": "", "length": 47360, "id": "3b79d110-e264-4be5-a16b-7b58d2757dc5", "first-release-date": "1992-01-31", "title": "Her Against Me", "artist-credit": [{"artist": {"country": "US", "type": "Group", "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b", "sort-name": "Afghan Whigs, The", "disambiguation": "", "id": "2feb192c-2363-46d6-b476-1c88a25cb294", "name": "The Afghan Whigs"}, "joinphrase": "", "name": "The Afghan Whigs"}], "video": false}}
+    ]}
+  ]
+}

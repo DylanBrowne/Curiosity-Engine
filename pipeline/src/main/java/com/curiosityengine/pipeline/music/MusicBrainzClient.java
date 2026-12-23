@@ -45,9 +45,12 @@ class MusicBrainzClient {
         return record("place", mbid, "recording-rels+release-rels+event-rels+artist-credits");
     }
 
-    /** The release with its artists, and its recordings with theirs. Same results and failures as {@link #venue}. */
+    /**
+     * The release with its artists, its recordings with theirs, and the places it was made at. Same results and
+     * failures as {@link #venue}.
+     */
     Optional<FetchedJson> release(String mbid) {
-        return record("release", mbid, "artist-credits+recordings");
+        return record("release", mbid, "artist-credits+recordings+place-rels");
     }
 
     private Optional<FetchedJson> record(String type, String mbid, String includes) {

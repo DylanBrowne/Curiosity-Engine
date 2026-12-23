@@ -165,9 +165,9 @@ class VenueParserTest {
                   {"name":"First","joinphrase":" & ","artist":{"id":"a1","name":"First"}},
                   {"name":"Second","joinphrase":"","artist":{"id":"a2","name":"Second"}}]}"""))
                 .isEqualTo(new ReleaseRecord("asked", "Invented", "Official",
-                        new Credit("First & Second", "First", "a1"), null));
+                        new Credit("First & Second", "First", "a1"), null, false));
         assertThat(parser.release("r1", "{\"id\":\"r1\",\"status\":null}"))
-                .isEqualTo(new ReleaseRecord("r1", null, null, null, null));
+                .isEqualTo(new ReleaseRecord("r1", null, null, null, null, false));
     }
 
     /** The first track itself is credited to a composer, but its recording is not. */
@@ -209,6 +209,25 @@ class VenueParserTest {
                    {"recording":{"artist-credit":[{"artist":null},{"artist":{"id":null}}]}}]},
                    {"tracks":[{"recording":{"artist-credit":[{"artist":{"id":"a1"}}]}}]}]}""").performer())
                 .isEqualTo(new Credit("Invented", "Invented", "a1"));
+    }
+
+    @Test
+    void severalPlacesAreCountedOnceEachWhateverTheirAttributes() {
+        String here = """
+                {"type":"recorded at","target-type":"place","attributes":[],"place":{"id":"p1"}}""";
+        String hereAgain = here.replace("[]", "[],\"begin\":\"1991\"");
+        String partOfItElsewhere = here.replace("[]", "[\"additional\"]").replace("p1", "p2");
+
+        assertThat(severalPlaces("")).isFalse();
+        assertThat(severalPlaces(here)).isFalse();
+        assertThat(severalPlaces(here + "," + hereAgain)).isFalse();
+        assertThat(severalPlaces(here + "," + partOfItElsewhere)).isTrue();
+        assertThat(severalPlaces(here + "," + partOfItElsewhere.replace("recorded at", "mixed at"))).isFalse();
+        assertThat(severalPlaces(here + "," + partOfItElsewhere.replace("\"place\",", "\"area\","))).isFalse();
+    }
+
+    private boolean severalPlaces(String relations) {
+        return parser.release("r1", "{\"id\":\"r1\",\"relations\":[" + relations + "]}").severalPlaces();
     }
 
     private Credit credit(String artistCredit) {

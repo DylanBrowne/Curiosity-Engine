@@ -59,9 +59,12 @@ class VenueParser {
         JsonNode release = mapper.readTree(json);
         JsonNode artists = release.path("artist-credit");
         Credit credit = credit(artists);
+        boolean severalPlaces = recordingPlaces(release).size() > 1;
+        // With several artists and several places, any one of them may have played only elsewhere.
+        boolean performerKnown = credit != null && !(severalPlaces && artists.size() > 1);
         return new ReleaseRecord(requestedMbid, textOrNull(release.path("title")),
                 textOrNull(release.path("status")), credit,
-                credit == null ? null : performer(credit.text(), artists, recordingArtists(release)));
+                performerKnown ? performer(credit.text(), artists, recordingArtists(release)) : null, severalPlaces);
     }
 
     private static void addRecording(List<RecordingLink> recordings, JsonNode relation) {
@@ -121,6 +124,21 @@ class VenueParser {
                 for (JsonNode part : track.path("recording").path("artist-credit")) {
                     mbids.add(part.path("artist").path("id").asString(""));
                 }
+            }
+        }
+        return mbids;
+    }
+
+    /**
+     * The IDs of all places the release was recorded at, even if only a part was: "additional" recordings made
+     * elsewhere still mean that not all of it was made here. Mixing and mastering do not count.
+     */
+    private static Set<String> recordingPlaces(JsonNode release) {
+        Set<String> mbids = new HashSet<>();
+        for (JsonNode relation : release.path("relations")) {
+            if ("place".equals(relation.path("target-type").asString(""))
+                    && "recorded at".equals(relation.path("type").asString(""))) {
+                mbids.add(relation.path("place").path("id").asString(""));
             }
         }
         return mbids;

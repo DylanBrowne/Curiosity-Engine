@@ -24,7 +24,7 @@ class MomentBuilderTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 23);
     private static final Credit JAMAL = new Credit("Ahmad Jamal", "Ahmad Jamal", "artist-jamal");
     private static final Credit EVANS = new Credit("The Bill Evans Trio", "The Bill Evans Trio", "artist-evans");
-    private static final ReleaseRecord LIVE = new ReleaseRecord("r1", "Invented Live", "Official", JAMAL, JAMAL);
+    private static final ReleaseRecord LIVE = new ReleaseRecord("r1", "Invented Live", "Official", JAMAL, JAMAL, false);
     private static final Credit UNKNOWN = new Credit("[unknown]", "[unknown]", "artist-unknown");
     private static final Credit VARIOUS = new Credit("Various Artists", "Various Artists", "artist-various");
 
@@ -73,8 +73,9 @@ class MomentBuilderTest {
     void sessionTextNeverNamesARelease() {
         VenueRecord venue = new VenueRecord("v1", false, null, List.of(recording("1963-06-20", JAMAL)),
                 List.of(new ReleaseLink("r1", "Invented Bootleg", "1963-06-20", null)), List.of());
+        ReleaseRecord bootleg = new ReleaseRecord("r1", "Invented Bootleg", "Bootleg", JAMAL, JAMAL, false);
 
-        assertThat(build(Map.of("r1", new ReleaseRecord("r1", "Invented Bootleg", "Bootleg", JAMAL, JAMAL)), venue))
+        assertThat(build(Map.of("r1", bootleg), venue))
                 .containsExactly(new Moment(SESSION, JAMAL, null,
                         new MomentDate(1963, 1963, LocalDate.of(1963, 6, 20)),
                         "Ahmad Jamal recorded here on 20 June 1963.", "https://musicbrainz.org/place/v1",
@@ -130,8 +131,8 @@ class MomentBuilderTest {
                 release("r3", "1965-10-02"));
         Map<String, ReleaseRecord> records = Map.of(
                 "r1", LIVE,
-                "r2", new ReleaseRecord("r2", "Invented Bootleg", "Bootleg", JAMAL, JAMAL),
-                "r3", new ReleaseRecord("r3", "Invented Unclear", null, JAMAL, JAMAL));
+                "r2", new ReleaseRecord("r2", "Invented Bootleg", "Bootleg", JAMAL, JAMAL, false),
+                "r3", new ReleaseRecord("r3", "Invented Unclear", null, JAMAL, JAMAL, false));
 
         assertThat(build(records, venue)).containsExactly(new Moment(RELEASE, JAMAL, "Invented Live",
                 new MomentDate(1965, 1965, LocalDate.of(1965, 10, 2)),
@@ -146,7 +147,7 @@ class MomentBuilderTest {
 
     @Test
     void releaseWithoutATitleIsDropped() {
-        assertThat(build(Map.of("r1", new ReleaseRecord("r1", null, "Official", JAMAL, JAMAL)),
+        assertThat(build(Map.of("r1", new ReleaseRecord("r1", null, "Official", JAMAL, JAMAL, false)),
                 releases("v1", null, release("r1", "1965")))).isEmpty();
     }
 
@@ -163,9 +164,9 @@ class MomentBuilderTest {
     void placeholderReleaseKeepsItsTitle() {
         VenueRecord venue = releases("v1", null, release("r1", "1965"), release("r2", null), release("r3", "1966"));
         Map<String, ReleaseRecord> records = Map.of(
-                "r1", new ReleaseRecord("r1", "Invented One", "Official", VARIOUS, VARIOUS),
-                "r2", new ReleaseRecord("r2", "Invented Two", "Official", UNKNOWN, UNKNOWN),
-                "r3", new ReleaseRecord("r3", "Invented Three", "Official", null, null)); // nobody credited at all
+                "r1", new ReleaseRecord("r1", "Invented One", "Official", VARIOUS, VARIOUS, false),
+                "r2", new ReleaseRecord("r2", "Invented Two", "Official", UNKNOWN, UNKNOWN, false),
+                "r3", new ReleaseRecord("r3", "Invented Three", "Official", null, null, false)); // no credit at all
 
         List<Moment> moments = build(records, venue);
 
@@ -217,11 +218,55 @@ class MomentBuilderTest {
         });
     }
 
+    /** Soundgarden made this album at three studios, and the record names them all. */
+    @Test
+    void releaseMadeAtSeveralPlacesSaysPartly() {
+        assertThat(realRelease("release-badmotorfinger.json")).satisfies(moment -> {
+            assertThat(moment.text())
+                    .isEqualTo("“Badmotorfinger” by Soundgarden was partly recorded here in 2001.");
+            assertThat(moment.credit().artistName()).isEqualTo("Soundgarden");
+            assertThat(moment.stableId()).isEqualTo(moment.credit().artistMbid());
+        });
+        assertThat(build(Map.of("r1", new ReleaseRecord("r1", "Invented", "Official", VARIOUS, null, true)),
+                releases("v1", null, release("r1", null))))
+                .extracting(Moment::text).containsExactly("“Invented” was partly recorded here.");
+    }
+
+    @Test
+    void mixedOrMasteredElsewhereIsNotPartly() {
+        assertThat(realRelease("release-congregation.json").text())
+                .isEqualTo("“Congregation” by The Afghan Whigs was recorded here in 2001.");
+    }
+
+    @Test
+    void partlyRecordedReleaseWithSeveralArtistsHasNoArtist() {
+        ReleaseRecord release = parser.release("r1", """
+                {"title":"Invented Split","status":"Official","artist-credit":[
+                   {"name":"First Band","joinphrase":" / ","artist":{"id":"a1"}},
+                   {"name":"Second Band","joinphrase":"","artist":{"id":"a2"}}],
+                 "relations":[
+                   {"type":"recorded at","target-type":"place","place":{"id":"p1"}},
+                   {"type":"recorded at","target-type":"place","place":{"id":"p2"}}],
+                 "media":[{"tracks":[
+                   {"recording":{"artist-credit":[{"name":"First Band","artist":{"id":"a1"}}]}},
+                   {"recording":{"artist-credit":[{"name":"Second Band","artist":{"id":"a2"}}]}}]}]}""");
+
+        assertThat(build(Map.of("r1", release), releases("v1", null, release("r1", "1994")))).singleElement()
+                .satisfies(moment -> {
+                    assertThat(moment.text()).isEqualTo(
+                            "“Invented Split” by First Band / Second Band was partly recorded here in 1994.");
+                    assertThat(moment.credit()).isNull();
+                    assertThat(moment.stableId()).isEqualTo("r1");
+                });
+        assertThat(realRelease("release-klezmer-places.json").text()).isEqualTo("“Klezmer Concertos and Encores” by "
+                + "Schoenfield, Starer, Golijov, Weinberg was partly recorded here in 2001.");
+    }
+
     /** Real titles contain straight quotes, so those around the title are curly. */
     @Test
     void titleWithQuotesIsReadable() {
         ReleaseRecord release = new ReleaseRecord("r1", "\"O\" (Original Motion Picture Score)", "Official",
-                JAMAL, JAMAL);
+                JAMAL, JAMAL, false);
 
         assertThat(build(Map.of("r1", release), releases("v1", null, release("r1", "1965"))))
                 .extracting(Moment::text)
@@ -338,7 +383,7 @@ class MomentBuilderTest {
         String releaseMbid = venue.releases().getFirst().mbid();
         Credit coltrane = new Credit("John Coltrane", "John Coltrane", "b625448e-bf4a-41c3-a421-72ad46cdb831");
         Map<String, ReleaseRecord> releases = Map.of(releaseMbid, new ReleaseRecord(releaseMbid,
-                "A Love Supreme: Live in Seattle", "Official", coltrane, coltrane));
+                "A Love Supreme: Live in Seattle", "Official", coltrane, coltrane, false));
 
         List<Moment> moments = build(releases, venue);
 
