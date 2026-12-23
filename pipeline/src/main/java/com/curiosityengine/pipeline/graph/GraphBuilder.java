@@ -68,7 +68,10 @@ public class GraphBuilder {
                 """).param("run", runId).update();
     }
 
-    /** Topics linked from a current place and not themselves current places (a place wins). */
+    /**
+     * Topics that count ({@code staging.current_topic_link}) and are not themselves current places (a place
+     * wins).
+     */
     private void insertTopics(long runId) {
         jdbc.sql("""
                 insert into curated.item (qid, kind, label, description, geog, wikipedia_en_title,
@@ -76,9 +79,7 @@ public class GraphBuilder {
                 select t.qid, 'topic', t.label, t.description, null, t.wikipedia_en_title,
                        'CC0-1.0', :run
                 from staging.topic t
-                where t.qid in (select l.dst_qid
-                                from staging.place_link l
-                                join staging.place p on p.qid = l.src_qid and p.retired_at is null)
+                where t.qid in (select dst_qid from staging.current_topic_link)
                   and not exists (select 1 from curated.item i where i.qid = t.qid)
                 """).param("run", runId).update();
     }

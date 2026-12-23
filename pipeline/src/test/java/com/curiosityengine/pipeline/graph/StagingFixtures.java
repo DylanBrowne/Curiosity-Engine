@@ -61,6 +61,17 @@ public class StagingFixtures {
                 .param("s", src).param("p", property).param("d", dst).update();
     }
 
+    /** Stages an invented recording session of the artist as the place's first music moment. */
+    public void artistMoment(String qid, String artistQid, long runId) {
+        jdbc.sql("""
+                insert into staging.music_moment (qid, position, kind, artist_name, artist_mbid, artist_qid,
+                                                  happened_year, text, source_url, source_run_id)
+                values (:q, 1, 'session', :name, :mbid, :artist, 1963, :text, :url, :r)
+                """).param("q", qid).param("name", "Artist " + artistQid).param("mbid", "mbid-" + artistQid)
+                .param("artist", artistQid).param("text", "Artist " + artistQid + " recorded here in 1963.")
+                .param("url", "https://musicbrainz.org/place/" + qid).param("r", runId).update();
+    }
+
     /** Stages Wikidata's claim that {@code featureId}, such as {@code w123}, is the place on OpenStreetMap. */
     public void osmClaim(String qid, String featureId) {
         jdbc.sql("insert into staging.place_osm_claim (qid, feature_id) values (:q, :f)")

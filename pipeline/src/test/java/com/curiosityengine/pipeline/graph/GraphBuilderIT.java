@@ -114,6 +114,36 @@ class GraphBuilderIT extends PostgresTestBase {
     }
 
     @Test
+    void artistOfAMomentBecomesATopic() {
+        place("Q1001", 47.0, -122.0);
+        place("Q1002", 48.0, -122.0);
+        retire("Q1002");
+        topic("Q2001");
+        topic("Q2002"); // the artist of a retired place
+        fixtures.artistMoment("Q1001", "Q2001", runId);
+        fixtures.artistMoment("Q1002", "Q2002", runId);
+
+        GraphStats stats = rebuild();
+
+        assertThat(kinds("Q2001")).containsExactly("topic");
+        assertThat(kinds("Q2002")).isEmpty();
+        assertThat(stats.topics()).isEqualTo(1);
+        assertThat(stats.linksTotal()).as("counts Wikidata links only").isZero();
+        assertThat(stats.linksUnresolved()).isZero();
+    }
+
+    @Test
+    void artistWithoutATopicIsNotAnUnresolvedLink() {
+        place("Q1001", 47.0, -122.0);
+        fixtures.artistMoment("Q1001", "Q2001", runId); // the topic could not be staged
+
+        GraphStats stats = rebuild();
+
+        assertThat(kinds("Q2001")).isEmpty();
+        assertThat(stats.linksUnresolved()).isZero();
+    }
+
+    @Test
     void propertyEdgesMapToEdgeTypes() {
         place("Q1001", 47.0, -122.0);
         topic("Q2001");
