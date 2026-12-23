@@ -24,17 +24,24 @@ class HookBuilder {
     }
 
     /**
-     * Fills the empty table. Call it after the music layer is built. A place's hook is its first release or session
-     * whose artist is in the graph, because a known name says more to a visitor. Without one, it is the first moment.
+     * Fills the empty table. Call it after the music and story layers are built. A place's hook is the first of these
+     * that it has: its first release or session whose artist is in the graph, because a known name says more to a
+     * visitor; its history sentence, so that an obscure session does not hide a good story; its first music moment.
      */
     void rebuild() {
         jdbc.sql("""
                 insert into curated.place_hook (qid, kind, text, source_url, license)
-                select distinct on (m.qid) m.qid, 'music', m.text, m.source_url, m.license
-                from curated.music_moment m
-                order by m.qid,
-                         (m.kind in ('release', 'session') and m.artist_qid is not null) desc,
-                         m.position
+                select distinct on (c.qid) c.qid, c.kind, c.text, c.source_url, c.license
+                from (
+                    select qid, 'music' as kind, text, source_url, license, position,
+                           case when kind in ('release', 'session') and artist_qid is not null then 1 else 3 end
+                               as preference
+                    from curated.music_moment
+                    union all
+                    select qid, 'history', sentence, source_url, license, 1 as position, 2 as preference
+                    from curated.story_hook
+                ) c
+                order by c.qid, c.preference, c.position
                 """).update();
     }
 }

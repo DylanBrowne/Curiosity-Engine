@@ -18,8 +18,10 @@ public class StagingFixtures {
     }
 
     public void clearAll() {
-        // Curated hooks, music, books, enrichment and OpenStreetMap links first: they reference curated.item.
+        // Curated hooks, stories, music, books, enrichment and OpenStreetMap links first: they reference curated.item.
         jdbc.sql("delete from curated.place_hook").update();
+        jdbc.sql("delete from curated.story_hook").update();
+        jdbc.sql("delete from staging.story_hook").update();
         jdbc.sql("delete from curated.music_moment").update();
         jdbc.sql("delete from curated.venue_end").update();
         jdbc.sql("delete from curated.book_link").update(); // references curated.book
@@ -135,6 +137,20 @@ public class StagingFixtures {
     public void bookLink(String qid, String workKey, String relation, int position) {
         jdbc.sql("insert into staging.book_link (qid, work_key, relation, position) values (:q, :w, :rel, :pos)")
                 .param("q", qid).param("w", workKey).param("rel", relation).param("pos", position).update();
+    }
+
+    /**
+     * Stages the sentence that a picker chose for a place, from revision 42 of its article, which is that of
+     * {@link #summary}.
+     */
+    public void storyHook(String qid, String sentence, String model, int promptVersion, long runId) {
+        jdbc.sql("""
+                insert into staging.story_hook (qid, sentence, sentence_no, revision_id, source_url, license, model,
+                                                prompt_version, source_run_id)
+                values (:q, :sentence, 1, 42, :url, 'CC-BY-SA-4.0', :model, :version, :r)
+                """).param("q", qid).param("sentence", sentence)
+                .param("url", "https://en.wikipedia.org/wiki/Title_" + qid)
+                .param("model", model).param("version", promptVersion).param("r", runId).update();
     }
 
     /** Stages Wikidata's claim that {@code featureId}, such as {@code w123}, is the place on OpenStreetMap. */

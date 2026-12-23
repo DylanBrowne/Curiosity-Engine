@@ -29,6 +29,9 @@ curiosity:
     nearby-k: 8
     nearby-radius-m: 1500
   stories:
+    # The model and prompt version whose picks were reviewed, written as <model>/<prompt version>. build-graph
+    # publishes only their history hooks. While it is not set, none is published.
+    # approved-picker: example-model:14b/1
     # Wikidata types (P31) of places nobody visits. A place is not asked for a history hook if every type it has
     # is on this list.
     not-a-destination:

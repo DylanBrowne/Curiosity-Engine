@@ -16,7 +16,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.TestPropertySource;
 
+@TestPropertySource(properties = "curiosity.stories.approved-picker=test-model/1")
 class BuildGraphJobIT extends PostgresTestBase {
 
     @Autowired BuildGraphJob job;
@@ -276,8 +278,8 @@ class BuildGraphJobIT extends PostgresTestBase {
                 where run_id = :r and check_name = 'reasons_coverage'
                 """).param("r", result.runId()).query().singleRow())
                 .containsEntry("severity", "INFO").containsEntry("passed", true)
-                .containsEntry("detail", "places: moments=2/4 (50.0%) hook=2/4 (50.0%) (music=2) books=1/4 (25.0%);"
-                        + " topics: books=1/2 (50.0%)");
+                .containsEntry("detail", "places: moments=2/4 (50.0%) hook=2/4 (50.0%) (music=2, history=0) books=1/4 (25.0%);"
+                        + " topics: books=1/2 (50.0%); stories left out: unapproved=0 stale=0");
     }
 
     @Test
@@ -348,6 +350,33 @@ class BuildGraphJobIT extends PostgresTestBase {
                 union all select e::text from curated.edge e where e.edge_type = 'recorded_here'
                 union all select b::text from curated.book b
                 union all select l::text from curated.book_link l
+                order by 1
+                """).query(String.class).list();
+    }
+
+    @Test
+    void blockedBuildKeepsTheHistoryLayer() {
+        places(10);
+        fixtures.summary("Q5005", ". A ship sank here.", ingestRun);
+        fixtures.storyHook("Q5005", "A ship sank here.", "test-model", 1, ingestRun);
+        job.run(false);
+        List<String> before = curatedHistoryRows();
+        assertThat(before).as("a story hook and the main hook from it").hasSize(2);
+
+        for (int i = 0; i < 3; i++) {
+            fixtures.retire("Q" + (5000 + i));
+        }
+        jdbc.sql("update staging.story_hook set sentence = 'Extract Q5005.'").update(); // also in the summary
+        BuildResult blocked = job.run(false);
+
+        assertThat(blocked.promoted()).isFalse();
+        assertThat(curatedHistoryRows()).isEqualTo(before);
+    }
+
+    private List<String> curatedHistoryRows() {
+        return jdbc.sql("""
+                select s::text from curated.story_hook s
+                union all select h::text from curated.place_hook h where h.kind = 'history'
                 order by 1
                 """).query(String.class).list();
     }

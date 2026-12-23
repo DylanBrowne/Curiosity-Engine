@@ -55,7 +55,7 @@ class BookLayerBuilderIT extends PostgresTestBase {
         assertThat(links()).containsExactly(
                 "Q1|OL1W|about_place|1", "Q100|OL2W|written_by|3", "Q2|OL1W|about_place|2");
         assertThat(stats.edgesByType()).as("books make no edges").containsOnlyKeys("named_after");
-        assertThat(stats.reasons()).isEqualTo(new ReasonStats(0, 0, 2, 1));
+        assertThat(stats.reasons()).isEqualTo(new ReasonStats(0, 0, 2, 1, 0, 0, 0));
     }
 
     @Test

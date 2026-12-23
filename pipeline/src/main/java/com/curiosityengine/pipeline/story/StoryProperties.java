@@ -13,8 +13,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param maxAttempts     total attempts to ask the picker about one place, including the first
  * @param retryDelayMs    sets the pause before another attempt: twice this before the second, and twice as long
  *                        before each one after that, up to 60 seconds
- * @param approvedPicker  for publishing hooks, which is not built yet: names the model and prompt version whose
- *                        picks were reviewed and may be shown. Empty while none is approved.
+ * @param approvedPicker  the model and prompt version whose picks were reviewed and may be shown, written as
+ *                        {@code <model>/<prompt version>}. {@code build-graph} publishes only their hooks. Empty while
+ *                        none is approved.
  */
 @ConfigurationProperties("curiosity.stories")
 public record StoryProperties(
@@ -24,6 +25,9 @@ public record StoryProperties(
         @DefaultValue("") String approvedPicker) {
 
     private static final Pattern QID = Pattern.compile("Q[1-9][0-9]*");
+
+    /** A model name can hold slashes and colons, so the version is what follows the last slash. */
+    private static final Pattern PICKER = Pattern.compile("\\S(.*\\S)?/[1-9][0-9]*");
 
     public StoryProperties {
         if (notADestination == null || notADestination.isEmpty()) {
@@ -43,5 +47,10 @@ public record StoryProperties(
             throw new IllegalArgumentException("curiosity.stories.retry-delay-ms must be >= 0");
         }
         approvedPicker = approvedPicker == null ? "" : approvedPicker;
+        // A typing error would otherwise read as "nothing approved".
+        if (!approvedPicker.isEmpty() && !PICKER.matcher(approvedPicker).matches()) {
+            throw new IllegalArgumentException("curiosity.stories.approved-picker must be empty or "
+                    + "<model>/<prompt version>, such as example-model:14b/1: '" + approvedPicker + "'");
+        }
     }
 }
