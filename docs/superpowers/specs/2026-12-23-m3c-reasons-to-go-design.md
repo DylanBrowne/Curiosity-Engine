@@ -293,7 +293,7 @@ counted as skipped and asked again on the next run.
 
 `build-graph` gives each place at most one main hook:
 
-1. its first music moment, if that is a `release` or `session` whose artist has a topic;
+1. its first `release` or `session`, in the order of section 2, whose artist has a topic (wording aligned with the plan);
 2. else its history sentence;
 3. else its first music moment of any kind;
 4. else nothing. **Most places will have nothing, and that is correct.**
