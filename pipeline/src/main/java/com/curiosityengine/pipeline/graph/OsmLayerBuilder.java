@@ -39,12 +39,22 @@ class OsmLayerBuilder {
         jdbc.sql("delete from curated.osm_extract").update();
     }
 
-    /** Fills the empty layer. Call it after the items are inserted, because they decide what is copied. */
+    /**
+     * Fills the empty layer. Call it after the items are inserted, because they decide what is copied.
+     *
+     * @throws IllegalStateException if the copy fails. The run log stores its message, so it does not repeat what
+     *         the database said, because that can quote a feature. The original is kept as the cause.
+     */
     OsmStats rebuild() {
-        insertFeatures();
-        insertLinks();
-        insertExtracts();
-        return stats();
+        try {
+            insertFeatures();
+            insertLinks();
+            insertExtracts();
+            return stats();
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("copying the OpenStreetMap layer failed (%s); the log has the details"
+                    .formatted(e.getClass().getSimpleName()), e);
+        }
     }
 
     private void insertFeatures() {

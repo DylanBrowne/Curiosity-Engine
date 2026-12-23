@@ -37,6 +37,7 @@ public class GraphBuilder {
      * @param runId the build run, recorded as {@code source_run_id} on every item
      * @throws org.springframework.dao.DataAccessException if a constraint is violated; the caller's
      *         transaction should then roll back
+     * @throws IllegalStateException if copying the OpenStreetMap layer fails; roll back then too
      */
     public GraphStats rebuild(long runId) {
         // Edges, enrichment and OpenStreetMap links first: they reference items.

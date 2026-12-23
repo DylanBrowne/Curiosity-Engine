@@ -1,6 +1,7 @@
 package com.curiosityengine.pipeline.graph;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.curiosityengine.pipeline.run.PipelineRun;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
@@ -13,6 +14,7 @@ import java.util.TreeMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 class BuildGraphJobIT extends PostgresTestBase {
@@ -272,6 +274,42 @@ class BuildGraphJobIT extends PostgresTestBase {
 
         assertThat(blocked.promoted()).isFalse();
         assertThat(curatedOsmRows()).isEqualTo(before);
+    }
+
+    @Test
+    void failedOsmCopyKeepsTheGraphAndIsNotQuotedInTheRunLog() {
+        places(2);
+        long extract = fixtures.osmExtract("graph-test", "2026-12-01", ingestRun);
+        fixtures.osmFeature("n1", "POINT(20 10)", extract, ingestRun);
+        fixtures.osmLink("Q5000", "n1", true, ingestRun);
+        job.run(false);
+        List<String> osmBefore = curatedOsmRows();
+        assertThat(osmBefore).as("one feature, one link and one snapshot").hasSize(3);
+        fixtures.place("Q5002", 12.0, 20.0, ingestRun);
+        jdbc.sql("update staging.osm_feature set name = 'Invented Secret' where feature_id = 'n1'").update();
+
+        // Postgres quotes the whole row when it breaks a check. The table is shared, so the check has to go again.
+        jdbc.sql("""
+                alter table curated.osm_feature add constraint it_curated_refused_name
+                    check (name <> 'Invented Secret')""").update();
+        try {
+            assertThatThrownBy(() -> job.run(false))
+                    .isInstanceOf(IllegalStateException.class)
+                    .cause().as("there was something to leak")
+                    .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("Invented Secret");
+        } finally {
+            jdbc.sql("alter table curated.osm_feature drop constraint it_curated_refused_name").update();
+        }
+
+        assertThat(jdbc.sql("""
+                select status, error_message from ops.pipeline_runs
+                where job_name = 'build-graph' order by id desc limit 1
+                """).query().singleRow())
+                .containsEntry("status", "FAILED")
+                .containsEntry("error_message", "java.lang.IllegalStateException: copying the OpenStreetMap layer"
+                        + " failed (DataIntegrityViolationException); the log has the details");
+        assertThat(curatedPlaces()).as("without the place added since").isEqualTo(2);
+        assertThat(curatedOsmRows()).isEqualTo(osmBefore);
     }
 
     private List<String> curatedOsmRows() {
