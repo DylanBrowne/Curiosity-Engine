@@ -58,8 +58,10 @@ class ExtractDownloader {
      * does not hold it yet, or holds a copy with the wrong checksum.
      *
      * @throws UpstreamException    if the server fails, or its answer is not a dated extract that
-     *                              matches its published checksum
-     * @throws UncheckedIOException if the cache cannot be read or written
+     *                              matches its published checksum. Also if the download cannot be
+     *                              written to disk: that counts as a failed transfer and is retried
+     * @throws UncheckedIOException if the cache directory cannot be created, or a file in it cannot
+     *                              be read or moved
      */
     ExtractFile fetch(URI latestUrl) {
         URI datedUrl = http.resolve(latestUrl);

@@ -13,6 +13,7 @@ import java.net.URI;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
@@ -181,13 +182,15 @@ class HttpFetcherTest {
 
     @Test
     @Timeout(5)
-    void stalledBodyTimesOut() throws IOException {
+    void stalledBodyTimesOut() throws Exception {
         HttpFetcher oneAttempt = new HttpFetcher(new HttpProperties("TestAgent/1.0 (test)", 0, 1));
-        CountDownLatch testDone = new CountDownLatch(1);
+        CountDownLatch timedOut = new CountDownLatch(1);
+        CountDownLatch connectionClosed = new CountDownLatch(1);
         Path target = dir.resolve("x.part");
         HttpServer stalling = startServer(exchange -> {
             sendTenOfAThousandBytes(exchange);
-            await(testDone);
+            await(timedOut);
+            sendSlowlyUntilTheClientHangsUp(exchange, connectionClosed);
         });
         try {
             assertThatThrownBy(() -> oneAttempt.download(uri(stalling), target, Duration.ofSeconds(1)))
@@ -195,13 +198,64 @@ class HttpFetcherTest {
                     .hasCauseInstanceOf(HttpTimeoutException.class);
 
             assertThat(target).doesNotExist();
+            timedOut.countDown();
+            assertThat(connectionClosed.await(2, TimeUnit.SECONDS)).as("transfer stopped").isTrue();
         } finally {
-            testDone.countDown();
+            timedOut.countDown();
             stalling.stop(0);
         }
     }
 
-    /** Repeated because the interrupt races with the client opening the file, which must not bring it back. */
+    @Test
+    @Timeout(20)
+    void interruptDuringTheBodyStopsTheTransfer() throws Exception {
+        Thread downloading = Thread.currentThread();
+        CountDownLatch connectionClosed = new CountDownLatch(1);
+        Path target = dir.resolve("x.part");
+        HttpServer slow = startServer(exchange -> {
+            sendTenOfAThousandBytes(exchange);
+            // Until the bytes are in the file, the client may not have opened it. It would then fail to
+            // open the deleted file and hang up by itself, which would prove nothing about cancelling.
+            for (int i = 0; i < 500 && Files.size(target) < 10; i++) {
+                pause();
+            }
+            downloading.interrupt();
+            sendSlowlyUntilTheClientHangsUp(exchange, connectionClosed);
+        });
+        try {
+            assertThatThrownBy(() -> fetcher.download(uri(slow), target, Duration.ofSeconds(10)))
+                    .isInstanceOf(UpstreamException.class)
+                    .hasMessageContaining("interrupted");
+
+            assertThat(Thread.interrupted()).as("interrupt flag").isTrue(); // also clears it for later tests
+            assertThat(connectionClosed.await(5, TimeUnit.SECONDS)).as("transfer stopped").isTrue();
+            assertThat(target).doesNotExist();
+        } finally {
+            slow.stop(0);
+        }
+    }
+
+    /** What a cancelled attempt runs into when it reaches its file only after the cleanup. */
+    @Test
+    void responseDoesNotBringBackADeletedFile() {
+        Path target = dir.resolve("x.part");
+        server.on("/x", r -> {
+            target.toFile().delete();
+            return Response.ok("too late");
+        });
+
+        assertThatThrownBy(() -> fetcher.download(server.uri("/x"), target, Duration.ofSeconds(10)))
+                .isInstanceOf(UpstreamException.class)
+                .hasCauseInstanceOf(NoSuchFileException.class);
+
+        assertThat(target).doesNotExist();
+        assertThat(server.requests()).hasSize(3); // a file error is retried like any other I/O error
+    }
+
+    /**
+     * The interrupt comes as early as possible here, so it races with the client opening the file,
+     * which must not bring the file back. Repeated because either side can win.
+     */
     @RepeatedTest(10)
     @Timeout(20)
     void interruptedDownloadStopsAndKeepsTheInterruptFlag() throws Exception {
@@ -213,17 +267,7 @@ class HttpFetcherTest {
             calls.incrementAndGet();
             sendTenOfAThousandBytes(exchange);
             downloading.interrupt();
-            try {
-                for (int i = 0; i < 900; i++) {
-                    Thread.sleep(10);
-                    exchange.getResponseBody().write(0);
-                    exchange.getResponseBody().flush();
-                }
-            } catch (IOException clientHungUp) {
-                connectionClosed.countDown();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
+            sendSlowlyUntilTheClientHangsUp(exchange, connectionClosed);
         });
         try {
             assertThatThrownBy(() -> fetcher.download(uri(slow), target, Duration.ofSeconds(10)))
@@ -231,7 +275,7 @@ class HttpFetcherTest {
                     .hasMessageContaining("interrupted");
 
             assertThat(Thread.interrupted()).as("interrupt flag").isTrue(); // also clears it for later tests
-            assertThat(connectionClosed.await(5, TimeUnit.SECONDS)).as("transfer stopped").isTrue();
+            assertThat(connectionClosed.await(5, TimeUnit.SECONDS)).as("transfer ended").isTrue();
             assertThat(target).doesNotExist();
             assertThat(calls).hasValue(1);
         } finally {
@@ -255,6 +299,27 @@ class HttpFetcherTest {
         exchange.sendResponseHeaders(200, 1000);
         exchange.getResponseBody().write(new byte[10]);
         exchange.getResponseBody().flush();
+    }
+
+    /** Continues a body of 1,000 bytes. Counts down only if the client closes the connection before the end. */
+    private static void sendSlowlyUntilTheClientHangsUp(HttpExchange exchange, CountDownLatch connectionClosed) {
+        try {
+            for (int i = 0; i < 900; i++) {
+                pause();
+                exchange.getResponseBody().write(0);
+                exchange.getResponseBody().flush();
+            }
+        } catch (IOException clientHungUp) {
+            connectionClosed.countDown();
+        }
+    }
+
+    private static void pause() {
+        try {
+            Thread.sleep(10);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static void await(CountDownLatch latch) {

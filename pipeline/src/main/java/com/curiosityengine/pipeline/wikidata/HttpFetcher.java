@@ -89,7 +89,9 @@ public class HttpFetcher {
      * @throws UpstreamException on a non-retryable status, or when retries are exhausted
      */
     public void download(URI uri, Path target, Duration timeout) {
-        HttpRequest request = requestTo(uri, "*/*").GET().build();
+        // Not REQUEST_TIMEOUT: from a later JDK on, this limit covers the body too (JDK-8208693), and
+        // every download longer than that would fail.
+        HttpRequest request = requestTo(uri, "*/*").timeout(timeout).GET().build();
         try {
             sendWithRetries(request, r -> sendToFile(r, target, timeout));
         } catch (RuntimeException e) {
@@ -103,8 +105,8 @@ public class HttpFetcher {
     }
 
     /**
-     * One download attempt. The request's own timeout ends when the headers arrive, so it would
-     * wait forever for a body that stalls. Waiting on the whole exchange with a limit does not.
+     * One download attempt. On our JDK the request's own timeout ends when the headers arrive, so it
+     * would wait forever for a body that stalls. Waiting on the whole exchange with a limit does not.
      */
     private HttpResponse<Path> sendToFile(HttpRequest request, Path target, Duration timeout)
             throws IOException, InterruptedException {
