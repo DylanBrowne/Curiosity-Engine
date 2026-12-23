@@ -113,14 +113,15 @@ public class PickStoriesJob {
             List<StoryTarget> unanswered = places.stream().filter(p -> !stored.containsKey(p.qid())).toList();
             log.info("Run {}: {} places, {} to ask {} (prompt version {}) about", runId, places.size(),
                     unanswered.size(), model, promptVersion);
-            ask(chosen, unanswered, hashes, places.size(), runId, counter);
+            ask(chosen, model, promptVersion, unanswered, hashes, places.size(), runId, counter);
 
             Derived derived = derive(places, raw.answers(hashes, model, promptVersion), model, promptVersion);
+            // Before staging is written: a run that fails must leave staging as it was.
+            recordRejections(derived, runId, counter);
             String summary = "stored answers: %d; asked: %d; hooks: %d; none: %d; rejected: %d; skipped: %d".formatted(
                     stored.size(), unanswered.size(), derived.hooks().size(), derived.none(),
                     derived.rejected().size(), counter.skipped);
             if (!derived.rejected().isEmpty() && derived.hooks().isEmpty() && derived.none() == 0) {
-                recordRejections(derived, runId, counter);
                 // The fault is the picker's, not the places'. That must not read as "every hook disappeared".
                 throw new IllegalStateException("every one of the " + derived.rejected().size()
                         + " stored answers was rejected; check the story picker");
@@ -133,7 +134,6 @@ public class PickStoriesJob {
             }
             qualityChecks.saveAll(runId, List.of(check));
             if (guardMessage != null) {
-                recordRejections(derived, runId, counter);
                 RunCounts counts = counter.snapshot();
                 runs.fail(runId, counts, guardMessage);
                 log.error("Run {} stopped by the drop guard, staging left unchanged: {}. It found {}", runId,
@@ -143,7 +143,6 @@ public class PickStoriesJob {
 
             staging.replace(derived.hooks(), runId);
             counter.enriched = derived.hooks().size();
-            recordRejections(derived, runId, counter);
             RunCounts counts = counter.snapshot();
             runs.succeed(runId, counts);
             log.info("Run {} succeeded: {}. {}", runId, counts, summary);
@@ -168,8 +167,8 @@ public class PickStoriesJob {
      * @param allPlaces how many places there are, those with a stored answer included
      * @throws IllegalStateException as soon as too many places are skipped
      */
-    private void ask(StoryPicker chosen, List<StoryTarget> places, Map<String, String> hashes, int allPlaces,
-            long runId, Counter counter) {
+    private void ask(StoryPicker chosen, String model, int promptVersion, List<StoryTarget> places,
+            Map<String, String> hashes, int allPlaces, long runId, Counter counter) {
         int asked = 0;
         int skippedInARow = 0;
         for (StoryTarget place : places) {
@@ -178,8 +177,8 @@ public class PickStoriesJob {
             if (reply.isPresent()) {
                 skippedInARow = 0;
                 counter.fetched++;
-                if (raw.insert(place.qid(), hashes.get(place.qid()), place.revisionId(), chosen.model(),
-                        chosen.promptVersion(), reply.get(), Instant.now(), runId)) {
+                if (raw.insert(place.qid(), hashes.get(place.qid()), place.revisionId(), model, promptVersion,
+                        reply.get(), Instant.now(), runId)) {
                     counter.rawInserted++;
                 }
             } else {
@@ -218,11 +217,17 @@ public class PickStoriesJob {
     /** Longer after each attempt, to give an overloaded service time. */
     private void pause(int attempt) {
         try {
-            Thread.sleep(Math.min(props.retryDelayMs() * (1L << Math.min(attempt, 20)), MAX_PAUSE_MS));
+            Thread.sleep(pauseMs(props.retryDelayMs(), attempt));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while waiting to ask again", e);
         }
+    }
+
+    /** @param attempt the one that just got no answer, counted from 1 */
+    static long pauseMs(long retryDelayMs, int attempt) {
+        // Both factors are limited first, so that the product cannot overflow.
+        return Math.min(Math.min(retryDelayMs, MAX_PAUSE_MS) * (1L << Math.min(attempt, 20)), MAX_PAUSE_MS);
     }
 
     /** What follows from the stored answers, in the order of the places. A place without one is in none of the parts. */

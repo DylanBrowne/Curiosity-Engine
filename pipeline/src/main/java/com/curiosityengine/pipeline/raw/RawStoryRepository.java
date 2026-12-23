@@ -6,6 +6,9 @@ import java.util.HashMap;
 import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
 
 /** Append-only store of the story picker's replies ({@code raw.story_answer}). */
 @Repository
@@ -13,26 +16,28 @@ public class RawStoryRepository {
 
     private final JdbcClient jdbc;
 
-    public RawStoryRepository(JdbcClient jdbc) {
+    private final ObjectMapper mapper;
+
+    public RawStoryRepository(JdbcClient jdbc, ObjectMapper mapper) {
         this.jdbc = jdbc;
+        this.mapper = mapper;
     }
 
     /**
      * Stores one reply. It is committed at once, so that a run that stops later keeps it. If the question has a stored
      * reply already, that one stays.
      *
-     * <p>A reply that {@code jsonb} does not take is stored as a JSON string: text that is not JSON, and also JSON with
-     * U+0000 or half a surrogate pair in it. A U+0000 character itself fits in no column and is replaced.
+     * <p>A reply that cannot be kept as JSON is stored as a JSON string: text that is not JSON or is nested too deeply,
+     * and also JSON that {@code jsonb} does not take, with U+0000 or half a surrogate pair in it. A U+0000 character
+     * itself fits in no column and is replaced.
      *
      * @return true if a new row was inserted
      */
     public boolean insert(String qid, String inputSha256, long revisionId, String model, int promptVersion,
             String reply, Instant answeredAt, long runId) {
+        boolean json = isJson(reply);
+        // JSON holds no U+0000 character, so only a reply that is stored as a string is ever changed.
         String text = reply.replace('\u0000', '\uFFFD');
-        boolean json = jdbc.sql("select pg_input_is_valid(cast(:reply as text), 'jsonb')")
-                .param("reply", text)
-                .query(Boolean.class)
-                .single();
         String value = json ? "cast(:reply as jsonb)" : "to_jsonb(cast(:reply as text))";
         int inserted = jdbc.sql("""
                 insert into raw.story_answer (qid, input_sha256, revision_id, model, prompt_version, answer,
@@ -49,6 +54,22 @@ public class RawStoryRepository {
                 .param("runId", runId)
                 .update();
         return inserted == 1;
+    }
+
+    /**
+     * Whether the reply, as it came, can be stored as JSON. Jackson is asked first: it stops at a nesting depth that
+     * Postgres would fail at. Postgres is asked too, because it refuses some valid JSON.
+     */
+    private boolean isJson(String reply) {
+        try {
+            mapper.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(reply);
+        } catch (JacksonException notJson) {
+            return false;
+        }
+        return jdbc.sql("select pg_input_is_valid(cast(:reply as text), 'jsonb')")
+                .param("reply", reply)
+                .query(Boolean.class)
+                .single();
     }
 
     /**

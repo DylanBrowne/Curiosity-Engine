@@ -1,8 +1,7 @@
 -- History hooks: the one sentence of a Wikipedia summary that would make someone want to see the place.
 
 -- Every reply of the picker, a language model, valid or not. It is append-only, and a question that has a row is not
--- asked again. The other raw tables hold source data and say where it is from and under which license. This one holds
--- a model's reply, which is a sentence number and no text of the source, so it has neither.
+-- asked again.
 create table raw.story_answer (
     id             bigserial primary key,
     qid            text        not null,
@@ -15,6 +14,11 @@ create table raw.story_answer (
     run_id         bigint      not null references ops.pipeline_runs (id),
     constraint story_answer_question_key unique (qid, input_sha256, model, prompt_version)
 );
+
+comment on table raw.story_answer is
+    'Replies of the story picker, a language model. The other raw tables hold source data and say where it is from '
+    'and under which license. A reply is not source data: it should be a sentence number and no text of the source. '
+    'So this table has no source_url and no license.';
 
 -- The hooks that follow from the current places and the current picker's answers. pick-stories replaces them all.
 create table staging.story_hook (

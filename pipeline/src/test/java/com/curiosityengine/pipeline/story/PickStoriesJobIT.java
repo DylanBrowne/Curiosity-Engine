@@ -223,17 +223,20 @@ class PickStoriesJobIT extends PostgresTestBase {
     /** jsonb holds no U+0000, neither as a character nor as an escape, and no half of a surrogate pair. */
     @Test
     void replyThatJsonbRefusesIsStoredAndRejected() {
-        places(4);
+        places(6);
         picker.reply("Q81002", says("{\"destination\": true, \"sentence\": 1, \"why\": \"a\\u0000b\"}"));
         picker.reply("Q81003", says("nothing\u0000here"));
         picker.reply("Q81004", says("{\"destination\": true, \"sentence\": 1, \"why\": \"\\ud800\"}"));
+        // Not JSON as it came, and it must not become JSON by the replacing of the character.
+        picker.reply("Q81005", says("{\"destination\": true, \"sentence\": 1, \"why\": \"a\u0000b\"}"));
+        picker.reply("Q81006", says("[".repeat(20_000))); // deeper than Postgres can read
 
         EnrichResult result = job.run(false);
 
         assertThat(result.written()).isTrue();
         assertThat(rows("select jsonb_typeof(answer) from raw.story_answer order by qid"))
-                .containsExactly("object", "string", "string", "string");
-        assertThat(result.counts().rejected()).isEqualTo(3);
+                .containsExactly("object", "string", "string", "string", "string", "string");
+        assertThat(result.counts().rejected()).isEqualTo(5);
         assertThat(hooks()).containsExactly("Q81001|Story 1.|42");
     }
 
@@ -251,6 +254,30 @@ class PickStoriesJobIT extends PostgresTestBase {
         assertThat(stagedRows()).isEqualTo(before);
         assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("rejected", 2);
         assertThat(rejections((long) latestRun().get("id"))).hasSize(2);
+    }
+
+    @Test
+    void runWhoseRejectionsCannotBeWrittenLeavesStagingAsItWas() {
+        places(3);
+        job.run(false);
+        List<String> before = stagedRows();
+        picker.promptVersion = 2;
+        picker.reply("Q81002", pick(9));
+        jdbc.sql("""
+                create function ops.refuse_story() returns trigger language plpgsql
+                as $$ begin raise exception 'no rejections today'; end $$""").update();
+        jdbc.sql("""
+                create trigger refuse_story before insert on ops.rejected_record
+                for each row when (new.source = 'story') execute function ops.refuse_story()""").update();
+        try {
+            assertThatThrownBy(() -> job.run(true)).hasMessageContaining("no rejections today");
+        } finally {
+            jdbc.sql("drop trigger refuse_story on ops.rejected_record").update();
+            jdbc.sql("drop function ops.refuse_story()").update();
+        }
+
+        assertThat(stagedRows()).isEqualTo(before);
+        assertThat(latestRun()).containsEntry("status", "FAILED");
     }
 
     @Test
@@ -325,6 +352,7 @@ class PickStoriesJobIT extends PostgresTestBase {
     @Test
     void moreThanAQuarterSkippedStopsTheRun() {
         places(8);
+        List<String> before = stageHooksThenAskAllAgain();
         for (int i : new int[] {1, 2, 3}) {
             picker.reply("Q8100" + i, NO_ANSWER);
         }
@@ -334,11 +362,13 @@ class PickStoriesJobIT extends PostgresTestBase {
 
         assertThat(picker.asked).as("the rest is not asked").doesNotContain("Q81004");
         assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("skipped", 3);
+        assertThat(stagedRows()).isEqualTo(before);
     }
 
     @Test
     void tenPlacesInARowWithoutAnAnswerStopTheRun() {
         places(60);
+        List<String> before = stageHooksThenAskAllAgain();
         picker.replyToAll(NO_ANSWER);
         picker.reply("Q81001", pick(1));
 
@@ -346,7 +376,9 @@ class PickStoriesJobIT extends PostgresTestBase {
                 .hasMessageContaining("10 places in a row got no answer");
 
         assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("skipped", 10);
-        assertThat(answerCount()).as("what was answered before is kept").isEqualTo(1);
+        assertThat(rows("select qid from raw.story_answer where prompt_version = 2"))
+                .as("what was answered before the stop is kept").containsExactly("Q81001");
+        assertThat(stagedRows()).isEqualTo(before);
     }
 
     @Test
@@ -363,18 +395,21 @@ class PickStoriesJobIT extends PostgresTestBase {
     @Test
     void crashKeepsTheAnswersSoFar() {
         places(3);
+        List<String> before = stageHooksThenAskAllAgain();
         picker.reply("Q81003", target -> {
             throw new IllegalStateException("picker broke");
         });
 
         assertThatThrownBy(() -> job.run(false)).hasMessage("picker broke");
 
-        assertThat(rows("select qid from raw.story_answer order by qid")).containsExactly("Q81001", "Q81002");
-        assertThat(hooks()).isEmpty();
+        assertThat(rows("select qid from raw.story_answer where prompt_version = 2 order by qid"))
+                .containsExactly("Q81001", "Q81002");
+        assertThat(stagedRows()).isEqualTo(before);
         assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("fetched", 2)
                 .containsEntry("raw_inserted", 2);
 
         picker.reset();
+        picker.promptVersion = 2;
         job.run(false);
 
         assertThat(picker.asked).containsExactly("Q81003");
@@ -435,6 +470,14 @@ class PickStoriesJobIT extends PostgresTestBase {
     }
 
     // --- helpers ---------------------------------------------------------------------------------
+
+    /** Fills staging by a run, then sets a picker version that has no stored answers. */
+    private List<String> stageHooksThenAskAllAgain() {
+        job.run(false);
+        picker.asked.clear();
+        picker.promptVersion = 2;
+        return stagedRows();
+    }
 
     private static String qid(int number) {
         return "Q" + (81000 + number);

@@ -10,7 +10,8 @@ interface StoryPicker {
     int promptVersion();
 
     /**
-     * Asks about one place.
+     * Asks about one place. The picker must number {@code target.sentences()} from 1, in order, with none left out:
+     * the number in the reply refers to that list.
      *
      * @return the reply as received, which may be anything; {@link AnswerCheck} reads it
      * @throws NoAnswerException if no reply came

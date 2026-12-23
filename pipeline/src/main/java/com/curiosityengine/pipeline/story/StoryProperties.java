@@ -12,7 +12,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *                        asked about. Set in {@code application.yml}, with the name of each type.
  * @param maxAttempts     total attempts to ask the picker about one place, including the first
  * @param retryDelayMs    sets the pause before another attempt: twice this before the second, and twice as long
- *                        before each one after that
+ *                        before each one after that, up to 60 seconds
  * @param approvedPicker  for publishing hooks, which is not built yet: names the model and prompt version whose
  *                        picks were reviewed and may be shown. Empty while none is approved.
  */
