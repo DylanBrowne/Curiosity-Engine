@@ -295,6 +295,29 @@ rejected as `license not allowed (none)` (GFDL and IGO files).
   - `architectural_style` → Googie;
   - `part_of` → Seattle Center.
 
+M3b live runs (2026-12-23, Puget Sound, extract with data up to 2026-12-22 21:21 UTC):
+
+| Run | Result |
+|---|---|
+| `ingest` | 1 min 13 s. 266 changed items fetched. 4,181 staged rows changed, mostly to add the OpenStreetMap IDs that Wikidata names. |
+| First `enrich-osm` | 1 min 22 s, with the 351 MB extract already in the cache. 4,680 features stored in raw. 4,658 links shown and 29 held back. |
+| Unchanged re-run | 1 min 20 s. No download, 0 new raw rows and 0 staged changes. Most of that time is osmium reading the extract. |
+| `enrich-osm` with a new order for the main feature | 1 min 28 s. 0 new raw rows. 22 links changed: 11 places got another main feature. Another run changed 0. |
+| `build-graph` | 5 s. All blocking checks passed. |
+
+Of the 8,253 places, 4,254 (51.5%) have a link, 2,521 (30.5%) an outline and 1,504 (18.2%) some visit info:
+1,194 an address, 1,038 a website, 494 opening hours and 190 wheelchair access.
+
+The 142 findings: 66 `point_outside_outline`, 36 `claim_not_found`, 18 `too_far`, 11 `id_disagreement` and
+11 `different_feature`.
+
+- **Why the order changed:** the first run showed Tahoma Senior High School with the hours of a middle school,
+  and a college with its branch 7.9 km away. See section 7 of the
+  [design](docs/superpowers/specs/2026-12-22-m3b-osm-design.md).
+- **Spot check against openstreetmap.org:** Seattle Central Library (opening hours), Gas Works Park (outline),
+  Anderson Creek (a stream, no outline) and both corrected schools have the same version and tags there.
+- **Not tested live yet:** a run with a newer extract. Integration tests cover changed, moved and deleted features.
+
 Inspect the results:
 
 ```sql
@@ -411,6 +434,9 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   about 800 MB of temporary space and 1 GB of container memory. A bigger extract needs more.
 - **A feature that crosses the extract's border may have no outline.** Geofabrik cuts extracts at the
   state line.
+- **A few places still show the wrong OpenStreetMap feature.** A new business can carry the ID of the one it
+  replaced, and a wrong area beats a right feature that has no outline. This needs a rule of its own before
+  any page shows opening hours.
 - **Most streams have no outline.** OpenStreetMap maps a stream as a `waterway` relation, which osmium
   does not turn into a shape. Such a place still gets its link and visit info.
 - **A run killed during `enrich-osm` leaves files behind:** a `run-<id>` folder or `download.part` in the
