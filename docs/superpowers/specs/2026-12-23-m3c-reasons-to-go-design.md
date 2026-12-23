@@ -1,6 +1,7 @@
 # M3c — Reasons to Go: Music Moments, Books and History Hooks: Design
 
-- Status: Draft, waiting for Dylan's approval. The builder check is done and its findings are folded in.
+- Status: Approved by Dylan, 2026-12-23, including the `none-named` license label for Open Library (section 8).
+  Four details were corrected the same day while planning, after checking them live. They are marked **(corrected)**.
 - Date: 2026-12-23
 - Builds on: `docs/superpowers/specs/2026-12-22-m3-enrichment-design.md` (M3) and
   `docs/superpowers/specs/2026-12-22-m3b-osm-design.md` (M3b)
@@ -63,7 +64,7 @@ Measured on 2026-12-23 with read-only queries on the live database and small sam
 | Places with a MusicBrainz venue ID | 60 (63 IDs) |
 | ...that answered / never answered (HTTP 503 on every try) | 53 / 7 |
 | ...with any recording, release or event | 52 |
-| ...with recordings dated to the day / at least to the year | 40 / 43 |
+| ...with recordings dated to a single day / at least to the year | 38 / 43 **(corrected)** |
 | ...with events but no dated recording | 7 |
 | Releases linked as recorded at a venue | 65, at 17 venues |
 | Towns and counties with books under their Open Library place subject | 61 of 77 tried |
@@ -139,7 +140,8 @@ and event relations and artist credits. Then one lookup per linked release, for 
 requests today.
 
 - MusicBrainz has no revision number to check, so it is always fetched, and raw keeps a row only when the content
-  differs from that key's latest row (the M3b rule, not a unique hash).
+  differs from that key's latest row (the M3b rule, not a unique hash). **(corrected)** Its JSON lists fields in a
+  different order on every request, so fields are sorted before comparing.
 - MusicBrainz gets its own HTTP settings: a 2,000 ms minimum delay and 5 attempts. **(my call)** Its limit is one
   request per second per address, and going over it blocks every request until the rate drops. It also answers 503
   when the whole service is busy, so refusals happen at any speed. During measurement about half of requests were
@@ -153,9 +155,13 @@ requests today.
 | Kind | From | Reads as |
 |---|---|---|
 | `release` | a release recorded at the venue whose status is Official | "John Coltrane recorded *A Love Supreme: Live in Seattle* here." |
-| `session` | recordings at the venue, grouped by date and artist | "Ernestine Anderson recorded here on 7 February 1962." |
+| `session` | recordings at the venue, grouped by date and artist | "Ahmad Jamal recorded here on 20 June 1963." |
 | `event` | an event held at the venue | the event's own title, with its date |
 
+- **(corrected)** A date can be a range: 466 of 4,912 dated recordings are. A day is shown only when the record names
+  one single day. A range inside one year shows the year, and a longer one shows both years.
+- **(corrected)** A session or event dated after its venue closed is dropped and logged. MusicBrainz lists one at The
+  Penthouse in 1996, though the club closed in 1968.
 - A session needs at least a year. Its text never names a release, so a bootleg can prove a date but is never
   mentioned or linked.
 - "Recorded here" is used for concerts and studios alike, because it is true of both.
@@ -199,6 +205,9 @@ and one of its IDs is marked ended.
   milestone. The state suffix makes it exact.
 - **People:** only topics that are humans (P31 = Q5). This leaves out the Forest Service and its 868 works.
 - **Order:** most editions first, then the Open Library key. A work needs an author and a title. **(my call)**
+- **(corrected)** For towns, government documents are left out: a title that starts with `[`, or a work whose authors
+  are all public bodies. Without this rule, an 1863 Senate document with 110 editions leads Tacoma's list. With it, the
+  first five for six sampled towns were ordinary books, with a few exceptions such as a census report.
 - **Books never become a hook,** and never appear on a place because it shares an author's name. The school named after
   Lincoln links to Lincoln, and Lincoln's page has his books.
 - Requests: about 140 per run, at one per second. Open Library asks clients not to bulk download through the API, and
@@ -317,7 +326,7 @@ no longer in it, `build-graph` leaves the hook out until `pick-stories` runs aga
 |---|---|---|
 | MusicBrainz venues, recordings, releases, artists, relations | CC0 | Store and show, with a link |
 | MusicBrainz tags, ratings and annotations | CC BY-NC-SA | Never fetched |
-| Open Library titles, authors, years | None named; the Internet Archive "does not assert any new copyright or other proprietary rights" | Store only these facts and link to the book. No descriptions, no covers. The license field says `none-named` **(Dylan to confirm)** |
+| Open Library titles, authors, years | None named; the Internet Archive "does not assert any new copyright or other proprietary rights" | Store only these facts and link to the book. No descriptions, no covers. The license field says `none-named` (approved by Dylan) |
 | History sentence | CC BY-SA 4.0, as part of the Wikipedia summary | Shown word for word, with the article link and license |
 
 The MusicBrainz rows were checked on 2026-12-23 against its database page, which lists places, events, recordings,
