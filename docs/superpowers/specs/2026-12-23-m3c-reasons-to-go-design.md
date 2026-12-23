@@ -137,7 +137,7 @@ staging. A failure before the write leaves staging as it was.
 ### 2. Music moments
 
 **Fetch.** For each current place in the region with a P1004 value, one venue lookup per ID with recording, release
-and event relations and artist credits. Then one lookup per linked release, for its status and performers. That is about 130
+and event relations and artist credits. Then one lookup per linked release, for its status, performers and places. That is about 130
 requests today.
 
 - MusicBrainz has no revision number to check, so it is always fetched, and raw keeps a row only when the content
@@ -168,6 +168,9 @@ requests today.
   who counts, and is linked, is the first credited one who is also credited on a recording of that release. A moment
   whose artist had died before its date is dropped.
 - **(corrected in Task 3)** Links marked as partial, such as "additional", are ignored: 11 of 5,833.
+- **(corrected in Task 3)** Many albums were made at several studios: 6 of 8 releases checked. The release record lists
+  every place, so such a release reads "was partly recorded here". If it also credits several artists, none is linked,
+  because the record does not say who played where.
 - A session needs at least a year. Its text never names a release, so a bootleg can prove a date but is never
   mentioned or linked.
 - "Recorded here" is used for concerts and studios alike, because it is true of both.
