@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,11 +41,11 @@ class StagedTopicRepositoryIT extends PostgresTestBase {
 
     @Test
     void upsertUpdatesChangedTopic() {
-        topics.upsert(new StagedTopic(QID, "Style", "en", null, List.of("Q1"), null, null), runId);
+        topics.upsert(new StagedTopic(QID, "Style", "en", null, List.of("Q1"), null, null, List.of()), runId);
         long secondRun = runs.start("test", "topic-test-region");
 
         // null -> value must count as a change (is distinct from, not <>)
-        assertThat(topics.upsert(new StagedTopic(QID, "Style", "en", "a style", List.of("Q1"), null, null), secondRun)).isTrue();
+        assertThat(topics.upsert(new StagedTopic(QID, "Style", "en", "a style", List.of("Q1"), null, null, List.of()), secondRun)).isTrue();
 
         var row = jdbc.sql("select description, source_run_id from staging.topic where qid = :q").param("q", QID)
                 .query().singleRow();
@@ -64,7 +65,7 @@ class StagedTopicRepositoryIT extends PostgresTestBase {
 
     private static StagedTopic withImage(StagedTopic t, String file) {
         return new StagedTopic(t.qid(), t.label(), t.labelLang(), t.description(), t.instanceOf(),
-                t.wikipediaEnTitle(), file);
+                t.wikipediaEnTitle(), file, t.externalIds());
     }
 
     @Test
@@ -75,7 +76,37 @@ class StagedTopicRepositoryIT extends PostgresTestBase {
         assertThat(topics.delete(QID)).isFalse();
     }
 
+    @Test
+    void upsertReplacesExternalIds() {
+        topics.upsert(withExternalIds("OL1A", "OL2A"), runId);
+
+        // The topic row is unchanged here, so only the IDs can make upsert report a change.
+        assertThat(topics.upsert(withExternalIds("OL2A", "OL3W"), runId)).isTrue();
+        assertThat(topics.upsert(withExternalIds("OL2A", "OL3W"), runId)).isFalse();
+
+        assertThat(externalIds()).containsExactlyInAnyOrder("OL2A", "OL3W");
+    }
+
+    @Test
+    void deletingTheItemDeletesItsIds() {
+        topics.upsert(withExternalIds("OL1A"), runId);
+
+        topics.delete(QID);
+
+        assertThat(externalIds()).isEmpty();
+    }
+
+    private List<String> externalIds() {
+        return jdbc.sql("select value from staging.topic_external_id where qid = :q").param("q", QID)
+                .query(String.class).list();
+    }
+
+    private static StagedTopic withExternalIds(String... values) {
+        List<ExternalId> ids = Arrays.stream(values).map(v -> new ExternalId("P648", v)).toList();
+        return new StagedTopic(QID, "Author", "en", null, List.of("Q5"), null, null, ids);
+    }
+
     private static StagedTopic topic(String label) {
-        return new StagedTopic(QID, label, "en", "a person", List.of("Q5"), "Wiki Title", null);
+        return new StagedTopic(QID, label, "en", "a person", List.of("Q5"), "Wiki Title", null, List.of());
     }
 }

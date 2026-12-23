@@ -18,10 +18,12 @@ public class StagedTopicRepository {
      * {@link StagedPlaceRepository#upsert}: an unchanged topic keeps its {@code source_run_id} and
      * {@code updated_at}, and the return value counts only real changes.
      *
-     * @return true if the topic was inserted or actually changed
+     * <p>The topic's external IDs are replaced to match, even when the topic row itself is unchanged.
+     *
+     * @return true if the topic row or its external IDs were inserted or actually changed
      */
     public boolean upsert(StagedTopic t, long runId) {
-        return jdbc.sql("""
+        int changed = jdbc.sql("""
                 insert into staging.topic (qid, label, label_lang, description, instance_of, wikipedia_en_title,
                                            image_file, source_run_id, updated_at)
                 values (:qid, :label, :labelLang, :description, :instanceOf, :wiki, :image, :runId, now())
@@ -42,11 +44,36 @@ public class StagedTopicRepository {
                 .param("wiki", t.wikipediaEnTitle())
                 .param("image", t.imageFile())
                 .param("runId", runId)
-                .update() == 1;
+                .update();
+        boolean idsChanged = replaceExternalIds(t);
+        return changed == 1 || idsChanged;
     }
 
-    /** Removes the topic. Returns whether it existed. */
+    /** Removes the topic and, through the foreign key's cascade, its external IDs. Returns whether it existed. */
     public boolean delete(String qid) {
         return jdbc.sql("delete from staging.topic where qid = :qid").param("qid", qid).update() == 1;
+    }
+
+    private boolean replaceExternalIds(StagedTopic t) {
+        String[] properties = t.externalIds().stream().map(ExternalId::property).toArray(String[]::new);
+        String[] values = t.externalIds().stream().map(ExternalId::value).toArray(String[]::new);
+        int deleted = jdbc.sql("""
+                delete from staging.topic_external_id
+                where qid = :qid
+                  and (property, value) not in (select * from unnest(cast(:props as text[]), cast(:vals as text[])))""")
+                .param("qid", t.qid())
+                .param("props", properties)
+                .param("vals", values)
+                .update();
+        int inserted = jdbc.sql("""
+                insert into staging.topic_external_id (qid, property, value)
+                select :qid, i.property, i.value
+                from unnest(cast(:props as text[]), cast(:vals as text[])) as i(property, value)
+                on conflict do nothing""")
+                .param("qid", t.qid())
+                .param("props", properties)
+                .param("vals", values)
+                .update();
+        return deleted + inserted > 0;
     }
 }

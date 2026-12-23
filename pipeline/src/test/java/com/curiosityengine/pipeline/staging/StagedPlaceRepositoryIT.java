@@ -43,8 +43,10 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
     @Test
     void nullToValueIsAChange() {
         // Guards "is distinct from": with "<>", null <> 'x' is null (not true), so this update would be skipped.
-        StagedPlace withoutDescription = new StagedPlace(qid, "Lake", "en", null, 47.6, -122.3, List.of(), null, List.of(), null, List.of());
-        StagedPlace withDescription = new StagedPlace(qid, "Lake", "en", "a lake", 47.6, -122.3, List.of(), null, List.of(), null, List.of());
+        StagedPlace withoutDescription = new StagedPlace(qid, "Lake", "en", null, 47.6, -122.3, List.of(), null,
+                List.of(), null, List.of(), List.of());
+        StagedPlace withDescription = new StagedPlace(qid, "Lake", "en", "a lake", 47.6, -122.3, List.of(), null,
+                List.of(), null, List.of(), List.of());
         staged.upsert(withoutDescription, "test-region", runId);
 
         assertThat(staged.upsert(withDescription, "test-region", runId)).isTrue();
@@ -56,7 +58,7 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
     void upsertDetectsImageFileChange() {
         StagedPlace base = place(qid, "Pic");
         StagedPlace withImage = new StagedPlace(qid, "Pic", "en", base.description(), base.latitude(), base.longitude(),
-                base.instanceOf(), base.wikipediaEnTitle(), base.osmClaims(), "A.jpg", List.of());
+                base.instanceOf(), base.wikipediaEnTitle(), base.osmClaims(), "A.jpg", List.of(), List.of());
         staged.upsert(base, "test-region", runId);
 
         assertThat(staged.upsert(withImage, "test-region", runId)).isTrue();
@@ -79,7 +81,7 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
 
     @Test
     void storesArraysAndNullables() {
-        staged.upsert(new StagedPlace(qid, "宇宙針", "ja", null, 47.6, -122.3, List.of("Q1440300", "Q570116"), null, List.of(), null, List.of()),
+        staged.upsert(new StagedPlace(qid, "宇宙針", "ja", null, 47.6, -122.3, List.of("Q1440300", "Q570116"), null, List.of(), null, List.of(), List.of()),
                 "test-region", runId);
 
         var row = jdbc.sql("select label, description, wikipedia_en_title, array_length(instance_of, 1) as n "
@@ -178,6 +180,25 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
     }
 
     @Test
+    void upsertReplacesExternalIds() {
+        staged.upsert(withExternalIds(qid, "a", "b"), "test-region", runId);
+
+        assertThat(staged.upsert(withExternalIds(qid, "b", "c"), "test-region", runId)).isTrue();
+        assertThat(staged.upsert(withExternalIds(qid, "b", "c"), "test-region", runId)).isFalse();
+
+        assertThat(externalIds()).containsExactlyInAnyOrder("b", "c");
+    }
+
+    @Test
+    void deletingTheItemDeletesItsIds() {
+        staged.upsert(withExternalIds(qid, "a"), "test-region", runId);
+
+        staged.delete(qid);
+
+        assertThat(externalIds()).isEmpty();
+    }
+
+    @Test
     void markSeenAndRetireUnseen() {
         String other = qid + "9";
         String region = "retire-" + qid;
@@ -265,16 +286,27 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
     }
 
     private static StagedPlace withOsmClaims(String qid, String... claims) {
-        return new StagedPlace(qid, "Mapped", "en", null, 47.6, -122.3, List.of(), null, List.of(claims), null, List.of());
+        return new StagedPlace(qid, "Mapped", "en", null, 47.6, -122.3, List.of(), null, List.of(claims), null, List.of(),
+                List.of());
+    }
+
+    private List<String> externalIds() {
+        return jdbc.sql("select value from staging.place_external_id where qid = :q").param("q", qid)
+                .query(String.class).list();
+    }
+
+    private static StagedPlace withExternalIds(String qid, String... values) {
+        List<ExternalId> ids = java.util.Arrays.stream(values).map(v -> new ExternalId("P3847", v)).toList();
+        return new StagedPlace(qid, "Venue", "en", null, 47.6, -122.3, List.of(), null, List.of(), null, List.of(), ids);
     }
 
     private static StagedPlace withLinks(String qid, String... targets) {
         List<PlaceLink> links = java.util.Arrays.stream(targets).map(t -> new PlaceLink("P84", t)).toList();
-        return new StagedPlace(qid, "Linked", "en", null, 47.6, -122.3, List.of(), null, List.of(), null, links);
+        return new StagedPlace(qid, "Linked", "en", null, 47.6, -122.3, List.of(), null, List.of(), null, links, List.of());
     }
 
     private static StagedPlace place(String qid, String label) {
         return new StagedPlace(qid, label, "en", "observation tower", 47.6204, -122.3491,
-                List.of("Q1440300"), "Space Needle", List.of(), null, List.of());
+                List.of("Q1440300"), "Space Needle", List.of(), null, List.of(), List.of());
     }
 }

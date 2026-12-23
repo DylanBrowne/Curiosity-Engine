@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.curiosityengine.pipeline.staging.ParseResult.Parsed;
 import com.curiosityengine.pipeline.staging.ParseResult.Rejected;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -102,6 +103,30 @@ class WikidataPlaceParserTest {
         assertThat(output).contains("Q9: ignoring P402 value \"12a\"", "Q9: ignoring P402 value \"0\"",
                 "Q9: ignoring P10689 value \" 7\"", "Q9: ignoring P10689 value \"1234567890123456789\"",
                 "Q9: ignoring P11693 value 7");
+    }
+
+    @Test
+    void placeExternalIds() {
+        String claims = ",\"P3847\":[" + string("P3847", "club-17", "normal") + "],"
+                + "\"P982\":[" + string("P982", AREA, "normal") + "],"
+                + "\"P1004\":[" + string("P1004", VENUE, "normal") + "," + string("P1004", OTHER_VENUE, "normal") + ","
+                + string("P1004", VENUE, "normal") + "]";
+
+        assertThat(parsePlace(claims).externalIds()).containsExactly(new ExternalId("P1004", VENUE),
+                new ExternalId("P1004", OTHER_VENUE), new ExternalId("P982", AREA), new ExternalId("P3847", "club-17"));
+    }
+
+    @Test
+    void malformedMusicBrainzIdIsIgnored(CapturedOutput output) {
+        String claims = ",\"P1004\":[" + string("P1004", "not-a-uuid", "normal") + ","
+                + string("P1004", VENUE.toUpperCase(Locale.ROOT), "normal") + "],"
+                + "\"P982\":[" + string("P982", AREA + "/x", "normal") + "],"
+                + "\"P3847\":[" + string("P3847", "two words", "normal") + "]";
+
+        assertThat(parsePlace(claims).externalIds()).isEmpty();
+        assertThat(output).contains("Q9: ignoring P1004 value \"not-a-uuid\"",
+                "Q9: ignoring P1004 value \"" + VENUE.toUpperCase(Locale.ROOT) + "\"",
+                "Q9: ignoring P982 value \"" + AREA + "/x\"", "Q9: ignoring P3847 value \"two words\"");
     }
 
     @Test
@@ -310,6 +335,10 @@ class WikidataPlaceParserTest {
                 {"type":"item","id":"%s","labels":%s,"descriptions":{},"claims":{%s},"sitelinks":{}}"""
                 .formatted(qid, labels, claims);
     }
+
+    private static final String VENUE = "a1b2c3d4-0000-4000-8000-00000000000a";
+    private static final String OTHER_VENUE = "a1b2c3d4-0000-4000-8000-00000000000b";
+    private static final String AREA = "c10bfdd1-9c2a-4c1b-8d3b-0f0f0f0f0f0f";
 
     static final String EARTH = "http://www.wikidata.org/entity/Q2";
     static final String MARS = "http://www.wikidata.org/entity/Q111";

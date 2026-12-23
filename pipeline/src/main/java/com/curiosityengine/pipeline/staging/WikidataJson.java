@@ -2,14 +2,19 @@ package com.curiosityengine.pipeline.staging;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 
-/** Wikidata entity JSON rules shared by the place and topic parsers. Pure static helpers. */
+/** Wikidata entity JSON rules shared by the place and topic parsers. Static helpers; no I/O apart from logging. */
 final class WikidataJson {
 
+    private static final Logger log = LoggerFactory.getLogger(WikidataJson.class);
     private static final List<String> LABEL_PREFERENCE = List.of("en", "mul");
 
     private WikidataJson() {}
@@ -119,6 +124,25 @@ final class WikidataJson {
             }
         }
         return preferred.isEmpty() ? normal : preferred;
+    }
+
+    /**
+     * The item's IDs for the wanted properties: their truthy string values (see {@link #truthyStrings}),
+     * property by property in the map's order, without duplicates. A value that does not match its
+     * property's pattern is skipped with a warning.
+     */
+    static List<ExternalId> externalIds(String qid, JsonNode claims, Map<String, Pattern> wanted) {
+        List<ExternalId> ids = new ArrayList<>();
+        wanted.forEach((property, pattern) -> {
+            for (String value : truthyStrings(claims.path(property))) {
+                if (!pattern.matcher(value).matches()) {
+                    log.warn("{}: ignoring {} value \"{}\": not a valid ID", qid, property, value);
+                } else if (!ids.contains(new ExternalId(property, value))) {
+                    ids.add(new ExternalId(property, value));
+                }
+            }
+        });
+        return ids;
     }
 
     /**

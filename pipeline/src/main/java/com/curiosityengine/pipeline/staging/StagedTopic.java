@@ -9,6 +9,7 @@ import java.util.List;
  * @param labelLang  language code of {@code label} (en, mul, or a fallback language)
  * @param instanceOf QIDs of the item's types (Wikidata P31), e.g. Q5 "human"
  * @param imageFile  Commons file name from Wikidata P18, without the {@code File:} prefix
+ * @param externalIds the item's IDs in other catalogs (Open Library), without duplicates
  */
 public record StagedTopic(
         String qid,
@@ -17,9 +18,11 @@ public record StagedTopic(
         String description,
         List<String> instanceOf,
         String wikipediaEnTitle,
-        String imageFile) {
+        String imageFile,
+        List<ExternalId> externalIds) {
 
     public StagedTopic {
         instanceOf = List.copyOf(instanceOf);
+        externalIds = List.copyOf(externalIds);
     }
 }
