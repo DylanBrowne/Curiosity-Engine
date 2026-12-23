@@ -89,8 +89,8 @@ Nothing enforces it, but each step reads what an earlier one wrote:
 - **On a database that already holds places, run `ingest` once before the first `enrich-music`.** That
   fills the new table of MusicBrainz IDs. Without it the run fails with
   `no place has a MusicBrainz ID; run ingest first`.
-- `enrich-books` looks up towns and people by IDs that `ingest` stages, so it needs an `ingest` first. It
-  runs after `enrich-music` because the artists that job finds are linked topics too: a person among them
+- `enrich-books` looks up towns and people by their external IDs, so it needs an `ingest` first. It runs
+  after `enrich-music` because that job stages the artists it finds, with their IDs: a person among them
   with an Open Library author ID gets books.
 - **The same holds for `enrich-books`: on a database that already holds places, run `ingest` once first.**
   That fills the new tables of external IDs. If they give no town and no person, the run fails with
@@ -582,6 +582,7 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
 - **A book subject is a loose match.** A town's list can hold novels set there and census reports.
 - **An author name that contains `|` is treated as spam and ignored.** A work with no other author name is
   left out.
-- **The town filter also drops works by some private groups,** such as a historical society whose name
-  carries the region's suffix, if no other author is listed.
+- **The town filter also drops works by some private groups:** those whose name carries the region's
+  suffix, such as a historical society, or has a word such as "council" or "board". A work is dropped only
+  if every listed author counts as a public body.
 - Details and the A→B→A same-revision staleness case: [ADR 0003](docs/adr/0003-enrichment-sources-and-licensing.md).
