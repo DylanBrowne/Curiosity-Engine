@@ -17,8 +17,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param filterTimeout     limit for that program
  * @param maxDistanceM      a feature farther than this from its place, in metres, is doubtful
  * @param outlineToleranceM how far outside a feature's outline, in metres, its place may lie before
- *                          the two are reported as disagreeing. A feature of any shape within this distance
- *                          is also preferred as the main feature, if the sources support both equally.
+ *                          the two are reported as disagreeing. It also breaks a tie for the main feature:
+ *                          if outline and sources do not decide, one within this distance is preferred.
  */
 @ConfigurationProperties("curiosity.osm")
 record OsmProperties(

@@ -61,6 +61,9 @@ the live database of 8,253 places, by applying the rules below in a throwaway sc
 | Main feature has any visit info | 1,505 | 18% |
 | ...address / website / opening hours / wheelchair | 1,193 / 1,040 / 495 / 190 | |
 
+The main-feature rows were measured before the order in section 7 changed on 2026-12-23. The change gives
+visit info to one more place and leaves the shapes as they are.
+
 **Visit info is thinner than the link count suggests.** Fewer than one place in five gets any, and
 about one in seventeen gets opening hours. That is what OSM holds for these places, not a matching problem.
 
@@ -116,8 +119,8 @@ Steps:
 2. **Download** the extract, unless the same snapshot is already cached.
 3. **Export and filter** with osmium into a small file.
 4. **Store** each feature that links to one of our places in raw.
-5. **Link, choose the main feature, cross-check.** No staging write happens yet. PostGIS computes the
-   distances from a temporary table, because ADR 0002 keeps geometry libraries out of the Java side.
+5. **Link, measure, cross-check, choose the main feature.** No staging write happens yet. PostGIS computes
+   the distances from a temporary table, because ADR 0002 keeps geometry libraries out of the Java side.
 6. **Drop guard.** If it fails, stop here and leave staging untouched.
 7. **Write staging** in one transaction, including which snapshot it came from.
 8. Finish the run with counts.
@@ -274,7 +277,8 @@ feature Wikidata names", and distance did not count. That broke the first anti-g
 
 Step 3 is a yes or no, with the same 250 m setting as `point_outside_outline`. The closest feature does not
 win: between a building and its grounds, a few metres say nothing. On the snapshot of 2026-12-22 the new order
-changes 11 places, and none of them gains or loses an outline.
+changes 11 places, and none of them gains or loses an outline. Three gain a website and an address. Two lose
+visit info: Tahoma loses the middle school's, and Denny Substation loses its address.
 
 The order only chooses between linked features. It cannot help where the only link is wrong, for example
 where a new business still carries the QID of the one it replaced. Nor does it help where a wrong area beats

@@ -146,7 +146,8 @@ class OsmLinker {
     /**
      * One link per place, so that its outline and visit info never mix two features. An outline comes first,
      * then a feature that both sides name. If only one side does, OpenStreetMap's tag beats Wikidata's claim: the
-     * tag is on the feature it describes, while a claimed ID can point to a neighbour.
+     * tag is on the feature it describes, while a claimed ID can point to a neighbour. Between equals, one near
+     * the place beats a far one, such as a branch of the same college.
      */
     private Set<LinkKey> mainLinks(List<CandidateLink> candidates, Map<String, OsmFeature> features,
             Map<LinkKey, Double> distances, Set<LinkKey> heldBack) {

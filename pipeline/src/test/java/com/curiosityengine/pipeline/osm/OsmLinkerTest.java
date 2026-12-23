@@ -214,6 +214,18 @@ class OsmLinkerTest {
         assertThat(mainFeatures()).containsExactly("w9");
     }
 
+    /** The live case: the claim was a middle school at the place's point, the tag was on the right school. */
+    @Test
+    void farTaggedBeatsNearClaimed() {
+        place("Q1", "w5");
+        feature("w5", Shape.AREA, null);
+        feature("w9", Shape.AREA, "Q1");
+        distance("Q1", "w5", 0.0);
+        distance("Q1", "w9", 5832.0);
+
+        assertThat(mainFeatures()).containsExactly("w9");
+    }
+
     @Test
     void agreementOfBothSidesBeatsDistance() {
         place("Q1", "w5");
@@ -225,7 +237,7 @@ class OsmLinkerTest {
         assertThat(mainFeatures()).containsExactly("w5");
     }
 
-    /** A campus that contains the place's point, and a branch of the same college far away. */
+    /** One feature is exactly at the limit, the other just past it. */
     @Test
     void nearFeatureBeatsFarRelation() {
         place("Q1");
