@@ -10,7 +10,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Rebuilds the {@code curated} schema from {@code staging}, entirely in SQL: every step is one
- * set-based {@code insert ... select}, so no rows travel through Java.
+ * set-based {@code insert ... select}, so no rows travel through Java. The OpenStreetMap layer has a
+ * license of its own, so {@link OsmLayerBuilder} builds it and nothing here reads it (ADR 0004).
  *
  * <p>{@link #rebuild} deliberately opens no transaction. It deletes the old graph and inserts the
  * new one, and those two halves only make sense together: the caller wraps them in one
@@ -22,10 +23,12 @@ public class GraphBuilder {
 
     private final JdbcClient jdbc;
     private final GraphProperties props;
+    private final OsmLayerBuilder osmLayer;
 
-    public GraphBuilder(JdbcClient jdbc, GraphProperties props) {
+    public GraphBuilder(JdbcClient jdbc, GraphProperties props, OsmLayerBuilder osmLayer) {
         this.jdbc = jdbc;
         this.props = props;
+        this.osmLayer = osmLayer;
     }
 
     /**
@@ -36,7 +39,8 @@ public class GraphBuilder {
      *         transaction should then roll back
      */
     public GraphStats rebuild(long runId) {
-        // Edges and enrichment first: they reference items.
+        // Edges, enrichment and OpenStreetMap links first: they reference items.
+        osmLayer.clear();
         jdbc.sql("delete from curated.item_summary").update();
         jdbc.sql("delete from curated.item_image").update();
         jdbc.sql("delete from curated.edge").update();
@@ -48,7 +52,7 @@ public class GraphBuilder {
         insertImages();
         insertPropertyEdges();
         insertNearbyEdges();
-        return stats();
+        return stats(osmLayer.rebuild());
     }
 
     private void insertPlaces(long runId) {
@@ -136,7 +140,7 @@ public class GraphBuilder {
                 """).param("radius", props.nearbyRadiusM()).param("k", props.nearbyK()).update();
     }
 
-    private GraphStats stats() {
+    private GraphStats stats(OsmStats osm) {
         Map<String, Integer> edgesByType = new LinkedHashMap<>();
         jdbc.sql("select edge_type, count(*) as n from curated.edge group by edge_type order by edge_type")
                 .query(rs -> {
@@ -176,7 +180,8 @@ public class GraphBuilder {
                 intOf(enrichment, "places_with_summary"),
                 intOf(enrichment, "places_with_image"),
                 intOf(enrichment, "topics_with_summary"),
-                intOf(enrichment, "topics_with_image"));
+                intOf(enrichment, "topics_with_image"),
+                osm);
     }
 
     private static int intOf(Map<String, Object> row, String column) {
