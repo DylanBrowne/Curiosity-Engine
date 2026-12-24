@@ -349,7 +349,7 @@ Throwaway scripts in `.story-comparison/`, which is git-ignored. Nothing here is
 
 - [ ] **Step 1:** Export `StoryTargets.all()` to `.story-comparison/targets.json` with a throwaway class in the test source set, not committed. Every later step reads its numbered sentences and never splits a summary again: a label is a sentence number, so another splitter would shift them. Draw 200 with a fixed seed. Mark 60 as `tune` and 140 as `test`.
 - [ ] **Step 2:** Build a local HTML page that shows one place at a time with its numbered sentences and saves the CSV. It shows no model answer and no rule score.
-- [ ] **Step 3: Dylan labels all 200.** Commit the CSV before any model runs.
+- [ ] **Step 3: Dylan labels all 200.** Commit the CSV before any model runs. *(Done, then replaced on Dylan's request by the labels of three AI readers: spec §5, step 2.)*
 - [ ] **Step 4:** Score the keyword rule (spec appendix) and the local candidates on `tune` first. Improve the instructions using `tune` only.
 - [ ] **Step 5: Ask Dylan before any paid call,** with the exact number of calls and a cost from a token count. The spec's estimate for the comparison is under $3.
 - [ ] **Step 6:** Freeze the instructions as prompt version 1. Run every candidate once on `test`. Report, per candidate, the picks, precision, share of story places found, cost and time, with the raw counts beside each percentage.

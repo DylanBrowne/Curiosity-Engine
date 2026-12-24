@@ -263,19 +263,29 @@ with a reason.
 a record, a mystery, a surprising past. Bad: when it opened, what company runs it, its population. When unsure,
 answer none.
 
-**Choosing the model comes first, and Dylan's labels decide it.**
+**Choosing the model comes first, and labels made beforehand decide it.**
 
 1. Take 200 summaries at random from those that pass section 4. The sample is fixed and saved.
-2. Dylan labels each one without seeing any model's answer: every sentence number that would make a good hook, or none,
-   and whether it is a destination. The file in the repo holds only QIDs, revision numbers and sentence numbers, not
-   Wikipedia text.
+2. Each one is labeled without seeing any candidate's answer: every sentence number that would make a good hook, or
+   none, and whether it is a destination. The files in the repo hold only QIDs, revision numbers and sentence numbers,
+   not Wikipedia text.
+   - **Changed on 2026-12-23.** Dylan labeled all 200 first (`docs/m3c/story-labels.csv`). The marking shifted partway
+     (60% destinations in the first 60, 44% in the rest), and at 34 of 86 places it fell only on the opening sentence,
+     which says what the place is. Dylan then asked for AI to do this work.
+   - **Who labels now:** three separate readers (Claude Sonnet, not a candidate), all 200 places each, in different
+     orders, from one written rule (`docs/m3c/story-label-rule.md`). A mark counts if two of them made it
+     (`docs/m3c/story-labels-ai.csv`). 52 places have a hook, 33 of them in the 140.
+   - **What that costs:** the score now says how well a candidate follows the rule, not whether Dylan would go there.
+     The readers are one model, so their agreement (kappa 0.84 to 0.97) shows that the rule is clear, not that it is
+     right. They kept 26 of the 74 later sentences that Dylan had marked. A Claude candidate may also agree with them
+     more easily than a local model does. Dylan's look at real picks (steps 6 and 7) is therefore the
+     only test of taste.
 3. 60 of them are for tuning the instructions. The other 140 are used once, for the score.
 4. Candidates: the keyword rule as the baseline, one local model through Ollama that fits a 12 GB graphics card,
    Claude Opus 5.6, and Claude Haiku 5.5.
-5. **The bar (my call): at least 80% of picks are sentences Dylan marked good, and it finds at least half of the
-   places they marked as having one.** The cheapest candidate that clears the bar wins, with local before hosted.
-6. With about 1 in 5 summaries holding a story, 140 gives fewer than 30 positives, so the score is rough. After the
-   full run, Dylan also reads 50 random picks from staging.
+5. **The bar (my call): at least 80% of picks are sentences the labels call good, and it finds at least half of the
+   places that have one.** The cheapest candidate that clears the bar wins, with local before hosted.
+6. Only 33 of the 140 have a hook, so the score is rough. After the full run, Dylan also reads 50 random picks from staging.
 7. **Nothing goes live until Dylan approves it (my call).** A config value names the approved model and prompt version.
    `build-graph` copies only hooks that match it, and it starts empty. Dylan sets it if at least 80% of the 50 are good.
    A new model or prompt version is therefore unapproved until reviewed. A new region does not reset it.
