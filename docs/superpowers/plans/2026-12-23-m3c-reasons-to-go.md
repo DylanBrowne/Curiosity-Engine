@@ -419,7 +419,7 @@ Throwaway scripts in `.story-comparison/`, which is git-ignored. Nothing here is
 ### Task 18: Live run of part C, docs and review
 
 - [ ] **Step 1: Dylan runs** `pick-stories` (after approving the cost, if any), then `pick-stories` again. Expected: SUCCEEDED; the second run asks nothing.
-- [ ] **Step 2: Dylan reads 50 random hooks** from staging. At 40 good or more, set `curiosity.stories.approved-picker` and commit it. Below that, leave it empty and decide together.
+- [ ] **Step 2: Dylan reads 20 random hooks** from staging. At 16 good or more, set `curiosity.stories.approved-picker` and commit it. Below that, leave it empty and decide together.
 - [ ] **Step 3: Dylan runs** `build-graph`. Check `reasons_coverage`, and read 20 random main hooks of all kinds.
 - [ ] **Step 4:** README: all three commands, the settings, how to approve a picker, licenses and attribution, known limitations. Roadmap: M3c's new content and status. Spec status line. ADR status lines.
 - [ ] **Step 5: Commit** `docs(m3c): README, roadmap and live results`.

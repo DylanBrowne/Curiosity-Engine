@@ -285,9 +285,12 @@ answer none.
    Claude Opus 5.6, and Claude Haiku 5.5.
 5. **The bar (my call): at least 80% of picks are sentences the labels call good, and it finds at least half of the
    places that have one.** The cheapest candidate that clears the bar wins, with local before hosted.
-6. Only 33 of the 140 have a hook, so the score is rough. After the full run, Dylan also reads 50 random picks from staging.
+   **Outcome (2026-12-23): none cleared it.** Claude Haiku 5.5 came closest, with 24 of 31 picks right (77%) and 24 of 33
+   places found. Dylan chose to go on with it and let step 6 decide. The numbers and the reasons are in ADR 0007.
+6. Only 33 of the 140 have a hook, so the score is rough. After the full run, Dylan also reads 20 random picks from
+   staging (50 at first; long judging had made the labels worse).
 7. **Nothing goes live until Dylan approves it (my call).** A config value names the approved model and prompt version.
-   `build-graph` copies only hooks that match it, and it starts empty. Dylan sets it if at least 80% of the 50 are good.
+   `build-graph` copies only hooks that match it, and it starts empty. Dylan sets it if at least 16 of the 20 are good.
    A new model or prompt version is therefore unapproved until reviewed. A new region does not reset it.
 
 If no candidate clears the bar, no history hooks ship, and we decide again with the numbers in hand. The keyword rule
