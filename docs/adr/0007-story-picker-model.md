@@ -46,6 +46,17 @@ from the start and still stands: `build-graph` publishes only the hooks of a pic
 names, and it names none until the 20 picks have been read. The check went from 50 picks to 20 because long judging made
 the first labels worse. 20 picks are a rough check as well: 16 good ones fit a true rate from about 58% to 92%.
 
+## Outcome of the check on real picks (2026-12-23)
+
+The full run asked about 3,284 places and found 779 sentences. Dylan read 20 random ones, without the 60 places used for
+tuning, and found **12 good. The gate asks for 16, so `approved-picker` stays empty and no history sentence is published.**
+
+- 12 of 20 fits a true rate from about 36% to 81%. The labels had said 77%: following the written rule and making a person
+  want to go are not the same thing.
+- Six of the eight rejected picks belong to businesses or commercial buildings: a bookshop, a restaurant, a shopping mall,
+  an office tower, a children's museum and a stadium. Only one of the twelve good ones does. This was seen after the
+  fact in 20 picks, so it is an idea to test on new picks, not a result.
+
 ## Consequences
 
 - **The tested request is the one that runs:** model `claude-haiku-5-5`, the instructions in

@@ -26,7 +26,7 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
 - An `enrich-books` job adds a few books from Open Library: books about a town or county, and books by the
   people that places link to.
 - A `pick-stories` job lets a language model, Claude Haiku, pick the one sentence of a place's Wikipedia summary that
-  makes it worth a visit. Its picks are shown only after a person has approved a sample.
+  makes it worth a visit. Its picks are shown only after a person has approved a sample, which has not happened yet.
 - An `enrich-osm` job links places to OpenStreetMap by ID for outlines, opening hours, website, address
   and wheelchair access, and reports where OpenStreetMap and Wikidata disagree. That data stays in its
   own tables because of its license.
@@ -493,6 +493,23 @@ The 142 findings: 66 `point_outside_outline`, 36 `claim_not_found`, 18 `too_far`
   Anderson Creek (a stream, no outline) and both corrected schools have the same version and tags there.
 - **Not tested live yet:** a run with a newer extract. Integration tests cover changed, moved and deleted features.
 
+M3c live runs (2026-12-23, Puget Sound):
+
+| Run | Result |
+|---|---|
+| `ingest` | 1 min 18 s. Filled the tables of MusicBrainz and Open Library IDs. |
+| First `enrich-music` runs | Two failed because MusicBrainz was busy (503) and the retries came too fast: more than 25% of the releases, then of the venues, did not arrive. One in between succeeded with 11 releases missing. |
+| `enrich-music` after the fix | 4 min 37 s. All 63 venues and 58 releases answered, 0 skipped. |
+| Unchanged re-run | 5 min 22 s. The same 121 requests, 0 new raw rows and 0 staged changes. |
+| `enrich-books` | 2 min 33 s. 153 lists of works stored. An unchanged re-run took as long and changed 0 staged rows. |
+| `pick-stories` | 84 min. 3,284 places asked, 779 history sentences, 0 rejected, 0 skipped, about $0.73. The re-run took 2 s and asked nothing. |
+| `build-graph` | 9 s. All blocking checks passed. |
+
+- **Music:** 121 moments at 58 places, with 97 `recorded_here` edges to artists. Each of the 58 has a main hook.
+- **Books:** 346 books for 58 places and 68 people.
+- **History sentences: none is published.** Dylan read 20 random ones and found 12 good, and the check asks for 16. See
+  [ADR 0007](docs/adr/0007-story-picker-model.md).
+
 Inspect the results:
 
 ```sql
@@ -646,7 +663,8 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   next, its old moments show again until MusicBrainz answers.
 - **A small region has no room for a skipped venue.** With three or fewer venues, one skipped venue is more
   than 25% and ends the run. The same holds for releases.
-- **A history sentence is a model's choice.** About one in four was not what the labels asked for in the test (ADR 0007).
+- **No history sentence is published yet.** In a sample of 20 picks 12 were good, and at least 16 are needed (ADR 0007). Only
+  the places with a music moment have a main hook.
 - **A place that has closed can still show its main hook,** the Kingdome for example. `curated.venue_end` holds the closing
   date where MusicBrainz has one, so a page must show both.
 - **A book subject is a loose match.** A town's list can hold novels set there and census reports.

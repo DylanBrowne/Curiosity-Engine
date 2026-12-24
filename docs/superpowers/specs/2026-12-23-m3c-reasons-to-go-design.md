@@ -292,6 +292,7 @@ answer none.
 7. **Nothing goes live until Dylan approves it (my call).** A config value names the approved model and prompt version.
    `build-graph` copies only hooks that match it, and it starts empty. Dylan sets it if at least 16 of the 20 are good.
    A new model or prompt version is therefore unapproved until reviewed. A new region does not reset it.
+   **Outcome (2026-12-23): 12 of 20 were good, so nothing is approved.** See ADR 0007.
 
 If no candidate clears the bar, no history hooks ship, and we decide again with the numbers in hand. The keyword rule
 is held to the same bar; its exact definition is in the appendix. The comparison is a throwaway script. Only the winner is built into the pipeline, behind one
