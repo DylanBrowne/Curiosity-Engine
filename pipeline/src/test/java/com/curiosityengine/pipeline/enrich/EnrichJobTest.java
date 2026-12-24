@@ -85,6 +85,16 @@ class EnrichJobTest {
     }
 
     @Test
+    void originalErrorSurvivesWhenRecordingTheFailureAlsoFails() {
+        RuntimeException failure = new IllegalStateException("no targets table");
+        when(targets.wikipedia()).thenThrow(failure);
+        RuntimeException databaseDown = new IllegalStateException("database down");
+        doThrow(databaseDown).when(runs).fail(anyLong(), any(), anyString());
+
+        assertThatThrownBy(() -> job.run(false)).isSameAs(failure).hasSuppressedException(databaseDown);
+    }
+
+    @Test
     void failureMidWriteMarksRunFailedWithCountsSoFarAndStopsWriting() {
         // Both pages are already in raw at their current revision, so nothing is fetched.
         when(runs.start(EnrichJob.JOB_NAME)).thenReturn(9L);

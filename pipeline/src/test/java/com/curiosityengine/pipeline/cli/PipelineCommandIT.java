@@ -431,6 +431,23 @@ class PipelineCommandIT extends PostgresTestBase {
     }
 
     @Test
+    void enrichBlockedByTwoChecksNamesBoth() {
+        EnrichJob stub = Mockito.mock(EnrichJob.class);
+        Mockito.when(stub.run(false)).thenReturn(new EnrichResult(1L, false, List.of(
+                new QualityCheckResult("summary_count_drop", Severity.BLOCKING, false, "current=10 next=7 min=8"),
+                new QualityCheckResult("image_count_drop", Severity.BLOCKING, false, "current=5 next=1 min=4")),
+                RunCounts.ZERO));
+        PipelineCommand command = new PipelineCommand(job, enrichMusicJob, enrichBooksJob, stub, pickStoriesJob,
+                enrichOsmJob, buildGraphJob, regions, new PrintStream(err, true, StandardCharsets.UTF_8));
+
+        command.run(new DefaultApplicationArguments("enrich"));
+
+        assertThat(command.getExitCode()).isEqualTo(1);
+        assertThat(errText().strip()).isEqualTo("Enrichment not written; blocked by: "
+                + "summary_count_drop (current=10 next=7 min=8); image_count_drop (current=5 next=1 min=4)");
+    }
+
+    @Test
     void enrichAcceptDropIsPassedToTheJob() {
         EnrichJob stub = Mockito.mock(EnrichJob.class);
         Mockito.when(stub.run(true)).thenReturn(new EnrichResult(2L, true, List.of(), RunCounts.ZERO));

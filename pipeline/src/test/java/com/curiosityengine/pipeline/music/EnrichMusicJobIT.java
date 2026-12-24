@@ -536,6 +536,19 @@ class EnrichMusicJobIT extends PostgresTestBase {
         assertThat(stagedRows()).isEqualTo(before);
     }
 
+    @Test
+    void guardMessageStaysFirstWhenMarkingTheRunFailedFailsOnce() {
+        List<String> before = seedTenPlacesAndLose(3);
+        RuntimeException blip = new DataAccessResourceFailureException("blip");
+        doThrow(blip).doCallRealMethod().when(runs).fail(anyLong(), any(), anyString());
+
+        assertThatThrownBy(() -> job.run(REGION, false)).isSameAs(blip);
+
+        assertThat(latestRun()).containsEntry("status", "FAILED");
+        assertThat(errorMessage()).isEqualTo("music_place_count_drop: 7 of 10 (70%) < 80%; then " + blip);
+        assertThat(stagedRows()).isEqualTo(before);
+    }
+
     // --- scenario --------------------------------------------------------------------------------
 
     /** A closed venue with a release, a session and an event; a venue with only an event; and one with nothing. */

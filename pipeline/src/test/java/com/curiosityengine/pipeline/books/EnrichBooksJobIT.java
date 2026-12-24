@@ -410,6 +410,19 @@ class EnrichBooksJobIT extends PostgresTestBase {
         assertThat(stagedRows()).isEqualTo(before);
     }
 
+    @Test
+    void guardMessageStaysFirstWhenMarkingTheRunFailedFailsOnce() {
+        List<String> before = seedTenTownsAndLose(3);
+        RuntimeException blip = new DataAccessResourceFailureException("blip");
+        doThrow(blip).doCallRealMethod().when(runs).fail(anyLong(), any(), anyString());
+
+        assertThatThrownBy(() -> job.run(REGION, false)).isSameAs(blip);
+
+        assertThat(latestRun()).containsEntry("status", "FAILED");
+        assertThat(errorMessage()).isEqualTo("book_item_count_drop: 7 of 10 (70%) < 80%; then " + blip);
+        assertThat(stagedRows()).isEqualTo(before);
+    }
+
     // --- scenario --------------------------------------------------------------------------------
 
     /** Towns 1 to {@code count}, each with one book of the same number. */
