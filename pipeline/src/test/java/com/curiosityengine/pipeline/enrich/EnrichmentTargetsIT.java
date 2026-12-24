@@ -83,6 +83,36 @@ class EnrichmentTargetsIT extends PostgresTestBase {
     }
 
     @Test
+    void artistOfAMomentIsATarget() {
+        fx.place("Q1", 1, 1, runId);
+        fx.topic("Q10", runId); // linked by a moment only
+        fx.topic("Q11", runId); // linked by a moment and by a Wikidata property
+        fx.artistMoment("Q1", "Q10", runId);
+        fx.place("Q2", 2, 2, runId);
+        fx.artistMoment("Q2", "Q11", runId);
+        fx.link("Q2", "P138", "Q11");
+        fx.wikipediaTitle("Q10", "Artist");
+        fx.wikipediaTitle("Q11", "Namesake");
+        fx.imageFile("Q10", "Artist.jpg");
+
+        assertThat(targets.wikipedia()).containsExactly(new Target("Q10", "Artist"), new Target("Q11", "Namesake"));
+        assertThat(targets.images()).containsExactly(new Target("Q10", "Artist.jpg"));
+    }
+
+    @Test
+    void artistOfARetiredPlaceIsNot() {
+        fx.place("Q1", 1, 1, runId);
+        fx.topic("Q10", runId);
+        fx.artistMoment("Q1", "Q10", runId);
+        fx.wikipediaTitle("Q10", "Artist");
+        assertThat(targets.wikipedia()).hasSize(1);
+
+        fx.retire("Q1");
+
+        assertThat(targets.wikipedia()).isEmpty();
+    }
+
+    @Test
     void imagesUseImageFile() {
         fx.place("Q2", 2, 2, runId);
         fx.place("Q1", 1, 1, runId);

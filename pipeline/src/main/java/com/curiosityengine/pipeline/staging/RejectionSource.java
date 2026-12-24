@@ -6,6 +6,7 @@ public final class RejectionSource {
     public static final String WIKIDATA = "wikidata";
     public static final String WIKIPEDIA = "wikipedia";
     public static final String COMMONS = "commons";
+    public static final String STORY = "story";
 
     private RejectionSource() {
     }

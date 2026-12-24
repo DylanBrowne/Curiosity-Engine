@@ -1,0 +1,32 @@
+{
+  "area": {
+    "id": "10adc6b5-63bf-4b4e-993e-ed83b05c22fc",
+    "type": null,
+    "sort-name": "Seattle",
+    "name": "Seattle",
+    "disambiguation": "",
+    "type-id": null
+  },
+  "coordinates": {
+    "latitude": 47.613961,
+    "longitude": -122.319624
+  },
+  "name": "Neumos",
+  "disambiguation": "",
+  "life-span": {
+    "ended": false,
+    "begin": null,
+    "end": null
+  },
+  "type-id": "cd92781a-a73f-30e8-a430-55d7521338db",
+  "id": "2708031b-b930-4876-8bbb-bfdf5e2e8ec1",
+  "type": "Venue",
+  "address": "925 E Pike St, Seattle, WA 98122",
+  "relations": [
+    {"begin": null, "target-credit": "", "source-credit": "", "ended": false, "direction": "backward", "target-type": "event", "end": null, "attribute-values": {}, "type-id": "e2c6f697-07dc-38b1-be0b-83d740165532", "type": "held at", "attribute-ids": {}, "attributes": [], "event": {"cancelled": false, "setlist": "", "name": "Anna von Hausswolff at Neumos, Seattle, WA", "type-id": "ef55e8d7-3d00-394a-8012-f5506a29ff0b", "disambiguation": "", "life-span": {"ended": true, "begin": "2027-01-12", "end": "2027-01-12"}, "type": "Concert", "id": "9524be97-38a3-4acd-899d-66dcd97ab6e3", "time": ""}},
+    {"target-type": "event", "direction": "backward", "begin": null, "target-credit": "", "ended": false, "source-credit": "", "attribute-values": {}, "type-id": "e2c6f697-07dc-38b1-be0b-83d740165532", "end": null, "attributes": [], "attribute-ids": {}, "type": "held at", "event": {"time": "", "type": "Concert", "id": "6590d188-8315-43db-8d82-99341918a0c5", "type-id": "ef55e8d7-3d00-394a-8012-f5506a29ff0b", "life-span": {"end": null, "begin": "2022-08-31", "ended": false}, "disambiguation": "", "name": "Holy Wave at Barboza", "setlist": "", "cancelled": false}},
+    {"begin": null, "target-credit": "", "source-credit": "", "ended": false, "direction": "backward", "target-type": "event", "end": null, "attribute-values": {}, "type-id": "e2c6f697-07dc-38b1-be0b-83d740165532", "type": "held at", "attribute-ids": {}, "attributes": [], "event": {"time": "", "id": "fdadd953-ef5d-4050-8149-92eba7d61055", "type": "Concert", "setlist": "", "cancelled": true, "disambiguation": "", "life-span": {"ended": true, "end": "2024-04-02", "begin": "2024-04-02"}, "type-id": "ef55e8d7-3d00-394a-8012-f5506a29ff0b", "name": "MAKE / BREAK YOURSELF The West Coast Tour: Seattle"}},
+    {"target-credit": "", "ended": false, "source-credit": "", "begin": null, "direction": "backward", "target-type": "event", "end": null, "type-id": "e2c6f697-07dc-38b1-be0b-83d740165532", "attribute-values": {}, "attribute-ids": {}, "type": "held at", "attributes": [], "event": {"type": "Concert", "id": "fe2012cd-43f8-4135-8a2f-fcd209e856ec", "time": "", "name": "Dinosaur Jr. at Neumos", "type-id": "ef55e8d7-3d00-394a-8012-f5506a29ff0b", "life-span": {"begin": "2007-09-11", "end": "2007-09-11", "ended": true}, "disambiguation": "", "cancelled": false, "setlist": ""}},
+    {"type-id": "ad462279-14b0-4180-9b58-571d0eef7c51", "attribute-values": {}, "end": "2005-06-19", "direction": "forward", "target-type": "recording", "ended": true, "target-credit": "", "source-credit": "", "begin": "2005-06-19", "recording": {"disambiguation": "live, 2005-06-19: Neumo's, Seattle, WA, USA", "length": 79000, "video": false, "title": "[intro]", "id": "d2a0765c-f23e-4a2c-b108-3e56569348d6"}, "attributes": [], "attribute-ids": {}, "type": "recorded at"}
+  ]
+}

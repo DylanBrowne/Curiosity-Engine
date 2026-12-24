@@ -14,12 +14,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Guards ADR 0004: OpenStreetMap data stays in the {@code osm_*} tables. One value of it in another
  * curated table would put that whole table under the ODbL, and nothing would look broken.
  */
+@TestPropertySource(properties = "curiosity.stories.approved-picker=test-model/1")
 class OsmLicenseBoundaryIT extends PostgresTestBase {
 
     /** The region that {@link StagingFixtures#place} uses, so a value found through the region shows too. */
@@ -62,8 +64,8 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
 
     /**
      * Two places about 110 m apart, so they are neighbors, and a topic. Q9101 has no description, Wikipedia
-     * title, summary or image, so a value that only fills a gap would show. Q9102 has them all, so a value
-     * that is changed would show.
+     * title, summary, image, music, history hook or book, so a value that only fills a gap would show. Q9102 has them
+     * all, so a value that is changed would show.
      */
     private void stageWikidataPlaces() {
         fixtures.place("Q9101", 47.6, -122.3, runId);
@@ -73,7 +75,13 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
         jdbc.sql("update staging.place set description = 'invented place' where qid = 'Q9102'").update();
         fixtures.wikipediaTitle("Q9102", "Title Q9102");
         fixtures.summary("Q9102", "", runId);
+        fixtures.storyHook("Q9102", "Extract Q9102", "test-model", 1, runId);
         fixtures.image("Q9102", "cc-by-sa-4.0", runId);
+        fixtures.artistMoment("Q9102", "Q9103", runId);
+        fixtures.venueEnd("Q9102", "1968", runId);
+        fixtures.book("OL1W", runId);
+        fixtures.bookLink("Q9102", "OL1W", "about_place", 1);
+        fixtures.bookLink("Q9103", "OL1W", "written_by", 1);
     }
 
     /**

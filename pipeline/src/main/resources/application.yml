@@ -23,6 +23,108 @@ curiosity:
       tile-degrees: 0.25
       # OpenStreetMap extract covering the region. Redirects to a dated file, which is what gets recorded.
       osm-extract-url: https://download.geofabrik.de/north-america/us/washington-latest.osm.pbf
+      # What Open Library adds to a place name in its subjects, for example "tacoma (wash.)".
+      open-library-place-suffix: "(wash.)"
   graph:
     nearby-k: 8
     nearby-radius-m: 1500
+  stories:
+    # The model that picks the history sentences; pick-stories needs it. Not set here, because every run costs money:
+    # give it with the run.
+    # model: claude-haiku-5-5
+    # The model and prompt version whose picks were reviewed, written as <model>/<prompt version>. build-graph
+    # publishes only their history hooks. While it is not set, none is published.
+    # approved-picker: example-model:14b/1
+    # Wikidata types (P31) of places nobody visits. A place is not asked for a history hook if every type it has
+    # is on this list.
+    not-a-destination:
+      - Q14350     # radio station
+      - Q43229     # organization
+      - Q163740    # nonprofit organization
+      - Q192611    # electoral unit
+      - Q104146934 # state-level electoral district
+      - Q7972581   # state legislative district
+      - Q398141    # school district
+      - Q15726209  # school district
+      - Q180958    # faculty
+      # Businesses and sports venues. People do go there, but the sentences picked for them were mostly not a reason
+      # to (ADR 0007). Museums, theatres, music venues and markets are left off on purpose.
+      # Shops and malls
+      - Q213441    # shop
+      - Q11315     # shopping center
+      - Q216107    # department store
+      - Q507619    # retail chain
+      - Q76470     # outlet store
+      - Q1295201   # grocery store
+      - Q13164546  # butcher shop
+      - Q145658    # greengrocer
+      - Q1188480   # fish market
+      - Q1528905   # newsagent
+      - Q200764    # book vendor
+      - Q6017407   # independent bookstore
+      - Q42428014  # anarchist bookstore
+      - Q46843593  # used bookstore
+      - Q16590780  # comics shop
+      - Q2243978   # record shop
+      - Q1756711   # video rental shop
+      - Q3177487   # magic store
+      - Q24140788  # cannabis shop
+      - Q221618    # sex shop
+      # Food and drink
+      - Q11707     # restaurant
+      - Q18534542  # restaurant chain
+      - Q1751429   # fast food restaurant
+      - Q10516761  # fast-food hamburger restaurant
+      - Q1501212   # pizzeria
+      - Q17102985  # seafood restaurant
+      - Q5503618   # fried chicken restaurant
+      - Q112843860 # soul food restaurant
+      - Q53847673  # Italian restaurant
+      - Q61906224  # Japanese restaurant
+      - Q126372367 # Bolivian restaurant
+      - Q1226318   # diner
+      - Q3231410   # delicatessen
+      - Q48635101  # Jewish delicatessen
+      - Q274393    # bakery
+      - Q1311064   # ice cream parlor
+      - Q30022     # café
+      - Q4236467   # coffeehouse
+      - Q76212517  # café chain
+      - Q37158     # Starbucks
+      - Q187456    # bar
+      - Q212198    # pub
+      - Q30748895  # cocktail lounge
+      - Q1043639   # gay bar
+      - Q105321449 # LGBTQ bar
+      - Q107782629 # leather bar
+      - Q120550105 # bear bar
+      - Q622425    # nightclub
+      - Q51167626  # LGBTQ nightclub
+      - Q156362    # winery
+      - Q1251750   # distillery
+      # Hotels and casinos
+      - Q27686     # hotel
+      - Q63099748  # hotel building
+      - Q875157    # resort
+      - Q133215    # casino
+      - Q6043159   # casino hotel
+      # Offices and companies
+      - Q4830453   # business
+      - Q783794    # company
+      - Q167037    # corporation
+      - Q1021645   # office building
+      - Q655686    # commercial building
+      - Q47012103  # mixed-use building
+      - Q11303     # skyscraper
+      - Q18142     # tower block
+      - Q118896406 # twin towers
+      - Q7540126   # headquarters
+      - Q1530704   # corporate headquarters
+      - Q18761864  # bank building
+      - Q21073937  # bank branch
+      # Sports venues
+      - Q1076486   # sports venue
+      - Q483110    # stadium
+      - Q641226    # arena
+      - Q595452    # baseball venue
+      - Q7579839   # sports complex

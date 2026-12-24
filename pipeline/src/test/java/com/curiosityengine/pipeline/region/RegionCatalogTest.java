@@ -13,7 +13,7 @@ class RegionCatalogTest {
 
     private final RegionCatalog catalog = new RegionCatalog(new RegionProperties(Map.of(
             "puget-sound", new RegionProperties.RegionConfig(
-                    "Puget Sound, WA", new BoundingBox(46.90, -123.30, 48.45, -121.80), 0.25, EXTRACT))));
+                    "Puget Sound, WA", new BoundingBox(46.90, -123.30, 48.45, -121.80), 0.25, EXTRACT, "(wash.)"))));
 
     @Test
     void returnsConfiguredRegion() {
@@ -24,6 +24,7 @@ class RegionCatalogTest {
         assertThat(region.bounds()).isEqualTo(new BoundingBox(46.90, -123.30, 48.45, -121.80));
         assertThat(region.tileDegrees()).isEqualTo(0.25);
         assertThat(region.osmExtractUrl()).isEqualTo(EXTRACT);
+        assertThat(region.openLibraryPlaceSuffix()).isEqualTo("(wash.)");
     }
 
     @Test

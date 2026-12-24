@@ -1,5 +1,7 @@
 package com.curiosityengine.pipeline.wikidata;
 
+import static com.curiosityengine.pipeline.wikidata.FakeSparql.artistRow;
+import static com.curiosityengine.pipeline.wikidata.FakeSparql.artistRows;
 import static com.curiosityengine.pipeline.wikidata.FakeWikidataServer.fixture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -79,7 +81,8 @@ class WikidataClientTest {
 
     private static String row(String qid, String rev) {
         String revBinding = rev == null ? "" : ",\"rev\":{\"type\":\"literal\",\"value\":\"" + rev + "\"}";
-        return "{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/" + qid + "\"}" + revBinding + "}";
+        return "{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/" + qid + "\"}"
+                + revBinding + "}";
     }
 
     private static String sparqlRows(String... rows) {
@@ -112,6 +115,91 @@ class WikidataClientTest {
     void fetchRevisionsWithNoQidsMakesNoRequest() {
         assertThat(client.fetchRevisions(List.of())).isEmpty();
         assertThat(server.requestsTo("/sparql")).isEmpty();
+    }
+
+    @Test
+    void artistItemsByMusicBrainzId() {
+        server.on("/sparql", r -> Response.ok(artistRows(
+                artistRow("Q7346", mbid(1), "250", "1967-07-17T00:00:00Z"),
+                artistRow("Q310172", mbid(2), "40", null))));
+
+        Map<String, ArtistItem> artists = client.artistItems(List.of(mbid(1), mbid(2), mbid(3)));
+
+        // The third ID has no item, so it is absent.
+        assertThat(artists).containsOnly(
+                entry(mbid(1), new ArtistItem("Q7346", 250, 1967)),
+                entry(mbid(2), new ArtistItem("Q310172", 40, null)));
+        assertThat(server.requestsTo("/sparql").getFirst().query().get("query"))
+                .contains("VALUES ?mbid { \"%s\" \"%s\" \"%s\" }".formatted(mbid(1), mbid(2), mbid(3)))
+                .contains("?item wdt:P434 ?mbid")
+                .contains("?item wikibase:sitelinks ?sitelinks")
+                .contains("?item wdt:P570 ?died");
+    }
+
+    @Test
+    void sharedMusicBrainzIdIsLeftOut() {
+        server.on("/sparql", r -> Response.ok(artistRows(
+                artistRow("Q1", mbid(1), "10", null),
+                artistRow("Q2", mbid(1), "90", null),
+                artistRow("Q3", mbid(2), "5", null))));
+
+        assertThat(client.artistItems(List.of(mbid(1), mbid(2)))).containsOnlyKeys(mbid(2));
+    }
+
+    @Test
+    void latestDeathYearWins() {
+        // One item in two rows is still one item, not a shared ID.
+        server.on("/sparql", r -> Response.ok(artistRows(
+                artistRow("Q1", mbid(1), "10", "1959-01-01T00:00:00Z"),
+                artistRow("Q1", mbid(1), "10", "1961-03-02T00:00:00Z"),
+                artistRow("Q1", mbid(1), "10", "1960-01-01T00:00:00Z"))));
+
+        assertThat(client.artistItems(List.of(mbid(1))))
+                .containsOnly(entry(mbid(1), new ArtistItem("Q1", 10, 1961)));
+    }
+
+    @Test
+    void unreadableDeathDateIsUnknown() {
+        // Wikidata's "unknown value" comes back as a made-up node, not a date.
+        server.on("/sparql", r -> Response.ok(artistRows(
+                artistRow("Q1", mbid(1), "10", "http://www.wikidata.org/.well-known/genid/abc"))));
+
+        assertThat(client.artistItems(List.of(mbid(1))))
+                .containsOnly(entry(mbid(1), new ArtistItem("Q1", 10, null)));
+    }
+
+    @Test
+    void artistLookupIsBatched() {
+        server.on("/sparql", r -> Response.ok(artistRows()));
+
+        client.artistItems(IntStream.rangeClosed(1, 51).mapToObj(WikidataClientTest::mbid).toList());
+
+        assertThat(server.requestsTo("/sparql")).hasSize(2);
+        assertThat(server.requestsTo("/sparql").getLast().query().get("query"))
+                .contains("VALUES ?mbid { \"" + mbid(51) + "\" }");
+    }
+
+    @Test
+    void noIdsMakesNoRequest() {
+        assertThat(client.artistItems(List.of())).isEmpty();
+        assertThat(server.requests()).isEmpty();
+    }
+
+    @Test
+    void malformedArtistIdIsNotQueried() {
+        server.on("/sparql", r -> Response.ok(artistRows()));
+        String injection = "x\" } ?item ?p ?o . VALUES ?y { \"";
+
+        client.artistItems(List.of(injection, mbid(1), "ABCDEF00-0000-0000-0000-000000000000"));
+
+        assertThat(server.requestsTo("/sparql").getFirst().query().get("query"))
+                .contains("VALUES ?mbid { \"" + mbid(1) + "\" }");
+        assertThat(client.artistItems(List.of(injection))).isEmpty();
+        assertThat(server.requestsTo("/sparql")).hasSize(1);
+    }
+
+    private static String mbid(int number) {
+        return "00000000-0000-0000-0000-%012d".formatted(number);
     }
 
     @Test

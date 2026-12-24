@@ -17,13 +17,15 @@ class WikidataTopicParserTest {
                 {"type":"item","id":"Q6256301",
                  "labels":{"en":{"language":"en","value":"John Graham Jr."}},
                  "descriptions":{"en":{"language":"en","value":"American architect"}},
-                 "claims":{"P31":[{"mainsnak":{"snaktype":"value","property":"P31","datavalue":{"value":{"entity-type":"item","id":"Q5"},"type":"wikibase-entityid"}},"rank":"normal"}]},
+                 "claims":{"P31":[{"mainsnak":{"snaktype":"value","property":"P31",
+                     "datavalue":{"value":{"entity-type":"item","id":"Q5"},
+                     "type":"wikibase-entityid"}},"rank":"normal"}]},
                  "sitelinks":{"enwiki":{"site":"enwiki","title":"John Graham Jr."}}}""";
 
         StagedTopic topic = ((Parsed) parser.parse(json)).topic();
 
         assertThat(topic).isEqualTo(new StagedTopic("Q6256301", "John Graham Jr.", "en", "American architect",
-                java.util.List.of("Q5"), "John Graham Jr.", null));
+                java.util.List.of("Q5"), "John Graham Jr.", null, java.util.List.of()));
     }
 
     @Test
@@ -49,8 +51,26 @@ class WikidataTopicParserTest {
 
     private static String file(String rank, String name) {
         return """
-                {"mainsnak":{"snaktype":"value","property":"P18","datavalue":{"value":"%s","type":"string"}},"rank":"%s"}"""
+                {"mainsnak":{"snaktype":"value","property":"P18","datavalue":{"value":"%s","type":"string"}},
+                    "rank":"%s"}"""
                 .formatted(name, rank);
+    }
+
+    @Test
+    void topicOpenLibraryId() {
+        String json = """
+                {"type":"item","id":"Q8","labels":{"en":{"language":"en","value":"Author"}},"descriptions":{},
+                 "claims":{"P648":[%s,%s]},"sitelinks":{}}""".formatted(openLibrary("OL23919A"), openLibrary("OL0X"));
+
+        assertThat(((Parsed) parser.parse(json)).topic().externalIds())
+                .containsExactly(new ExternalId("P648", "OL23919A"));
+    }
+
+    private static String openLibrary(String id) {
+        return """
+                {"mainsnak":{"snaktype":"value","property":"P648","datavalue":{"value":"%s","type":"string"}},
+                    "rank":"normal"}"""
+                .formatted(id);
     }
 
     @Test
@@ -64,7 +84,8 @@ class WikidataTopicParserTest {
     @Test
     void fallsBackToAnyLabel() {
         String json = """
-                {"type":"item","id":"Q2","labels":{"fr":{"language":"fr","value":"Tour"},"de":{"language":"de","value":"Turm"}},
+                {"type":"item","id":"Q2","labels":{"fr":{"language":"fr","value":"Tour"},
+                    "de":{"language":"de","value":"Turm"}},
                  "descriptions":{},"claims":{},"sitelinks":{}}""";
 
         StagedTopic topic = ((Parsed) parser.parse(json)).topic();

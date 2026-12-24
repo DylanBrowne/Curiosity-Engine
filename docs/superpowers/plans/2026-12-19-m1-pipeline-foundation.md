@@ -30,8 +30,8 @@
 | M3 | Wikipedia summaries + Commons images | Done, 2026-12-22 | English Wikipedia intros and Commons image metadata for curated places and topics, license and attribution stored per record, allow-listed image licenses only |
 | M3b phase 1 | OpenStreetMap by ID | Done, 2026-12-23 | Places linked to OpenStreetMap by ID in both directions, with outlines, visit info and cross-checks, in ODbL tables of their own (ADR 0004, 0005) |
 | M3b phase 2 | OpenStreetMap-only places | Later | Places that Wikidata does not have, matched by name and distance so that none is added twice |
-| M3c | Open Library, MusicBrainz | **Next** | Books and music as new content types |
-| M4 | API | Planned | Spring Boot REST API with OpenAPI docs, item pages, link-following via recursive SQL |
+| M3c | Reasons to go: music and books | Done, 2026-12-23 | Music moments from MusicBrainz and books from Open Library, as short true reasons to visit (ADR 0006). History sentences picked by a language model are built but not published: they missed the check twice (ADR 0007) |
+| M4 | API | **Next** | Spring Boot REST API with OpenAPI docs, item pages, link-following via recursive SQL. A page must show `curated.venue_end` next to the hook of a place that has closed |
 | M5 | Discovery UI | Planned | React + TS single-page app: discovery → item page → follow links, plus an attribution component |
 | M6 | Accounts, collections, novelty | Planned | Login, collections, familiar/stretch/wildcard feed mix |
 | M7 | More regions + deploy + polish | Planned | Japan / Portugal / US Southwest added; hosted live |

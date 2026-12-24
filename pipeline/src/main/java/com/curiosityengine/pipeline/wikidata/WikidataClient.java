@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -29,6 +31,8 @@ import tools.jackson.databind.ObjectMapper;
  *       IDs per call. The entity API is cheaper and more complete than asking SPARQL for every field.
  *   <li><b>Revisions</b>: for items already known by QID (link targets), a {@code VALUES} query
  *       returns just their current revisions, so unchanged ones need no entity call.
+ *   <li><b>Artists</b>: music artists are known by their MusicBrainz ID, so a {@code VALUES} query
+ *       on P434 finds their items.
  * </ol>
  */
 @Component
@@ -39,6 +43,9 @@ public class WikidataClient {
 
     /** How many QIDs one revision query carries; keeps the GET URL well under typical length limits. */
     public static final int MAX_REVISION_BATCH = 200;
+
+    /** How many MusicBrainz IDs one artist query carries; at 36 characters each they are long. */
+    private static final int MAX_ARTIST_BATCH = 50;
 
     private static final String ENTITY_URI_PREFIX = "http://www.wikidata.org/entity/";
     private static final String TILE_QUERY = """
@@ -56,6 +63,20 @@ public class WikidataClient {
               VALUES ?item { %s }
               ?item schema:version ?rev
             }""";
+
+    private static final String ARTIST_QUERY = """
+            SELECT ?item ?mbid ?sitelinks ?died WHERE {
+              VALUES ?mbid { %s }
+              ?item wdt:P434 ?mbid .
+              OPTIONAL { ?item wikibase:sitelinks ?sitelinks }
+              OPTIONAL { ?item wdt:P570 ?died }
+            }""";
+
+    /** A MusicBrainz ID. Strangers edit the data these come from, and they go into a query. */
+    private static final Pattern MBID = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+
+    /** The year of a date such as "1893-11-06T00:00:00Z", or "-0399-01-01T00:00:00Z" before year 0. */
+    private static final Pattern DATE_YEAR = Pattern.compile("(-?[0-9]{4,9})-[0-9]{2}-[0-9]{2}T.*");
 
     private final HttpFetcher http;
     private final WikidataProperties properties;
@@ -121,6 +142,54 @@ public class WikidataClient {
             }
         }
         return revisions;
+    }
+
+    /**
+     * Returns the item of each music artist, {@value #MAX_ARTIST_BATCH} MusicBrainz IDs per request. An ID
+     * is absent from the map if no item has it, or if several do, since there is no telling which is the
+     * artist. Text that is not a MusicBrainz ID is not asked about.
+     *
+     * @throws UpstreamException if any request fails, so a partial answer is never returned
+     */
+    public Map<String, ArtistItem> artistItems(Collection<String> artistMbids) {
+        List<String> all = artistMbids.stream().filter(id -> MBID.matcher(id).matches()).distinct().toList();
+        // Per MusicBrainz ID, its items by QID: an item with two death dates comes back as two rows.
+        Map<String, Map<String, ArtistItem>> found = new HashMap<>();
+        for (int from = 0; from < all.size(); from += MAX_ARTIST_BATCH) {
+            List<String> batch = all.subList(from, Math.min(from + MAX_ARTIST_BATCH, all.size()));
+            String values = batch.stream().map(id -> "\"" + id + "\"").collect(Collectors.joining(" "));
+            URI uri = URI.create(properties.sparqlUrl() + "?"
+                    + form(Map.of("format", "json", "query", ARTIST_QUERY.formatted(values))));
+            JsonNode bindings = mapper.readTree(http.get(uri, "application/sparql-results+json"))
+                    .path("results").path("bindings");
+            for (JsonNode binding : bindings) {
+                String value = binding.path("item").path("value").asString();
+                if (value.startsWith(ENTITY_URI_PREFIX)) {
+                    String qid = value.substring(ENTITY_URI_PREFIX.length());
+                    ArtistItem row = new ArtistItem(qid,
+                            binding.path("sitelinks").path("value").asInt(0), diedYear(binding));
+                    found.computeIfAbsent(binding.path("mbid").path("value").asString(), unused -> new HashMap<>())
+                            .merge(qid, row, WikidataClient::withLaterDeath);
+                }
+            }
+        }
+        return found.entrySet().stream()
+                .filter(entry -> entry.getValue().size() == 1)
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().values().iterator().next()));
+    }
+
+    /** The year the binding's artist died, or null if absent or not a date. */
+    private static Integer diedYear(JsonNode binding) {
+        Matcher date = DATE_YEAR.matcher(binding.path("died").path("value").asString(""));
+        return date.matches() ? Integer.valueOf(date.group(1)) : null;
+    }
+
+    /** Of two rows for one item, the one with the later death, so that a doubtful date rules out the least. */
+    private static ArtistItem withLaterDeath(ArtistItem a, ArtistItem b) {
+        if (a.diedYear() == null) {
+            return b;
+        }
+        return b.diedYear() == null || a.diedYear() >= b.diedYear() ? a : b;
     }
 
     /** The binding's revision, or null if absent or not a number. */

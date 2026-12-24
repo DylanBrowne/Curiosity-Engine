@@ -24,6 +24,11 @@ class RegionConfigBindingIT extends PostgresTestBase {
     }
 
     @Test
+    void pugetSoundHasAnOpenLibraryPlaceSuffix() {
+        assertThat(catalog.get("puget-sound").openLibraryPlaceSuffix()).isEqualTo("(wash.)");
+    }
+
+    @Test
     void pugetSoundHasAnExtractUrl() {
         assertThat(catalog.get("puget-sound").osmExtractUrl()).isEqualTo(
                 URI.create("https://download.geofabrik.de/north-america/us/washington-latest.osm.pbf"));

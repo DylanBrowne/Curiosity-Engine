@@ -1,0 +1,23 @@
+{
+  "status": "Official",
+  "country": "US",
+  "artist-credit": [{"name": "Fleet Foxes", "joinphrase": "", "artist": {"country": "US", "sort-name": "Fleet Foxes", "type": "Group", "id": "fa97dd36-1b82-43d7-a6e4-2adeafd59cef", "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b", "disambiguation": "", "name": "Fleet Foxes"}}],
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "disambiguation": "",
+  "text-representation": {"language": "eng", "script": "Latn"},
+  "id": "f26a97e8-460e-44cd-9866-d64952509546",
+  "quality": "normal",
+  "asin": "B004LL1HM4",
+  "packaging": "Cardboard/Paper Sleeve",
+  "date": "2011-05-03",
+  "cover-art-archive": {"artwork": true, "darkened": false, "front": true, "count": 8, "back": true},
+  "title": "Helplessness Blues",
+  "barcode": "098787088823",
+  "release-events": [{"date": "2011-05-03", "area": {"sort-name": "United States", "id": "489ce91b-6658-3307-9877-795b68554c98", "type": null, "iso-3166-1-codes": ["US"], "disambiguation": "", "type-id": null, "name": "United States"}}],
+  "packaging-id": "f7101ce3-0384-39ce-9fde-fbbd0044d35f",
+  "media": [
+    {"track-count": 12, "title": "", "id": "8848285a-8c4e-3b04-a322-1d55267a2c07", "position": 1, "track-offset": 0, "format": "CD", "format-id": "9712d52a-4509-3d4b-a1a2-67c88c643e31", "tracks": [
+      {"recording": {"first-release-date": "2011-04-29", "video": false, "title": "Montezuma", "id": "d15ec3d0-d584-4da6-89ab-439d5a691c45", "disambiguation": "", "length": 217000, "artist-credit": [{"name": "Fleet Foxes", "artist": {"name": "Fleet Foxes", "disambiguation": "", "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b", "id": "fa97dd36-1b82-43d7-a6e4-2adeafd59cef", "type": "Group", "sort-name": "Fleet Foxes", "country": "US"}, "joinphrase": ""}]}, "artist-credit": [{"artist": {"name": "Fleet Foxes", "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b", "disambiguation": "", "type": "Group", "id": "fa97dd36-1b82-43d7-a6e4-2adeafd59cef", "country": "US", "sort-name": "Fleet Foxes"}, "joinphrase": "", "name": "Fleet Foxes"}], "number": "1", "length": 217000, "id": "8929ec4f-cf0a-345e-8378-6f654178b01a", "position": 1, "title": "Montezuma"}
+    ]}
+  ]
+}

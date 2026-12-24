@@ -14,16 +14,34 @@ class RegionTest {
     void requiredOsmExtractUrlReturnsTheConfiguredUrl() {
         URI url = URI.create("https://example.test/somewhere-latest.osm.pbf");
 
-        assertThat(new Region("somewhere", "Somewhere", BOUNDS, 1, url).requiredOsmExtractUrl()).isEqualTo(url);
+        assertThat(new Region("somewhere", "Somewhere", BOUNDS, 1, url, null).requiredOsmExtractUrl()).isEqualTo(url);
     }
 
     @Test
     void requiredOsmExtractUrlNamesTheRegionAndTheMissingSetting() {
-        Region region = new Region("nowhere", "Nowhere", BOUNDS, 1, null);
+        Region region = new Region("nowhere", "Nowhere", BOUNDS, 1, null, null);
 
         assertThatThrownBy(region::requiredOsmExtractUrl)
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("nowhere")
                 .hasMessageContaining("osm-extract-url");
+    }
+
+    @Test
+    void requiredOpenLibraryPlaceSuffixReturnsTheConfiguredSuffix() {
+        assertThat(new Region("somewhere", "Somewhere", BOUNDS, 1, null, "(wash.)").requiredOpenLibraryPlaceSuffix())
+                .isEqualTo("(wash.)");
+    }
+
+    /** A setting without a value arrives as an empty text, not as null. */
+    @Test
+    void requiredOpenLibraryPlaceSuffixRejectsAMissingOrBlankOne() {
+        for (String suffix : new String[] {null, "", "  "}) {
+            Region region = new Region("nowhere", "Nowhere", BOUNDS, 1, null, suffix);
+
+            assertThatThrownBy(region::requiredOpenLibraryPlaceSuffix).as("suffix '%s'", suffix)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("curiosity.regions.nowhere.open-library-place-suffix");
+        }
     }
 }

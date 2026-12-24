@@ -20,6 +20,7 @@ public class RegionCatalog {
             throw new IllegalArgumentException("Unknown region '%s'. Known regions: %s"
                     .formatted(code, String.join(", ", new TreeSet<>(properties.regions().keySet()))));
         }
-        return new Region(code, config.displayName(), config.bounds(), config.tileDegrees(), config.osmExtractUrl());
+        return new Region(code, config.displayName(), config.bounds(), config.tileDegrees(), config.osmExtractUrl(),
+                config.openLibraryPlaceSuffix());
     }
 }

@@ -12,7 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Fetches entities from Wikidata in batches and stores each in raw. Shared by the place and neighbor steps. */
+/** Fetches entities from Wikidata in batches and stores each in raw. Shared by the place and topic steps. */
 @Component
 public class RawFetcher {
 
@@ -35,7 +35,7 @@ public class RawFetcher {
      * Fetches the QIDs in batches of {@value WikidataClient#MAX_BATCH} and stores them in raw.
      *
      * @param regionCode the region recorded on the raw rows, or null for items fetched for another reason
-     *                   (neighbors)
+     *                   (topics)
      * @param onBatch    called with each batch's own outcome as soon as it is stored, so a caller can keep
      *                   an accurate tally even if a later batch throws
      * @return the totals over all batches

@@ -23,11 +23,12 @@ public class StagedPlaceRepository {
      * keeps its original {@code source_run_id} and {@code updated_at}, and the return value counts
      * only real changes. {@code is distinct from} treats two nulls as equal, unlike {@code <>}.
      *
-     * <p>The place's links and OSM claims are replaced to match: those not in the new set are deleted,
-     * new ones inserted. They are written even when the place row itself is unchanged, so a crash
+     * <p>The place's links, OSM claims and external IDs are replaced to match: those not in the new set are
+     * deleted, new ones inserted. They are written even when the place row itself is unchanged, so a crash
      * between the writes heals on the next run.
      *
-     * @return true if the place row, its links or its OSM claims were inserted or actually changed
+     * @return true if the place row, its links, its OSM claims or its external IDs were inserted or actually
+     *         changed
      */
     public boolean upsert(StagedPlace p, String regionCode, long runId) {
         int changed = jdbc.sql("""
@@ -63,10 +64,14 @@ public class StagedPlaceRepository {
                 .update();
         boolean linksChanged = replaceLinks(p);
         boolean claimsChanged = replaceOsmClaims(p);
-        return changed == 1 || linksChanged || claimsChanged;
+        boolean idsChanged = replaceExternalIds(p);
+        return changed == 1 || linksChanged || claimsChanged || idsChanged;
     }
 
-    /** Removes the place and, through the foreign keys' cascade, its links and OSM claims. Returns whether it existed. */
+    /**
+     * Removes the place and, through the foreign keys' cascade, its links, OSM claims and external IDs.
+     * Returns whether it existed.
+     */
     public boolean delete(String qid) {
         return jdbc.sql("delete from staging.place where qid = :qid").param("qid", qid).update() == 1;
     }
@@ -132,14 +137,16 @@ public class StagedPlaceRepository {
         int deleted = jdbc.sql("""
                 delete from staging.place_link
                 where src_qid = :qid
-                  and (property, dst_qid) not in (select * from unnest(cast(:props as text[]), cast(:dsts as text[])))""")
+                  and (property, dst_qid) not in
+                          (select * from unnest(cast(:props as text[]), cast(:dsts as text[])))""")
                 .param("qid", p.qid())
                 .param("props", properties)
                 .param("dsts", targets)
                 .update();
         int inserted = jdbc.sql("""
                 insert into staging.place_link (src_qid, property, dst_qid)
-                select :qid, l.property, l.dst from unnest(cast(:props as text[]), cast(:dsts as text[])) as l(property, dst)
+                select :qid, l.property, l.dst
+                        from unnest(cast(:props as text[]), cast(:dsts as text[])) as l(property, dst)
                 on conflict do nothing""")
                 .param("qid", p.qid())
                 .param("props", properties)
@@ -162,6 +169,29 @@ public class StagedPlaceRepository {
                 on conflict do nothing""")
                 .param("qid", p.qid())
                 .param("features", features)
+                .update();
+        return deleted + inserted > 0;
+    }
+
+    private boolean replaceExternalIds(StagedPlace p) {
+        String[] properties = p.externalIds().stream().map(ExternalId::property).toArray(String[]::new);
+        String[] values = p.externalIds().stream().map(ExternalId::value).toArray(String[]::new);
+        int deleted = jdbc.sql("""
+                delete from staging.place_external_id
+                where qid = :qid
+                  and (property, value) not in (select * from unnest(cast(:props as text[]), cast(:vals as text[])))""")
+                .param("qid", p.qid())
+                .param("props", properties)
+                .param("vals", values)
+                .update();
+        int inserted = jdbc.sql("""
+                insert into staging.place_external_id (qid, property, value)
+                select :qid, i.property, i.value
+                from unnest(cast(:props as text[]), cast(:vals as text[])) as i(property, value)
+                on conflict do nothing""")
+                .param("qid", p.qid())
+                .param("props", properties)
+                .param("vals", values)
                 .update();
         return deleted + inserted > 0;
     }

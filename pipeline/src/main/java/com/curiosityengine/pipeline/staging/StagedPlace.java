@@ -12,6 +12,7 @@ import java.util.List;
  *                   the number), without duplicates
  * @param imageFile  Commons file name from Wikidata P18, without the {@code File:} prefix
  * @param links      statements to other items for the whitelisted properties, without self-links or duplicates
+ * @param externalIds the place's IDs in other catalogs (MusicBrainz, Open Library), without duplicates
  */
 public record StagedPlace(
         String qid,
@@ -24,11 +25,13 @@ public record StagedPlace(
         String wikipediaEnTitle,
         List<String> osmClaims,
         String imageFile,
-        List<PlaceLink> links) {
+        List<PlaceLink> links,
+        List<ExternalId> externalIds) {
 
     public StagedPlace {
         instanceOf = List.copyOf(instanceOf);
         osmClaims = List.copyOf(osmClaims);
         links = List.copyOf(links);
+        externalIds = List.copyOf(externalIds);
     }
 }

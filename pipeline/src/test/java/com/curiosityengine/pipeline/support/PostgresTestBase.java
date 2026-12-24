@@ -21,8 +21,13 @@ import org.testcontainers.utility.DockerImageName;
  *
  * <p>Tests share one database, so each test must create its own data and assert on it (not on
  * global row counts) unless it cleans up after itself.
+ *
+ * <p>The story picker and its approval are blanked here, because these properties outrank the environment and
+ * {@code application.yml}. Neither a variable set for a real run nor a committed approval may switch on the paid
+ * picker, or approve one, in a test.
  */
-@SpringBootTest(properties = {"curiosity.cli.enabled=false", "spring.datasource.hikari.maximum-pool-size=4"})
+@SpringBootTest(properties = {"curiosity.cli.enabled=false", "spring.datasource.hikari.maximum-pool-size=4",
+        "curiosity.stories.model=", "curiosity.stories.approved-picker="})
 public abstract class PostgresTestBase {
 
     /** Alpine PostGIS on Postgres 17; keep in sync with docker-compose.yml. */

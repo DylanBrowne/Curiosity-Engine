@@ -2,14 +2,17 @@ package com.curiosityengine.pipeline.staging;
 
 import static com.curiosityengine.pipeline.staging.WikidataJson.bestStatement;
 import static com.curiosityengine.pipeline.staging.WikidataJson.bestStringValue;
+import static com.curiosityengine.pipeline.staging.WikidataJson.externalIds;
 import static com.curiosityengine.pipeline.staging.WikidataJson.itemIds;
 import static com.curiosityengine.pipeline.staging.WikidataJson.pickByLanguage;
 import static com.curiosityengine.pipeline.staging.WikidataJson.textOrNull;
 import static com.curiosityengine.pipeline.staging.WikidataJson.truthyItemIds;
 import static com.curiosityengine.pipeline.staging.WikidataJson.truthyStrings;
 
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -37,6 +40,9 @@ import tools.jackson.databind.ObjectMapper;
  *       without duplicates. For each, the preferred-rank values if there are any, else the normal-rank
  *       ones. A value must be a string holding a positive number of at most 18 digits, with no leading
  *       zero or spaces; anything else is skipped with a warning.
+ *   <li>External IDs: MusicBrainz place (P1004) and area (P982), each a lowercase UUID, and Open
+ *       Library subject (P3847), without spaces, such as "place:seattle_(wash.)". Same rank rule,
+ *       without duplicates; other values are skipped with a warning.
  *   <li>Links: for each property in {@link LinkProperties#EDGE_TYPES}, the item values of the
  *       preferred-rank statements if there are any, else of the normal-rank ones (the rule behind
  *       SPARQL's {@code wdt:}, which drops historical values). {@code somevalue}/{@code novalue},
@@ -49,6 +55,7 @@ public class WikidataPlaceParser {
     private static final Logger log = LoggerFactory.getLogger(WikidataPlaceParser.class);
     private static final String EARTH = "http://www.wikidata.org/entity/Q2";
     private static final Pattern OSM_NUMBER = Pattern.compile("[1-9][0-9]{0,17}");
+    private static final Map<String, Pattern> EXTERNAL_IDS = externalIdPatterns();
 
     private final ObjectMapper mapper;
 
@@ -83,7 +90,18 @@ public class WikidataPlaceParser {
                 textOrNull(entity.path("sitelinks").path("enwiki").path("title")),
                 osmClaims(entity),
                 bestStringValue(entity.path("claims").path("P18")),
-                links(entity)));
+                links(entity),
+                externalIds(qid, entity.path("claims"), EXTERNAL_IDS)));
+    }
+
+    /** A linked map, so the IDs come out in the same order on every run. */
+    private static Map<String, Pattern> externalIdPatterns() {
+        Pattern musicBrainzId = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+        Map<String, Pattern> patterns = new LinkedHashMap<>();
+        patterns.put("P1004", musicBrainzId);
+        patterns.put("P982", musicBrainzId);
+        patterns.put("P3847", Pattern.compile("\\S+"));
+        return patterns;
     }
 
     private static List<String> osmClaims(JsonNode entity) {

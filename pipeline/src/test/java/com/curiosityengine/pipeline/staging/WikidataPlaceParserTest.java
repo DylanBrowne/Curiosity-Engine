@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.curiosityengine.pipeline.staging.ParseResult.Parsed;
 import com.curiosityengine.pipeline.staging.ParseResult.Rejected;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -59,7 +60,9 @@ class WikidataPlaceParserTest {
     void readsOsmRelationId() {
         String json = entity("Q10", """
                 {"en":{"language":"en","value":"Lake"}}""", coord("normal", 47.5, -122.2), """
-                ,"P402":[{"mainsnak":{"snaktype":"value","property":"P402","datavalue":{"value":"237385","type":"string"}},"rank":"normal"}]""");
+                ,"P402":[{"mainsnak":{"snaktype":"value","property":"P402","datavalue":{"value":"237385",
+                     "type":"string"}},
+                    "rank":"normal"}]""");
 
         assertThat(((Parsed) parser.parse(json)).place().osmClaims()).containsExactly("r237385");
     }
@@ -102,6 +105,30 @@ class WikidataPlaceParserTest {
         assertThat(output).contains("Q9: ignoring P402 value \"12a\"", "Q9: ignoring P402 value \"0\"",
                 "Q9: ignoring P10689 value \" 7\"", "Q9: ignoring P10689 value \"1234567890123456789\"",
                 "Q9: ignoring P11693 value 7");
+    }
+
+    @Test
+    void placeExternalIds() {
+        String claims = ",\"P3847\":[" + string("P3847", "club-17", "normal") + "],"
+                + "\"P982\":[" + string("P982", AREA, "normal") + "],"
+                + "\"P1004\":[" + string("P1004", VENUE, "normal") + "," + string("P1004", OTHER_VENUE, "normal") + ","
+                + string("P1004", VENUE, "normal") + "]";
+
+        assertThat(parsePlace(claims).externalIds()).containsExactly(new ExternalId("P1004", VENUE),
+                new ExternalId("P1004", OTHER_VENUE), new ExternalId("P982", AREA), new ExternalId("P3847", "club-17"));
+    }
+
+    @Test
+    void malformedMusicBrainzIdIsIgnored(CapturedOutput output) {
+        String claims = ",\"P1004\":[" + string("P1004", "not-a-uuid", "normal") + ","
+                + string("P1004", VENUE.toUpperCase(Locale.ROOT), "normal") + "],"
+                + "\"P982\":[" + string("P982", AREA + "/x", "normal") + "],"
+                + "\"P3847\":[" + string("P3847", "two words", "normal") + "]";
+
+        assertThat(parsePlace(claims).externalIds()).isEmpty();
+        assertThat(output).contains("Q9: ignoring P1004 value \"not-a-uuid\"",
+                "Q9: ignoring P1004 value \"" + VENUE.toUpperCase(Locale.ROOT) + "\"",
+                "Q9: ignoring P982 value \"" + AREA + "/x\"", "Q9: ignoring P3847 value \"two words\"");
     }
 
     @Test
@@ -209,7 +236,9 @@ class WikidataPlaceParserTest {
     void rejectsCoordinateWithoutLatitude() {
         String json = entity("Q23", """
                 {"en":{"language":"en","value":"Half known"}}""", """
-                {"mainsnak":{"snaktype":"value","property":"P625","datavalue":{"value":{"longitude":-122.0,"globe":"http://www.wikidata.org/entity/Q2"},"type":"globecoordinate"}},"rank":"normal"}""", "");
+                {"mainsnak":{"snaktype":"value","property":"P625","datavalue":{"value":{"longitude":-122.0,
+                    "globe":"http://www.wikidata.org/entity/Q2"},"type":"globecoordinate"}},
+                    "rank":"normal"}""", "");
 
         assertThat(parser.parse(json)).isEqualTo(new Rejected("Q23", "invalid coordinates"));
     }
@@ -266,7 +295,9 @@ class WikidataPlaceParserTest {
 
     @Test
     void ignoresNonItemLinkTargets() {
-        String property = "{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P84\",\"datavalue\":{\"value\":{\"entity-type\":\"property\",\"id\":\"P31\"},\"type\":\"wikibase-entityid\"}},\"rank\":\"normal\"}";
+        String property = "{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P84\","
+                + "\"datavalue\":{\"value\":{\"entity-type\":\"property\",\"id\":\"P31\"},"
+                + "\"type\":\"wikibase-entityid\"}},\"rank\":\"normal\"}";
 
         assertThat(parsePlace(",\"P84\":[" + property + "," + item("P84", "Q2", "normal") + "]").links())
                 .containsExactly(new PlaceLink("P84", "Q2"));
@@ -286,19 +317,22 @@ class WikidataPlaceParserTest {
 
     private static String file(String rank, String name) {
         return """
-                {"mainsnak":{"snaktype":"value","property":"P18","datavalue":{"value":"%s","type":"string"}},"rank":"%s"}"""
+                {"mainsnak":{"snaktype":"value","property":"P18","datavalue":{"value":"%s","type":"string"}},
+                    "rank":"%s"}"""
                 .formatted(name, rank);
     }
 
     private static String string(String property, String value, String rank) {
         return """
-                {"mainsnak":{"snaktype":"value","property":"%s","datavalue":{"value":"%s","type":"string"}},"rank":"%s"}"""
+                {"mainsnak":{"snaktype":"value","property":"%s","datavalue":{"value":"%s","type":"string"}},
+                    "rank":"%s"}"""
                 .formatted(property, value, rank);
     }
 
     private static String item(String property, String target, String rank) {
         return """
-                {"mainsnak":{"snaktype":"value","property":"%s","datavalue":{"value":{"entity-type":"item","id":"%s"},"type":"wikibase-entityid"}},"rank":"%s"}"""
+                {"mainsnak":{"snaktype":"value","property":"%s","datavalue":{"value":{"entity-type":"item","id":"%s"},
+                    "type":"wikibase-entityid"}},"rank":"%s"}"""
                 .formatted(property, target, rank);
     }
 
@@ -311,6 +345,10 @@ class WikidataPlaceParserTest {
                 .formatted(qid, labels, claims);
     }
 
+    private static final String VENUE = "a1b2c3d4-0000-4000-8000-00000000000a";
+    private static final String OTHER_VENUE = "a1b2c3d4-0000-4000-8000-00000000000b";
+    private static final String AREA = "c10bfdd1-9c2a-4c1b-8d3b-0f0f0f0f0f0f";
+
     static final String EARTH = "http://www.wikidata.org/entity/Q2";
     static final String MARS = "http://www.wikidata.org/entity/Q111";
 
@@ -320,7 +358,8 @@ class WikidataPlaceParserTest {
 
     static String coord(String rank, double lat, double lon, String globe) {
         return """
-                {"mainsnak":{"snaktype":"value","property":"P625","datavalue":{"value":{"latitude":%s,"longitude":%s,"globe":"%s"},"type":"globecoordinate"}},"rank":"%s"}"""
+                {"mainsnak":{"snaktype":"value","property":"P625","datavalue":{"value":{"latitude":%s,"longitude":%s,
+                    "globe":"%s"},"type":"globecoordinate"}},"rank":"%s"}"""
                 .formatted(lat, lon, globe, rank);
     }
 }

@@ -14,10 +14,12 @@ import org.junit.jupiter.api.Test;
 class QualityChecksTest {
 
     private static final OsmStats NO_OSM = new OsmStats(0, 0, 0);
+    private static final ReasonStats NO_REASONS = new ReasonStats(0, 0, 0, 0, 0, 0, 0);
 
     /** The default allow-list (PD, CC0, CC BY, CC BY-SA, ported versions included). */
     private final LicensePolicy policy = new LicensePolicy(new EnrichProperties(800, List.of(
-            "^pd$", "^cc0$", "^cc-by-\\d+(\\.\\d+)?(-[a-z]{2,})?$", "^cc-by-sa-\\d+(\\.\\d+)?(-[a-z]{2,})?$"), List.of()));
+            "^pd$", "^cc0$", "^cc-by-\\d+(\\.\\d+)?(-[a-z]{2,})?$",
+                    "^cc-by-sa-\\d+(\\.\\d+)?(-[a-z]{2,})?$"), List.of()));
 
     @Test
     void dropPassesOnFirstBuild() {
@@ -101,7 +103,7 @@ class QualityChecksTest {
 
     @Test
     void enrichmentCoverageIsInfoAndReportsShares() {
-        GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 4, 3, 3, 2, 1, 1, NO_OSM);
+        GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 4, 3, 3, 2, 1, 1, NO_OSM, NO_REASONS);
 
         QualityCheckResult result = QualityChecks.enrichmentCoverage(stats);
 
@@ -114,7 +116,7 @@ class QualityChecksTest {
 
     @Test
     void enrichmentCoverageOnEmptyGraph() {
-        GraphStats stats = new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM);
+        GraphStats stats = new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS);
 
         assertThat(QualityChecks.enrichmentCoverage(stats).detail()).isEqualTo(
                 "places: summary=0/0 (n/a) image=0/0 (n/a); topics: summary=0/0 (n/a) image=0/0 (n/a)");
@@ -122,7 +124,8 @@ class QualityChecksTest {
 
     @Test
     void osmCoverageReportsShares() {
-        GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, new OsmStats(4, 3, 1));
+        GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, new OsmStats(4, 3, 1),
+                NO_REASONS);
 
         QualityCheckResult result = QualityChecks.osmCoverage(stats);
 
@@ -134,11 +137,38 @@ class QualityChecksTest {
 
     @Test
     void osmCoverageOnEmptyGraph() {
-        GraphStats stats = new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM);
+        GraphStats stats = new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS);
 
         QualityCheckResult result = QualityChecks.osmCoverage(stats);
 
         assertThat(result.passed()).isTrue();
         assertThat(result.detail()).isEqualTo("places: link=0/0 (n/a) outline=0/0 (n/a) visit_info=0/0 (n/a)");
+    }
+
+    @Test
+    void reasonsCoverageReportsShares() {
+        GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM,
+                new ReasonStats(3, 2, 4, 1, 3, 6, 5));
+
+        QualityCheckResult result = QualityChecks.reasonsCoverage(stats);
+
+        assertThat(result.name()).isEqualTo("reasons_coverage");
+        assertThat(result.severity()).isEqualTo(Severity.INFO);
+        assertThat(result.passed()).isTrue();
+        assertThat(result.detail()).isEqualTo(
+                "places: moments=3/8 (37.5%) hook=5/8 (62.5%) (music=2, history=3) books=4/8 (50.0%);"
+                        + " topics: books=1/4 (25.0%); stories left out: unapproved=6 stale=5");
+    }
+
+    @Test
+    void reasonsCoverageOnEmptyGraph() {
+        GraphStats stats = new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS);
+
+        QualityCheckResult result = QualityChecks.reasonsCoverage(stats);
+
+        assertThat(result.passed()).isTrue();
+        assertThat(result.detail()).isEqualTo(
+                "places: moments=0/0 (n/a) hook=0/0 (n/a) (music=0, history=0) books=0/0 (n/a);"
+                        + " topics: books=0/0 (n/a); stories left out: unapproved=0 stale=0");
     }
 }

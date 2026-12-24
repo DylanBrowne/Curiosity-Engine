@@ -49,11 +49,26 @@ public final class FakeSparql {
         String rows = qids.stream()
                 .map(q -> "{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/" + q + "\"}"
                         + (revisions.containsKey(q)
-                                ? ",\"rev\":{\"type\":\"literal\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\","
+                                ? ",\"rev\":{\"type\":\"literal\","
+                                        + "\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\","
                                         + "\"value\":\"" + revisions.get(q) + "\"}"
                                 : "")
                         + "}")
                 .collect(Collectors.joining(","));
         return "{\"head\":{\"vars\":[\"item\",\"rev\"]},\"results\":{\"bindings\":[" + rows + "]}}";
+    }
+
+    /** One row of the answer to an artist query; {@code died} can be null. */
+    public static String artistRow(String qid, String mbid, String sitelinks, String died) {
+        String diedBinding = died == null ? "" : ",\"died\":{\"type\":\"literal\",\"value\":\"" + died + "\"}";
+        return "{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/" + qid + "\"},"
+                + "\"mbid\":{\"type\":\"literal\",\"value\":\"" + mbid + "\"},"
+                + "\"sitelinks\":{\"type\":\"literal\",\"value\":\"" + sitelinks + "\"}" + diedBinding + "}";
+    }
+
+    /** The answer to an artist query. */
+    public static String artistRows(String... rows) {
+        return "{\"head\":{\"vars\":[\"item\",\"mbid\",\"sitelinks\",\"died\"]},\"results\":{\"bindings\":["
+                + String.join(",", rows) + "]}}";
     }
 }

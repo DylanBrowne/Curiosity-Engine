@@ -2,3 +2,5 @@
 gradlew text eol=lf
 *.sh text eol=lf
 *.bat text eol=crlf
+# The instructions that were compared, byte for byte (ADR 0007): CRLF would change them.
+pipeline/src/main/resources/story/*.txt text eol=lf
