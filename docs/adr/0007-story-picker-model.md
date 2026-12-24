@@ -53,9 +53,18 @@ tuning, and found **12 good. The gate asks for 16, so `approved-picker` stays em
 
 - 12 of 20 fits a true rate from about 36% to 81%. The labels had said 77%: following the written rule and making a person
   want to go are not the same thing.
-- Six of the eight rejected picks belong to businesses or commercial buildings: a bookshop, a restaurant, a shopping mall,
-  an office tower, a children's museum and a stadium. Only one of the twelve good ones does. This was seen after the
-  fact in 20 picks, so it is an idea to test on new picks, not a result.
+- Five of the eight rejected picks belong to a business or a sports venue: a bookshop, a restaurant, a shopping mall, an
+  office tower and a stadium. Only one of the twelve good ones does, a bar with live music. This was seen after the fact
+  in 20 picks, so it is an idea to test on new picks, not a result.
+
+**One second try, agreed with Dylan before it was made.** Shops, restaurants and bars, hotels, offices and companies, and
+sports venues join the types that get no history sentence (`not-a-destination`). They were chosen by the names of the
+types, before any new sentence was read. Museums, theatres, music venues and markets stay in, and so does any place with
+one other type. 639 of the 779 sentences remain. The cost: landmarks that Wikidata types only as a skyscraper or a
+stadium, such as Smith Tower, get none.
+
+Dylan then reads 20 new random picks, and again at least 16 must be good. If they are not, M3c ships without history
+sentences. There is no third try, because trying until a sample passes would prove nothing.
 
 ## Consequences
 

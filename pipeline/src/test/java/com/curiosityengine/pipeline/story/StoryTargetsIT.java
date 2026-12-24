@@ -45,8 +45,8 @@ class StoryTargetsIT extends PostgresTestBase {
 
     @Test
     void defaultListIsBound() {
-        assertThat(props.notADestination()).containsExactly("Q14350", "Q43229", "Q163740", "Q192611",
-                "Q104146934", "Q7972581", "Q398141", "Q15726209", "Q180958");
+        assertThat(props.notADestination()).startsWith("Q14350", "Q43229", "Q163740", "Q192611",
+                "Q104146934", "Q7972581", "Q398141", "Q15726209", "Q180958").hasSize(83).doesNotHaveDuplicates();
         assertThat(props.maxAttempts()).isEqualTo(2);
     }
 
@@ -57,6 +57,19 @@ class StoryTargetsIT extends PostgresTestBase {
         place("Q3", "Q33506");
 
         assertThat(targets.all()).extracting(StoryTarget::qid).containsExactly("Q3");
+    }
+
+    /** The sentences picked for businesses were mostly no reason to go there (ADR 0007). */
+    @Test
+    void businessesAreLeftOut() {
+        place("Q1", "Q11707"); // restaurant
+        place("Q2", "Q11315", "Q1021645"); // shopping center and office building
+        place("Q3", "Q483110"); // stadium
+        place("Q4", "Q33506"); // museum
+        place("Q5", "Q132510"); // market
+        place("Q6", "Q187456", "Q8719053"); // bar and music venue
+
+        assertThat(targets.all()).extracting(StoryTarget::qid).containsExactly("Q4", "Q5", "Q6");
     }
 
     /** An aquarium or a zoo is often a nonprofit organization too. */

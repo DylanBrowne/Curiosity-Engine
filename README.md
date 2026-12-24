@@ -254,8 +254,9 @@ book's page. Descriptions and covers are never requested. See
 model, Claude Haiku, chooses the sentence or says that there is none. It never writes text of its own for the app: a hook is
 the sentence as Wikipedia has it, stored with a link to its article under Wikipedia's license, CC BY-SA 4.0.
 
-It asks about every current place with a summary, except places whose every Wikidata type is on a list of things nobody
-visits, such as radio stations and voting districts (`not-a-destination`). It needs an `enrich` first.
+It asks about every current place with a summary, except places whose every Wikidata type is on a list
+(`not-a-destination`): things nobody visits, such as radio stations and voting districts, and businesses and sports venues,
+whose sentences were mostly no reason to go. It needs an `enrich` first.
 
 **A run costs money,** so the job only runs if you name the model. The first full run, on 2026-12-23,
 asked about 3,284 places in 84 minutes, found 779 hooks and cost about $0.73 (an estimate from the measured token counts
@@ -502,7 +503,7 @@ M3c live runs (2026-12-23, Puget Sound):
 | `enrich-music` after the fix | 4 min 37 s. All 63 venues and 58 releases answered, 0 skipped. |
 | Unchanged re-run | 5 min 22 s. The same 121 requests, 0 new raw rows and 0 staged changes. |
 | `enrich-books` | 2 min 33 s. 153 lists of works stored. An unchanged re-run took as long and changed 0 staged rows. |
-| `pick-stories` | 84 min. 3,284 places asked, 779 history sentences, 0 rejected, 0 skipped, about $0.73. The re-run took 2 s and asked nothing. |
+| `pick-stories` | 84 min. 3,284 places asked, 779 history sentences, 0 rejected, 0 skipped, about $0.73. The re-run took 2 s and asked nothing. Without businesses and sports venues, 639 sentences remain. |
 | `build-graph` | 9 s. All blocking checks passed. |
 
 - **Music:** 121 moments at 58 places, with 97 `recorded_here` edges to artists. Each of the 58 has a main hook.
