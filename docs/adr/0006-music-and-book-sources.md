@@ -22,7 +22,7 @@ sorting the fields. Without that, every run would store every venue again.
 
 | | Option | Trade-off |
 |---|---|---|
-| **A (chosen)** | Fetch everything, compare content | About 130 MusicBrainz and 140 Open Library requests per run, a few minutes each. Simple. |
+| **A (chosen)** | Fetch everything, compare content | About 130 MusicBrainz and 140 Open Library requests per run, a few minutes each, or half an hour and more for MusicBrainz when it is busy. Simple. |
 | B | Full database dumps | No request limits, but gigabytes to load for a few hundred records. Worth it at many regions. |
 | C | Skip records fetched recently | Fewer requests, but adds an age rule that decides what is stale. |
 
