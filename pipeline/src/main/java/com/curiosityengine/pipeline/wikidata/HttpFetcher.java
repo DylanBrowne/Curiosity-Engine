@@ -29,8 +29,9 @@ import org.springframework.stereotype.Component;
  *   <li>Every request waits until at least {@code minDelayMs} has passed since the previous one.
  *   <li>429 (rate limited), 503 (unavailable), and I/O errors (including timeouts) are retried up to
  *       {@code maxAttempts} total, with an exponential backoff. If the server sends a longer
- *       {@code Retry-After}, we wait that long (capped at {@value #MAX_RETRY_AFTER_SECONDS}s). A
- *       shorter one changes nothing: a busy server can send "1" for minutes.
+ *       {@code Retry-After} in seconds, we wait that long (capped at
+ *       {@value #MAX_RETRY_AFTER_SECONDS}s). A shorter one changes nothing, because a busy server can
+ *       send "1" for minutes. A date in that header is ignored.
  *   <li>Any other non-2xx status fails immediately: retrying a 404 or 400 cannot succeed.
  * </ul>
  */
