@@ -1,10 +1,10 @@
 package com.curiosityengine.pipeline.music;
 
 import com.curiosityengine.pipeline.enrich.EnrichResult;
+import com.curiosityengine.pipeline.enrich.GuardedRun;
 import com.curiosityengine.pipeline.graph.DropGuard;
 import com.curiosityengine.pipeline.graph.DropGuard.DropCheck;
 import com.curiosityengine.pipeline.graph.QualityCheckRepository;
-import com.curiosityengine.pipeline.graph.QualityCheckResult;
 import com.curiosityengine.pipeline.ingest.NeighborResult;
 import com.curiosityengine.pipeline.ingest.TopicStager;
 import com.curiosityengine.pipeline.music.VenueRecord.ReleaseLink;
@@ -14,7 +14,7 @@ import com.curiosityengine.pipeline.raw.RawJsonStore.Table;
 import com.curiosityengine.pipeline.region.Region;
 import com.curiosityengine.pipeline.region.RegionCatalog;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
-import com.curiosityengine.pipeline.run.RunCounts;
+import com.curiosityengine.pipeline.run.RunCounter;
 import com.curiosityengine.pipeline.wikidata.ArtistItem;
 import com.curiosityengine.pipeline.wikidata.UpstreamException;
 import com.curiosityengine.pipeline.wikidata.WikidataClient;
@@ -109,8 +109,8 @@ public class EnrichMusicJob {
     public EnrichResult run(String regionCode, boolean acceptDrop) {
         Region region = regions.get(regionCode);
         long runId = runs.start(JOB_NAME, region.code());
-        Counter counter = new Counter();
-        String guardMessage = null; // set once the drop guard has stopped the run
+        GuardedRun run = new GuardedRun(runId, runs, qualityChecks, log);
+        RunCounter counter = new RunCounter();
         try {
             LocalDate today = LocalDate.now(ZoneOffset.UTC);
             SortedMap<String, List<String>> places = staging.venues(region.code());
@@ -142,23 +142,13 @@ public class EnrichMusicJob {
 
             DropCheck drop = new DropCheck(DropGuard.MUSIC_PLACE_COUNT_DROP,
                     staging.placesWithMoments(region.code()), moments.size());
-            QualityCheckResult check = DropGuard.check(drop, acceptDrop);
-            if (!check.passed()) {
-                guardMessage = DropGuard.failureMessage(List.of(drop));
-            }
-            qualityChecks.saveAll(runId, List.of(check));
-            if (guardMessage != null) {
-                RunCounts counts = counter.snapshot();
-                runs.fail(runId, counts, guardMessage);
-                log.error("Run {} stopped by the drop guard, staging left unchanged: {}. It found {}", runId,
-                        guardMessage,
-                                summary(moments, "artists with a Wikidata item: " + artistItems.size(),
-                                        venues, releases));
-                return new EnrichResult(runId, false, List.of(check), counts);
+            if (!run.passesGuard(List.of(drop), acceptDrop)) {
+                return run.blocked(counter.snapshot(),
+                        summary(moments, "artists with a Wikidata item: " + artistItems.size(), venues, releases));
             }
 
             NeighborResult staged = topics.stage(artistItems, runId);
-            counter.add(staged);
+            addArtists(staged, counter);
             if (staged.rejected() + staged.skipped() > 0) {
                 log.warn("Run {}: of {} artists with a Wikidata item, {} rejected, {} missing. Their moments stay,"
                         + " without a link", runId, artistItems.size(), staged.rejected(), staged.skipped());
@@ -166,23 +156,18 @@ public class EnrichMusicJob {
             // Not topicsStaged, which leaves out the artists whose topic was already there.
             int linked = artistItems.size() - staged.rejected() - staged.skipped();
             counter.enriched = staging.replace(region.code(), moments, artistQids, closingDates(places, venues), runId);
-            RunCounts counts = counter.snapshot();
-            runs.succeed(runId, counts);
-            log.info("Run {} succeeded: {}. {}", runId, counts,
+            return run.succeeded(counter.snapshot(),
                     summary(moments, "artists linked: " + linked, venues, releases));
-            return new EnrichResult(runId, true, List.of(check), counts);
         } catch (RuntimeException e) {
-            try {
-                // If the guard stopped the run, its verdict stays first: recording it is what failed.
-                String message = guardMessage == null ? e.toString() : guardMessage + "; then " + e;
-                runs.fail(runId, counter.snapshot(), message);
-            } catch (RuntimeException recordingFailed) {
-                // Often the same outage (database down). Keep the real cause on top.
-                e.addSuppressed(recordingFailed);
-            }
-            log.error("Run {} failed after {}", runId, counter.snapshot(), e);
-            throw e;
+            throw run.failed(e, counter.snapshot());
         }
+    }
+
+    /** Leaves out the artists fetched and not found, because those two counts are about MusicBrainz. */
+    private static void addArtists(NeighborResult artists, RunCounter counter) {
+        counter.rawInserted += artists.rawInserted();
+        counter.rejected += artists.rejected();
+        counter.topicsStaged += artists.topicsStaged();
     }
 
     /**
@@ -191,7 +176,7 @@ public class EnrichMusicJob {
      *
      * @throws IllegalStateException as soon as more than {@value #MAX_SKIPPED_PERCENT}% are skipped
      */
-    private <T> Records<T> fetch(RecordType<T> type, SortedSet<String> ids, long runId, Counter counter) {
+    private <T> Records<T> fetch(RecordType<T> type, SortedSet<String> ids, long runId, RunCounter counter) {
         int skipped = 0;
         Set<String> gone = new TreeSet<>();
         for (String id : ids) {
@@ -312,28 +297,6 @@ public class EnrichMusicJob {
         /** The usable records among these, in the order of the IDs. */
         List<T> of(List<String> ids) {
             return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
-        }
-    }
-
-    /** Mutable tally for one run; snapshots are immutable {@link RunCounts}. */
-    private static final class Counter {
-        int discovered;
-        int fetched;
-        int rawInserted;
-        int rejected;
-        int skipped;
-        int topicsStaged;
-        int enriched;
-
-        /** Leaves out the artists fetched and not found, because those two counts are about MusicBrainz. */
-        void add(NeighborResult artists) {
-            rawInserted += artists.rawInserted();
-            rejected += artists.rejected();
-            topicsStaged += artists.topicsStaged();
-        }
-
-        RunCounts snapshot() {
-            return new RunCounts(discovered, fetched, rawInserted, 0, rejected, skipped, 0, topicsStaged, enriched);
         }
     }
 }
