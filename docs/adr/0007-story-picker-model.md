@@ -1,6 +1,7 @@
 # ADR 0007: Claude Haiku picks the history sentence, although it missed the bar
 
-- Status: Accepted by Dylan, 2026-12-23
+- Status: Accepted by Dylan, 2026-12-23. **Outcome the same day: the picks missed the check on real places twice, so no history
+  sentence is published.**
 - Date: 2026-12-23
 - Spec: `docs/superpowers/specs/2026-12-23-m3c-reasons-to-go-design.md`, section 5
 
@@ -63,8 +64,13 @@ types, before any new sentence was read. Museums, theatres, music venues and mar
 one other type. 639 of the 779 sentences remain. The cost: landmarks that Wikidata types only as a skyscraper or a
 stadium, such as Smith Tower, get none.
 
-Dylan then reads 20 new random picks, and again at least 16 must be good. If they are not, M3c ships without history
-sentences. There is no third try, because trying until a sample passes would prove nothing.
+Dylan then read 20 new random picks, and again at least 16 had to be good. **14 were, so M3c ships without history
+sentences.** There is no third try, because trying until a sample passes would prove nothing. 14 of 20 fits a true rate from
+about 46% to 88%: the rule may have helped, but 20 picks can't show it.
+
+**What stays:** the job, its stored answers and the gate, all tested and off by default. Another picker, for example a larger
+model or instructions written from Dylan's 40 answers, needs a new prompt version or model name, new picks to read and its own
+decision. The 40 places already read can't be used to judge it.
 
 ## Consequences
 

@@ -3,6 +3,7 @@
 - Status: Approved by Dylan, 2026-12-23, including the `none-named` license label for Open Library (section 8).
   Four details were corrected the same day while planning, after checking them live. They are marked **(corrected)**.
   One more was corrected during the build, marked **(corrected in Task 3)**: how a release names its artist.
+  **Built and live, 2026-12-23:** music moments and books. History hooks are built but not published (section 5, step 7).
 - Date: 2026-12-23
 - Builds on: `docs/superpowers/specs/2026-12-22-m3-enrichment-design.md` (M3) and
   `docs/superpowers/specs/2026-12-22-m3b-osm-design.md` (M3b)
@@ -292,7 +293,8 @@ answer none.
 7. **Nothing goes live until Dylan approves it (my call).** A config value names the approved model and prompt version.
    `build-graph` copies only hooks that match it, and it starts empty. Dylan sets it if at least 16 of the 20 are good.
    A new model or prompt version is therefore unapproved until reviewed. A new region does not reset it.
-   **Outcome (2026-12-23): 12 of 20 were good, so nothing is approved.** See ADR 0007.
+   **Outcome (2026-12-23): 12 of 20 were good, then 14 of 20 new ones after businesses were left out, so nothing is
+   approved.** See ADR 0007.
 
 If no candidate clears the bar, no history hooks ship, and we decide again with the numbers in hand. The keyword rule
 is held to the same bar; its exact definition is in the appendix. The comparison is a throwaway script. Only the winner is built into the pipeline, behind one

@@ -26,7 +26,8 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
 - An `enrich-books` job adds a few books from Open Library: books about a town or county, and books by the
   people that places link to.
 - A `pick-stories` job lets a language model, Claude Haiku, pick the one sentence of a place's Wikipedia summary that
-  makes it worth a visit. Its picks are shown only after a person has approved a sample, which has not happened yet.
+  makes it worth a visit. **Off for now:** its picks are shown only once a person finds 16 of 20 good, and two samples had
+  12 and 14.
 - An `enrich-osm` job links places to OpenStreetMap by ID for outlines, opening hours, website, address
   and wheelchair access, and reports where OpenStreetMap and Wikidata disagree. That data stays in its
   own tables because of its license.
@@ -508,8 +509,8 @@ M3c live runs (2026-12-23, Puget Sound):
 
 - **Music:** 121 moments at 58 places, with 97 `recorded_here` edges to artists. Each of the 58 has a main hook.
 - **Books:** 346 books for 58 places and 68 people.
-- **History sentences: none is published.** Dylan read 20 random ones and found 12 good, and the check asks for 16. See
-  [ADR 0007](docs/adr/0007-story-picker-model.md).
+- **History sentences: none is published.** Dylan read 20 random ones and found 12 good. After businesses and sports venues
+  were left out, 14 of 20 new ones were good. The check asks for 16. See [ADR 0007](docs/adr/0007-story-picker-model.md).
 
 Inspect the results:
 
@@ -664,8 +665,8 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   next, its old moments show again until MusicBrainz answers.
 - **A small region has no room for a skipped venue.** With three or fewer venues, one skipped venue is more
   than 25% and ends the run. The same holds for releases.
-- **No history sentence is published yet.** In a sample of 20 picks 12 were good, and at least 16 are needed (ADR 0007). Only
-  the places with a music moment have a main hook.
+- **No history sentence is published.** In two samples of 20 picks 12 and 14 were good, and 16 are needed (ADR 0007). So only
+  the 58 places with a music moment have a main hook.
 - **A place that has closed can still show its main hook,** the Kingdome for example. `curated.venue_end` holds the closing
   date where MusicBrainz has one, so a page must show both.
 - **A book subject is a loose match.** A town's list can hold novels set there and census reports.
