@@ -16,6 +16,7 @@ import com.curiosityengine.pipeline.graph.StagingFixtures;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
+import com.curiosityengine.pipeline.support.RunEndings;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -524,6 +525,21 @@ class PickStoriesJobIT extends PostgresTestBase {
         assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("error_message",
                 "story_hook_count_drop: 7 of 10 (70%) < 80%; then " + blip);
         assertThat(stagedRows()).isEqualTo(before);
+    }
+
+    @Test
+    void logsHowEachRunEnded(CapturedOutput output) {
+        stageTenHooksAndLoseThreePlaces();
+        Object succeeded = latestRun().get("id");
+
+        long stopped = job.run(false).runId();
+
+        assertThat(RunEndings.of(PickStoriesJob.class, output)).containsExactly(
+                "INFO Run " + succeeded + " succeeded: " + new RunCounts(10, 10, 10, 0, 0, 0, 0, 0, 10)
+                        + ". stored answers: 0; asked: 10; hooks: 10; none: 0; rejected: 0; skipped: 0",
+                "ERROR Run " + stopped + " stopped by the drop guard, staging left unchanged: "
+                        + "story_hook_count_drop: 7 of 10 (70%) < 80%"
+                        + ". It found stored answers: 7; asked: 0; hooks: 7; none: 0; rejected: 0; skipped: 0");
     }
 
     // --- helpers ---------------------------------------------------------------------------------

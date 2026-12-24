@@ -411,6 +411,25 @@ class PipelineCommandIT extends PostgresTestBase {
         assertThat(errText()).contains("enrich-books --region=<code> [--accept-drop]");
     }
 
+    /** With several things wrong, the form of the command is reported first, then the region, then its settings. */
+    @Test
+    void onlyTheFirstOfSeveralBadArgumentsIsReported() {
+        List<List<String>> badForm = List.of(
+                List.of("enrich-music", "--region=nowhere", "--accept-drop=yes"),
+                List.of("enrich-books", "--region=nowhere", "--force"),
+                List.of("enrich-books", "--region=it-cli", "--accept-drop=yes"),
+                List.of("enrich-osm", "--region=it-cli", "--accept-drop=yes"));
+        for (List<String> arguments : badForm) {
+            err.reset();
+            PipelineCommand command = command();
+
+            command.run(new DefaultApplicationArguments(arguments.toArray(String[]::new)));
+
+            assertThat(command.getExitCode()).as("%s", arguments).isEqualTo(2);
+            assertThat(errText().lines()).as("%s", arguments).singleElement().asString().startsWith("Usage: ");
+        }
+    }
+
     @Test
     void enrichBlockedExitsOne() {
         EnrichJob stub = Mockito.mock(EnrichJob.class);
