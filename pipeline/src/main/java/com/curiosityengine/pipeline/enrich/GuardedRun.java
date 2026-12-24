@@ -6,6 +6,7 @@ import com.curiosityengine.pipeline.graph.QualityCheckRepository;
 import com.curiosityengine.pipeline.graph.QualityCheckResult;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.run.RunCounts;
+import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
 
@@ -55,8 +56,16 @@ public final class GuardedRun {
      * @return whether the job may write staging. If not, it must end with {@link #blocked}.
      */
     public boolean passesGuard(List<DropCheck> drops, boolean acceptDrop) {
-        checks = drops.stream().map(drop -> DropGuard.check(drop, acceptDrop)).toList();
-        List<DropCheck> failed = drops.stream().filter(drop -> !DropGuard.check(drop, acceptDrop).passed()).toList();
+        List<QualityCheckResult> results = new ArrayList<>();
+        List<DropCheck> failed = new ArrayList<>();
+        for (DropCheck drop : drops) {
+            QualityCheckResult result = DropGuard.check(drop, acceptDrop);
+            results.add(result);
+            if (!result.passed()) {
+                failed.add(drop);
+            }
+        }
+        checks = results;
         // Before saving: if that fails, the verdict still gets into the run log.
         if (!failed.isEmpty()) {
             verdict = DropGuard.failureMessage(failed);
@@ -65,26 +74,42 @@ public final class GuardedRun {
         return verdict == null;
     }
 
-    /** Ends a run that the guard stopped: FAILED, with the failed checks as its error message. */
+    /**
+     * Ends a run that the guard stopped: FAILED, with the failed checks as its error message.
+     *
+     * @throws IllegalStateException if the guard has not stopped it, which is a mistake in the job
+     */
     public EnrichResult blocked(RunCounts counts) {
         return blocked(counts, "");
     }
 
     /** @param summary what the run found, for the log only */
     public EnrichResult blocked(RunCounts counts, String summary) {
+        if (verdict == null) {
+            throw new IllegalStateException("the drop guard has not stopped this run");
+        }
         runs.fail(runId, counts, verdict);
         log.error("Run {} stopped by the drop guard, staging left unchanged: {}{}", runId, verdict,
                 summary.isEmpty() ? "" : ". It found " + summary);
         return new EnrichResult(runId, false, checks, counts);
     }
 
-    /** Ends a run that has written staging. */
+    /**
+     * Ends a run that has written staging.
+     *
+     * @throws IllegalStateException if the guard was not asked or had stopped the run, which is a mistake in the job.
+     *                               That is too late for staging, but the run does not pass for a good one.
+     */
     public EnrichResult succeeded(RunCounts counts) {
         return succeeded(counts, "");
     }
 
     /** @param summary what the run did, for the log only */
     public EnrichResult succeeded(RunCounts counts, String summary) {
+        if (checks.isEmpty() || verdict != null) {
+            throw new IllegalStateException("staging was written, but the drop guard "
+                    + (verdict == null ? "was not asked" : "had stopped the run"));
+        }
         runs.succeed(runId, counts);
         log.info("Run {} succeeded: {}{}", runId, counts, summary.isEmpty() ? "" : ". " + summary);
         return new EnrichResult(runId, true, checks, counts);

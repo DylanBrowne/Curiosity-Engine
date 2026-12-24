@@ -77,7 +77,7 @@ class GuardedRunTest {
         assertThat(result.written()).isFalse();
         assertThat(result.checks()).extracting(QualityCheckResult::name).containsExactly("lost", "kept", "gone");
         assertThat(result.counts()).isEqualTo(COUNTS);
-        assertThat(output.getOut().lines()).singleElement().asString().contains("ERROR")
+        assertThat(linesOf(output)).singleElement().asString().contains("ERROR")
                 .endsWith("Run 9 stopped by the drop guard, staging left unchanged: " + verdict);
     }
 
@@ -87,7 +87,7 @@ class GuardedRunTest {
 
         run.blocked(COUNTS, "things: 7");
 
-        assertThat(output.getOut().lines()).singleElement().asString().endsWith(
+        assertThat(linesOf(output)).singleElement().asString().endsWith(
                 "staging left unchanged: lost: 7 of 10 (70%) < 80%. It found things: 7");
     }
 
@@ -100,16 +100,40 @@ class GuardedRunTest {
         verify(runs).succeed(9L, COUNTS);
         verifyNoMoreInteractions(runs);
         assertThat(result).isEqualTo(new EnrichResult(9L, true, List.of(KEPT_RESULT), COUNTS));
-        assertThat(output.getOut().lines()).singleElement().asString().contains("INFO")
+        assertThat(linesOf(output)).singleElement().asString().contains("INFO")
                 .endsWith("Run 9 succeeded: " + COUNTS);
     }
 
     @Test
     void successLogsWhatItDid(CapturedOutput output) {
+        run.passesGuard(List.of(KEPT), false);
+
         run.succeeded(COUNTS, "things: 8");
 
-        assertThat(output.getOut().lines()).singleElement().asString()
+        assertThat(linesOf(output)).singleElement().asString()
                 .endsWith("Run 9 succeeded: " + COUNTS + ". things: 8");
+    }
+
+    /** What a job that forgot the guard, or did not listen to it, must run into. */
+    @Test
+    void successNeedsAPassedGuard() {
+        assertThatThrownBy(() -> run.succeeded(COUNTS)).isInstanceOf(IllegalStateException.class)
+                .hasMessage("staging was written, but the drop guard was not asked");
+
+        run.passesGuard(List.of(LOST), false);
+
+        assertThatThrownBy(() -> run.succeeded(COUNTS)).isInstanceOf(IllegalStateException.class)
+                .hasMessage("staging was written, but the drop guard had stopped the run");
+        verifyNoInteractions(runs);
+    }
+
+    @Test
+    void blockedNeedsAFailedCheck() {
+        run.passesGuard(List.of(KEPT), false);
+
+        assertThatThrownBy(() -> run.blocked(COUNTS)).isInstanceOf(IllegalStateException.class)
+                .hasMessage("the drop guard has not stopped this run");
+        verifyNoInteractions(runs);
     }
 
     @Test
@@ -154,5 +178,10 @@ class GuardedRunTest {
         assertThat(run.failed(first, COUNTS)).isSameAs(first).hasSuppressedException(second);
 
         assertThat(output).contains("Run 9 failed after " + COUNTS).doesNotContain("stopped by the drop guard");
+    }
+
+    /** Only the lines about this run, in case something else in the test process logs. */
+    private static List<String> linesOf(CapturedOutput output) {
+        return output.getOut().lines().filter(line -> line.contains("Run 9 ")).toList();
     }
 }
