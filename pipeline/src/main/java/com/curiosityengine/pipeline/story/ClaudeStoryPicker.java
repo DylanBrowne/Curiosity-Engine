@@ -101,7 +101,9 @@ class ClaudeStoryPicker implements StoryPicker {
                 throw new NoAnswerException("the Claude API answered " + status + ": " + e.getMessage(), e);
             }
             throw cannotWork(e);
-        } catch (AnthropicException e) { // what is left is about the credential
+        // What is left is about the credential. The SDK throws IllegalArgumentException for one with a line break or a
+        // non-ASCII character; its message names the header and the position, not the value.
+        } catch (AnthropicException | IllegalArgumentException e) {
             throw new IllegalStateException("could not sign in to the Claude API; " + CREDENTIAL_FIX + ": "
                     + e.getMessage(), e);
         }

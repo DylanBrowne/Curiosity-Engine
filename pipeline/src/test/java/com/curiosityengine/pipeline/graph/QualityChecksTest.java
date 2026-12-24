@@ -18,7 +18,8 @@ class QualityChecksTest {
 
     /** The default allow-list (PD, CC0, CC BY, CC BY-SA, ported versions included). */
     private final LicensePolicy policy = new LicensePolicy(new EnrichProperties(800, List.of(
-            "^pd$", "^cc0$", "^cc-by-\\d+(\\.\\d+)?(-[a-z]{2,})?$", "^cc-by-sa-\\d+(\\.\\d+)?(-[a-z]{2,})?$"), List.of()));
+            "^pd$", "^cc0$", "^cc-by-\\d+(\\.\\d+)?(-[a-z]{2,})?$",
+                    "^cc-by-sa-\\d+(\\.\\d+)?(-[a-z]{2,})?$"), List.of()));
 
     @Test
     void dropPassesOnFirstBuild() {
@@ -146,7 +147,8 @@ class QualityChecksTest {
 
     @Test
     void reasonsCoverageReportsShares() {
-        GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, new ReasonStats(3, 2, 4, 1, 3, 6, 5));
+        GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM,
+                new ReasonStats(3, 2, 4, 1, 3, 6, 5));
 
         QualityCheckResult result = QualityChecks.reasonsCoverage(stats);
 

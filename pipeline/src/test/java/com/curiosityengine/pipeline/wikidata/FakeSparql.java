@@ -49,7 +49,8 @@ public final class FakeSparql {
         String rows = qids.stream()
                 .map(q -> "{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/" + q + "\"}"
                         + (revisions.containsKey(q)
-                                ? ",\"rev\":{\"type\":\"literal\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\","
+                                ? ",\"rev\":{\"type\":\"literal\","
+                                        + "\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\","
                                         + "\"value\":\"" + revisions.get(q) + "\"}"
                                 : "")
                         + "}")

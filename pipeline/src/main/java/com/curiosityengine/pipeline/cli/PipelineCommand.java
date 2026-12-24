@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
  * The single command-line entry point: {@code ingest --region=<code>},
  * {@code enrich-music --region=<code> [--accept-drop]},
  * {@code enrich-books --region=<code> [--accept-drop]}, {@code enrich [--accept-drop]},
- * {@code pick-stories [--accept-drop]},
+ * {@code pick-stories --curiosity.stories.model=<model> [--accept-drop]},
  * {@code enrich-osm --region=<code> [--accept-drop]} and {@code build-graph [--accept-drop]}, listed in
  * the order they are run. It routes on the one non-option argument, so adding a command means adding a
  * case to {@link #run}.
@@ -46,7 +46,7 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
     static final int BAD_ARGUMENTS = 2;
     private static final String USAGE = "Usage: ingest --region=<code> "
             + "| enrich-music --region=<code> [--accept-drop] | enrich-books --region=<code> [--accept-drop] "
-            + "| enrich [--accept-drop] | pick-stories [--accept-drop] "
+            + "| enrich [--accept-drop] | pick-stories --curiosity.stories.model=<model> [--accept-drop] "
             + "| enrich-osm --region=<code> [--accept-drop] | build-graph [--accept-drop]";
 
     private final IngestRegionJob ingestJob;

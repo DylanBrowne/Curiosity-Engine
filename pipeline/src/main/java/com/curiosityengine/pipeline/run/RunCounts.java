@@ -23,8 +23,8 @@ package com.curiosityengine.pipeline.run;
  * @param rejected       ingest and enrich: rejections recorded in this run, including items still invalid from
  *                       earlier runs (re-derivation re-records persistent rejections every run; see
  *                       {@code ops.rejected_record}). Enrich-osm: links held back as doubtful. Enrich-music: artists
- *                       whose Wikidata item was rejected as a topic. Pick-stories: stored answers for the current places
- *                       that are no use, from this run or earlier ones
+ *                       whose Wikidata item was rejected as a topic. Pick-stories: stored answers for the current
+ *                       places that are no use, from this run or earlier ones
  * @param skipped        ingest: QIDs the source reported as missing or redirected. Enrich: distinct titles
  *                       missing from the Wikipedia revision check. Enrich-osm: OpenStreetMap IDs claimed by
  *                       Wikidata but not found in the snapshot, counted once per place. Enrich-music: venues and

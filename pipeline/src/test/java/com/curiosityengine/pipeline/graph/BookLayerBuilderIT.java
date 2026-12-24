@@ -81,6 +81,7 @@ class BookLayerBuilderIT extends PostgresTestBase {
 
         rebuild();
 
+        assertThat(rows("select kind from curated.item where qid = 'Q3'")).containsExactly("topic");
         assertThat(rows("select work_key from curated.book")).containsExactly("OL5W");
         assertThat(links()).containsExactly("Q1|OL5W|about_place|2");
     }

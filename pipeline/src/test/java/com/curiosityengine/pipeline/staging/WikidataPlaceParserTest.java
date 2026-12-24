@@ -60,7 +60,9 @@ class WikidataPlaceParserTest {
     void readsOsmRelationId() {
         String json = entity("Q10", """
                 {"en":{"language":"en","value":"Lake"}}""", coord("normal", 47.5, -122.2), """
-                ,"P402":[{"mainsnak":{"snaktype":"value","property":"P402","datavalue":{"value":"237385","type":"string"}},"rank":"normal"}]""");
+                ,"P402":[{"mainsnak":{"snaktype":"value","property":"P402","datavalue":{"value":"237385",
+                     "type":"string"}},
+                    "rank":"normal"}]""");
 
         assertThat(((Parsed) parser.parse(json)).place().osmClaims()).containsExactly("r237385");
     }
@@ -234,7 +236,9 @@ class WikidataPlaceParserTest {
     void rejectsCoordinateWithoutLatitude() {
         String json = entity("Q23", """
                 {"en":{"language":"en","value":"Half known"}}""", """
-                {"mainsnak":{"snaktype":"value","property":"P625","datavalue":{"value":{"longitude":-122.0,"globe":"http://www.wikidata.org/entity/Q2"},"type":"globecoordinate"}},"rank":"normal"}""", "");
+                {"mainsnak":{"snaktype":"value","property":"P625","datavalue":{"value":{"longitude":-122.0,
+                    "globe":"http://www.wikidata.org/entity/Q2"},"type":"globecoordinate"}},
+                    "rank":"normal"}""", "");
 
         assertThat(parser.parse(json)).isEqualTo(new Rejected("Q23", "invalid coordinates"));
     }
@@ -291,7 +295,9 @@ class WikidataPlaceParserTest {
 
     @Test
     void ignoresNonItemLinkTargets() {
-        String property = "{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P84\",\"datavalue\":{\"value\":{\"entity-type\":\"property\",\"id\":\"P31\"},\"type\":\"wikibase-entityid\"}},\"rank\":\"normal\"}";
+        String property = "{\"mainsnak\":{\"snaktype\":\"value\",\"property\":\"P84\","
+                + "\"datavalue\":{\"value\":{\"entity-type\":\"property\",\"id\":\"P31\"},"
+                + "\"type\":\"wikibase-entityid\"}},\"rank\":\"normal\"}";
 
         assertThat(parsePlace(",\"P84\":[" + property + "," + item("P84", "Q2", "normal") + "]").links())
                 .containsExactly(new PlaceLink("P84", "Q2"));
@@ -311,19 +317,22 @@ class WikidataPlaceParserTest {
 
     private static String file(String rank, String name) {
         return """
-                {"mainsnak":{"snaktype":"value","property":"P18","datavalue":{"value":"%s","type":"string"}},"rank":"%s"}"""
+                {"mainsnak":{"snaktype":"value","property":"P18","datavalue":{"value":"%s","type":"string"}},
+                    "rank":"%s"}"""
                 .formatted(name, rank);
     }
 
     private static String string(String property, String value, String rank) {
         return """
-                {"mainsnak":{"snaktype":"value","property":"%s","datavalue":{"value":"%s","type":"string"}},"rank":"%s"}"""
+                {"mainsnak":{"snaktype":"value","property":"%s","datavalue":{"value":"%s","type":"string"}},
+                    "rank":"%s"}"""
                 .formatted(property, value, rank);
     }
 
     private static String item(String property, String target, String rank) {
         return """
-                {"mainsnak":{"snaktype":"value","property":"%s","datavalue":{"value":{"entity-type":"item","id":"%s"},"type":"wikibase-entityid"}},"rank":"%s"}"""
+                {"mainsnak":{"snaktype":"value","property":"%s","datavalue":{"value":{"entity-type":"item","id":"%s"},
+                    "type":"wikibase-entityid"}},"rank":"%s"}"""
                 .formatted(property, target, rank);
     }
 
@@ -349,7 +358,8 @@ class WikidataPlaceParserTest {
 
     static String coord(String rank, double lat, double lon, String globe) {
         return """
-                {"mainsnak":{"snaktype":"value","property":"P625","datavalue":{"value":{"latitude":%s,"longitude":%s,"globe":"%s"},"type":"globecoordinate"}},"rank":"%s"}"""
+                {"mainsnak":{"snaktype":"value","property":"P625","datavalue":{"value":{"latitude":%s,"longitude":%s,
+                    "globe":"%s"},"type":"globecoordinate"}},"rank":"%s"}"""
                 .formatted(lat, lon, globe, rank);
     }
 }

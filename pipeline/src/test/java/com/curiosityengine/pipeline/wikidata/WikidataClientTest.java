@@ -81,7 +81,8 @@ class WikidataClientTest {
 
     private static String row(String qid, String rev) {
         String revBinding = rev == null ? "" : ",\"rev\":{\"type\":\"literal\",\"value\":\"" + rev + "\"}";
-        return "{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/" + qid + "\"}" + revBinding + "}";
+        return "{\"item\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/" + qid + "\"}"
+                + revBinding + "}";
     }
 
     private static String sparqlRows(String... rows) {

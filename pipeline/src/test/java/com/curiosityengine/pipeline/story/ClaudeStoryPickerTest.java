@@ -11,6 +11,8 @@ import com.anthropic.errors.UnexpectedStatusCodeException;
 import com.curiosityengine.pipeline.raw.Hashing;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -241,12 +243,26 @@ class ClaudeStoryPickerTest {
         assertFailsNaming(picker, "ant auth login", "ANTHROPIC_API_KEY", "broken profile");
     }
 
+    /** The SDK refuses such a key with an exception of its own kind, and its text can hold the key. */
+    @Test
+    void keyThatNoHeaderCanHoldNamesTheFixWithoutTheKey() {
+        for (String key : new String[] {"made-up\nsecret", "made-up-s\u00e9cret"}) {
+            ClaudeStoryPicker picker = picker(client().apiKey(key));
+
+            assertThatThrownBy(() -> picker.ask(target(null))).isInstanceOf(IllegalStateException.class)
+                    .hasMessageContainingAll("ant auth login", "ANTHROPIC_API_KEY")
+                    .satisfies(e -> assertThat(stackTrace(e)).doesNotContain("made-up", "secret", "s\u00e9cret"));
+        }
+        assertThat(requests).isEmpty();
+    }
+
     // --- off unless asked for --------------------------------------------------------------------
 
     /** The client is made at the first question, so no credential is read here. */
     @Test
     void pickerExistsOnlyWhileAModelIsSet() {
-        ApplicationContextRunner context = new ApplicationContextRunner().withUserConfiguration(ClaudeStoryPicker.class);
+        ApplicationContextRunner context = new ApplicationContextRunner()
+                .withUserConfiguration(ClaudeStoryPicker.class);
 
         context.run(without -> assertThat(without).doesNotHaveBean(StoryPicker.class));
         context.withPropertyValues("curiosity.stories.model=  ")
@@ -260,6 +276,13 @@ class ClaudeStoryPickerTest {
     private static void assertFailsNaming(ClaudeStoryPicker picker, String... named) {
         assertThatThrownBy(() -> picker.ask(target(null))).isInstanceOf(IllegalStateException.class)
                 .hasMessageContainingAll(named);
+    }
+
+    /** Everything a log line would show, causes included. */
+    private static String stackTrace(Throwable thrown) {
+        StringWriter text = new StringWriter();
+        thrown.printStackTrace(new PrintWriter(text));
+        return text.toString();
     }
 
     private String url() {
@@ -292,7 +315,8 @@ class ClaudeStoryPickerTest {
     private static String message(String stopReason, String text) {
         return """
                 {"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
-                 "content": [{"type": "text", "text": %s}], "stop_reason": "%s", "stop_sequence": null,
+                 "content": [{"type": "thinking", "thinking": "A fire is a story.", "signature": "made-up"},
+                             {"type": "text", "text": %s}], "stop_reason": "%s", "stop_sequence": null,
                  "usage": {"input_tokens": 1, "output_tokens": 1}}"""
                 .formatted(MAPPER.writeValueAsString(text), stopReason);
     }

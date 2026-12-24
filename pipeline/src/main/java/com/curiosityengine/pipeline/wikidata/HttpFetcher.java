@@ -170,7 +170,8 @@ public class HttpFetcher {
                         .map(s -> Math.min(s, MAX_RETRY_AFTER_SECONDS) * 1000)
                         .orElse(0L);
                 waitMs = Math.max(askedMs, backoffMs(attempt));
-                log.warn("HTTP {} from {}; retrying in {} ms (attempt {} of {})", status, uri, waitMs, attempt, properties.maxAttempts());
+                log.warn("HTTP {} from {}; retrying in {} ms (attempt {} of {})",
+                        status, uri, waitMs, attempt, properties.maxAttempts());
             } catch (IOException e) {
                 if (last) {
                     throw new UpstreamException(method, uri, -1, e.toString(), e);

@@ -109,7 +109,7 @@ class PipelineCommandIT extends PostgresTestBase {
         assertThat(command.getExitCode()).isEqualTo(2);
         assertThat(errText()).contains("Usage: ingest --region=<code> "
                 + "| enrich-music --region=<code> [--accept-drop] | enrich-books --region=<code> [--accept-drop] "
-                + "| enrich [--accept-drop] | pick-stories [--accept-drop] "
+                + "| enrich [--accept-drop] | pick-stories --curiosity.stories.model=<model> [--accept-drop] "
                 + "| enrich-osm --region=<code> [--accept-drop] | build-graph [--accept-drop]");
     }
 
@@ -618,7 +618,7 @@ class PipelineCommandIT extends PostgresTestBase {
         return stub;
     }
 
-    /** No picker exists yet, so this is the real job. */
+    /** The real job: it has no picker, because no model is set. */
     @Test
     void pickStoriesWithoutAPickerExitsTwoAndRecordsNoRun() {
         long runsBefore = runCount();
@@ -714,6 +714,6 @@ class PipelineCommandIT extends PostgresTestBase {
         command.run(new DefaultApplicationArguments());
 
         assertThat(command.getExitCode()).isEqualTo(2);
-        assertThat(errText()).contains("pick-stories [--accept-drop]");
+        assertThat(errText()).contains("pick-stories --curiosity.stories.model=<model> [--accept-drop]");
     }
 }

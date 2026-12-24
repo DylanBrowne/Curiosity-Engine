@@ -1,8 +1,8 @@
 package com.curiosityengine.pipeline.graph;
 
 /**
- * What one graph build has to offer beyond the facts: reasons to go to its places, and books about its places and by its
- * topics.
+ * What one graph build has to offer beyond the facts: reasons to go to its places, and books about its places and by
+ * its topics.
  *
  * @param placesWithMoments curated places with at least one music moment
  * @param musicHooks        curated places whose main hook is a music moment

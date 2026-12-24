@@ -4,8 +4,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Copies the books of the towns and people of the graph from {@code staging} to {@code curated}. Books make no edges and
- * are never a main hook.
+ * Copies the books of the towns and people of the graph from {@code staging} to {@code curated}. Books make no edges
+ * and are never a main hook.
  *
  * <p>Like {@link GraphBuilder}, which calls it, it opens no transaction: it runs in that of the build.
  */

@@ -230,7 +230,7 @@ class EnrichMusicJobIT extends PostgresTestBase {
     }
 
     @Test
-    void skippedReleaseUsesItsStoredRecordAndAGoneOneDoesNot() {
+    void skippedReleaseUsesItsStoredRecordAndAGoneOneDoesNot(CapturedOutput output) {
         place(1, 1);
         IntStream.rangeClosed(1, 4).forEach(i -> MUSICBRAINZ.releases.put(releaseId(i), release(i)));
         venue(1, OPEN, releaseLink("1961", 1), releaseLink("1962", 2), releaseLink("1963", 3), releaseLink("1964", 4));
@@ -245,6 +245,7 @@ class EnrichMusicJobIT extends PostgresTestBase {
                 "“Release 1” by Artist 1 was recorded here in 1961.",
                 "“Release 3” by Artist 3 was recorded here in 1963.",
                 "“Release 4” by Artist 4 was recorded here in 1964.");
+        assertThat(output).contains("venues skipped: 0; venues gone: 0; releases skipped: 1");
     }
 
     @Test

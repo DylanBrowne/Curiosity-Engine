@@ -81,7 +81,8 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
 
     @Test
     void storesArraysAndNullables() {
-        staged.upsert(new StagedPlace(qid, "宇宙針", "ja", null, 47.6, -122.3, List.of("Q1440300", "Q570116"), null, List.of(), null, List.of(), List.of()),
+        staged.upsert(new StagedPlace(qid, "宇宙針", "ja",
+                null, 47.6, -122.3, List.of("Q1440300", "Q570116"), null, List.of(), null, List.of(), List.of()),
                 "test-region", runId);
 
         var row = jdbc.sql("select label, description, wikipedia_en_title, array_length(instance_of, 1) as n "
@@ -286,7 +287,8 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
     }
 
     private static StagedPlace withOsmClaims(String qid, String... claims) {
-        return new StagedPlace(qid, "Mapped", "en", null, 47.6, -122.3, List.of(), null, List.of(claims), null, List.of(),
+        return new StagedPlace(qid, "Mapped", "en", null, 47.6, -122.3, List.of(),
+                null, List.of(claims), null, List.of(),
                 List.of());
     }
 
@@ -297,12 +299,14 @@ class StagedPlaceRepositoryIT extends PostgresTestBase {
 
     private static StagedPlace withExternalIds(String qid, String... values) {
         List<ExternalId> ids = java.util.Arrays.stream(values).map(v -> new ExternalId("P3847", v)).toList();
-        return new StagedPlace(qid, "Venue", "en", null, 47.6, -122.3, List.of(), null, List.of(), null, List.of(), ids);
+        return new StagedPlace(qid, "Venue", "en", null, 47.6, -122.3, List.of(), null,
+                List.of(), null, List.of(), ids);
     }
 
     private static StagedPlace withLinks(String qid, String... targets) {
         List<PlaceLink> links = java.util.Arrays.stream(targets).map(t -> new PlaceLink("P84", t)).toList();
-        return new StagedPlace(qid, "Linked", "en", null, 47.6, -122.3, List.of(), null, List.of(), null, links, List.of());
+        return new StagedPlace(qid, "Linked", "en", null, 47.6, -122.3,
+                List.of(), null, List.of(), null, links, List.of());
     }
 
     private static StagedPlace place(String qid, String label) {

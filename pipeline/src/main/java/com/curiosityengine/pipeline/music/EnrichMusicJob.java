@@ -49,7 +49,7 @@ import org.springframework.stereotype.Component;
  * in Wikidata and choose the best, all in memory; run the {@link DropGuard}; <b>write</b> staging: first the
  * chosen artists as topics, then moments and closing dates in one transaction; record success.
  *
- * <p><b>Records that do not come.</b> MusicBrainz often refuses requests, and some venues have never answered.
+ * <p><b>Records that do not come.</b> MusicBrainz often refuses requests when it is busy, even after many tries.
  * So a venue or release that still fails after the retries is <em>skipped</em>: its latest raw row is used, if
  * there is one. One that MusicBrainz says it does not have (404) is <em>gone</em>, and its raw row is not used.
  * As soon as more than {@value #MAX_SKIPPED_PERCENT}% of the venues or of the releases are skipped, the run
@@ -151,7 +151,9 @@ public class EnrichMusicJob {
                 RunCounts counts = counter.snapshot();
                 runs.fail(runId, counts, guardMessage);
                 log.error("Run {} stopped by the drop guard, staging left unchanged: {}. It found {}", runId,
-                        guardMessage, summary(moments, "artists with a Wikidata item: " + artistItems.size(), venues));
+                        guardMessage,
+                                summary(moments, "artists with a Wikidata item: " + artistItems.size(),
+                                        venues, releases));
                 return new EnrichResult(runId, false, List.of(check), counts);
             }
 
@@ -166,7 +168,8 @@ public class EnrichMusicJob {
             counter.enriched = staging.replace(region.code(), moments, artistQids, closingDates(places, venues), runId);
             RunCounts counts = counter.snapshot();
             runs.succeed(runId, counts);
-            log.info("Run {} succeeded: {}. {}", runId, counts, summary(moments, "artists linked: " + linked, venues));
+            log.info("Run {} succeeded: {}. {}", runId, counts,
+                    summary(moments, "artists linked: " + linked, venues, releases));
             return new EnrichResult(runId, true, List.of(check), counts);
         } catch (RuntimeException e) {
             try {
@@ -284,11 +287,12 @@ public class EnrichMusicJob {
     }
 
     /** @param artists what can be said about them, which depends on whether they were staged */
-    private static String summary(Map<String, List<Moment>> moments, String artists, Records<VenueRecord> venues) {
+    private static String summary(Map<String, List<Moment>> moments, String artists, Records<VenueRecord> venues,
+            Records<ReleaseRecord> releases) {
         Map<MomentKind, Long> byKind = moments.values().stream().flatMap(List::stream).collect(
                 Collectors.groupingBy(Moment::kind, () -> new EnumMap<>(MomentKind.class), Collectors.counting()));
-        return "places with moments: %d %s; %s; venues skipped: %d; venues gone: %d".formatted(
-                moments.size(), byKind, artists, venues.skipped(), venues.gone().size());
+        return "places with moments: %d %s; %s; venues skipped: %d; venues gone: %d; releases skipped: %d".formatted(
+                moments.size(), byKind, artists, venues.skipped(), venues.gone().size(), releases.skipped());
     }
 
     /** One of the two kinds of record we read from MusicBrainz, and how to get, keep and read it. */

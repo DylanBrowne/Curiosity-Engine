@@ -231,7 +231,7 @@ public class PickStoriesJob {
         return Math.min(Math.min(retryDelayMs, MAX_PAUSE_MS) * (1L << Math.min(attempt, 20)), MAX_PAUSE_MS);
     }
 
-    /** What follows from the stored answers, in the order of the places. A place without one is in none of the parts. */
+    /** What follows from the stored answers, in the order of the places. A place without one is in no part. */
     private static Derived derive(List<StoryTarget> places, Map<String, String> answers, String model,
             int promptVersion) {
         List<StoryHook> hooks = new ArrayList<>();

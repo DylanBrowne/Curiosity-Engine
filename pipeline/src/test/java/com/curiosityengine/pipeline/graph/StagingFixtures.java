@@ -214,8 +214,10 @@ public class StagingFixtures {
 
     /** Sets {@code wikipedia_en_title} on a staged place or topic. */
     public void wikipediaTitle(String qid, String title) {
-        jdbc.sql("update staging.place set wikipedia_en_title = :t where qid = :q").param("t", title).param("q", qid).update();
-        jdbc.sql("update staging.topic set wikipedia_en_title = :t where qid = :q").param("t", title).param("q", qid).update();
+        jdbc.sql("update staging.place set wikipedia_en_title = :t where qid = :q")
+                .param("t", title).param("q", qid).update();
+        jdbc.sql("update staging.topic set wikipedia_en_title = :t where qid = :q")
+                .param("t", title).param("q", qid).update();
     }
 
     /** Sets {@code image_file} on a staged place or topic. */

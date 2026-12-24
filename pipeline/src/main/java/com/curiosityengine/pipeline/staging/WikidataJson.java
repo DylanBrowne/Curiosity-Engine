@@ -66,7 +66,8 @@ final class WikidataJson {
         List<String> ids = new ArrayList<>();
         for (JsonNode statement : statements) {
             JsonNode snak = statement.path("mainsnak");
-            if ("value".equals(snak.path("snaktype").asString()) && !"deprecated".equals(statement.path("rank").asString())) {
+            if ("value".equals(snak.path("snaktype").asString())
+                    && !"deprecated".equals(statement.path("rank").asString())) {
                 String id = snak.path("datavalue").path("value").path("id").asString();
                 if (!id.isEmpty() && !ids.contains(id)) {
                     ids.add(id);

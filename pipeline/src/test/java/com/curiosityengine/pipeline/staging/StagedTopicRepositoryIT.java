@@ -45,7 +45,8 @@ class StagedTopicRepositoryIT extends PostgresTestBase {
         long secondRun = runs.start("test", "topic-test-region");
 
         // null -> value must count as a change (is distinct from, not <>)
-        assertThat(topics.upsert(new StagedTopic(QID, "Style", "en", "a style", List.of("Q1"), null, null, List.of()), secondRun)).isTrue();
+        assertThat(topics.upsert(new StagedTopic(QID, "Style", "en", "a style", List.of("Q1"), null, null, List.of()),
+                secondRun)).isTrue();
 
         var row = jdbc.sql("select description, source_run_id from staging.topic where qid = :q").param("q", QID)
                 .query().singleRow();

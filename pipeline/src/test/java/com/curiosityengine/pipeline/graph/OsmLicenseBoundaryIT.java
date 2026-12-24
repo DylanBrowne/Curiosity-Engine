@@ -64,8 +64,8 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
 
     /**
      * Two places about 110 m apart, so they are neighbors, and a topic. Q9101 has no description, Wikipedia
-     * title, summary, image, music, history hook or book, so a value that only fills a gap would show. Q9102 has them all, so a
-     * value that is changed would show.
+     * title, summary, image, music, history hook or book, so a value that only fills a gap would show. Q9102 has them
+     * all, so a value that is changed would show.
      */
     private void stageWikidataPlaces() {
         fixtures.place("Q9101", 47.6, -122.3, runId);

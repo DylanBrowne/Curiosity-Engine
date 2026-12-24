@@ -32,8 +32,9 @@ class MomentSelectorTest {
 
     @Test
     void oneMomentPerArtist() {
-        Moment release = release("a", "r1", year(1970));
-        Moment laterRelease = release("a", "r2", year(1971));
+        // The later release has the smaller ID, so only the date can put the earlier one first.
+        Moment release = release("a", "r2", year(1970));
+        Moment laterRelease = release("a", "r1", year(1971));
         Moment earlierSession = session("a", day("1963-06-20"));
         Moment session = session("b", day("1964-01-01"));
         Moment laterSession = session("b", day("1965-01-01"));

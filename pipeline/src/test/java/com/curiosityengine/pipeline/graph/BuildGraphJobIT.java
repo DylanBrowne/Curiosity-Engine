@@ -75,7 +75,8 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(result.checks()).extracting(QualityCheckResult::name).containsExactly(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
                 "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage");
-        String summary = jdbc.sql("select detail from ops.quality_check_result where run_id = :r and check_name = 'summary'")
+        String summary = jdbc.sql("select detail from ops.quality_check_result "
+                + "where run_id = :r and check_name = 'summary'")
                 .param("r", result.runId()).query(String.class).single();
         assertThat(summary).contains("places=3").contains("latestIngestRunId=" + ingestRun);
     }
@@ -278,7 +279,8 @@ class BuildGraphJobIT extends PostgresTestBase {
                 where run_id = :r and check_name = 'reasons_coverage'
                 """).param("r", result.runId()).query().singleRow())
                 .containsEntry("severity", "INFO").containsEntry("passed", true)
-                .containsEntry("detail", "places: moments=2/4 (50.0%) hook=2/4 (50.0%) (music=2, history=0) books=1/4 (25.0%);"
+                .containsEntry("detail",
+                        "places: moments=2/4 (50.0%) hook=2/4 (50.0%) (music=2, history=0) books=1/4 (25.0%);"
                         + " topics: books=1/2 (50.0%); stories left out: unapproved=0 stale=0");
     }
 

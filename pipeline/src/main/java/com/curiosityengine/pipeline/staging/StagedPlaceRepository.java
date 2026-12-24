@@ -137,14 +137,16 @@ public class StagedPlaceRepository {
         int deleted = jdbc.sql("""
                 delete from staging.place_link
                 where src_qid = :qid
-                  and (property, dst_qid) not in (select * from unnest(cast(:props as text[]), cast(:dsts as text[])))""")
+                  and (property, dst_qid) not in
+                          (select * from unnest(cast(:props as text[]), cast(:dsts as text[])))""")
                 .param("qid", p.qid())
                 .param("props", properties)
                 .param("dsts", targets)
                 .update();
         int inserted = jdbc.sql("""
                 insert into staging.place_link (src_qid, property, dst_qid)
-                select :qid, l.property, l.dst from unnest(cast(:props as text[]), cast(:dsts as text[])) as l(property, dst)
+                select :qid, l.property, l.dst
+                        from unnest(cast(:props as text[]), cast(:dsts as text[])) as l(property, dst)
                 on conflict do nothing""")
                 .param("qid", p.qid())
                 .param("props", properties)

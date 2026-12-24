@@ -30,7 +30,7 @@ class StoryLayerBuilder {
     /** No hook matches an empty setting, because the left side always holds a slash. */
     private static final String APPROVED = "h.model || '/' || h.prompt_version = :approved";
 
-    /** Compared as plain text: a sentence can hold {@code %} and {@code _}, which {@code like} would read as patterns. */
+    /** Compared as plain text: a sentence can hold {@code %} and {@code _}, which {@code like} reads as patterns. */
     private static final String IN_SUMMARY = """
             exists (select 1 from curated.item_summary s
                     where s.qid = h.qid and strpos(s.extract, h.sentence) > 0)
