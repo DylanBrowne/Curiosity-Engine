@@ -146,7 +146,10 @@ requests today.
 - MusicBrainz gets its own HTTP settings: a 2,000 ms minimum delay and 5 attempts. **(my call)** Its limit is one
   request per second per address, and going over it blocks every request until the rate drops. It also answers 503
   when the whole service is busy, so refusals happen at any speed. During measurement about half of requests were
-  refused, even 3 seconds apart. At that rate, five attempts would leave about 3% unanswered.
+  refused, even 3 seconds apart. **(corrected)** Refusals are not independent: they come in stretches of a minute
+  or more, each with `Retry-After: 1`. So that header is only a minimum, and the waits between the five attempts
+  double from 4 to 32 seconds, a minute in total. The first live runs waited 1 second each time, and lost 11 to 16
+  records per run.
 - **A venue that still fails after the retries is skipped, and its latest raw row is used.** This differs from
   `enrich`, where a failed request fails the run, because seven venues have never answered. Skips are counted and
   logged by ID. If more than 25% of venues are skipped, the run fails. **(my call)** Seven of 60 is already 12%.

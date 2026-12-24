@@ -28,8 +28,9 @@ import org.springframework.stereotype.Component;
  * <ul>
  *   <li>Every request waits until at least {@code minDelayMs} has passed since the previous one.
  *   <li>429 (rate limited), 503 (unavailable), and I/O errors (including timeouts) are retried up to
- *       {@code maxAttempts} total, waiting {@code Retry-After} seconds when the server sends it
- *       (capped at {@value #MAX_RETRY_AFTER_SECONDS}s), otherwise an exponential backoff.
+ *       {@code maxAttempts} total, with an exponential backoff. If the server sends a longer
+ *       {@code Retry-After}, we wait that long (capped at {@value #MAX_RETRY_AFTER_SECONDS}s). A
+ *       shorter one changes nothing: a busy server can send "1" for minutes.
  *   <li>Any other non-2xx status fails immediately: retrying a 404 or 400 cannot succeed.
  * </ul>
  */
@@ -163,10 +164,11 @@ public class HttpFetcher {
                     throw new UpstreamException(method, uri, status,
                             "attempt %d of %d".formatted(attempt, properties.maxAttempts()), null);
                 }
-                waitMs = response.headers().firstValue("Retry-After")
+                long askedMs = response.headers().firstValue("Retry-After")
                         .flatMap(HttpFetcher::parseRetryAfterSeconds)
                         .map(s -> Math.min(s, MAX_RETRY_AFTER_SECONDS) * 1000)
-                        .orElse(backoffMs(attempt));
+                        .orElse(0L);
+                waitMs = Math.max(askedMs, backoffMs(attempt));
                 log.warn("HTTP {} from {}; retrying in {} ms (attempt {} of {})", status, uri, waitMs, attempt, properties.maxAttempts());
             } catch (IOException e) {
                 if (last) {
@@ -206,7 +208,7 @@ public class HttpFetcher {
         try {
             return java.util.Optional.of(Math.max(0, Long.parseLong(value.trim())));
         } catch (NumberFormatException httpDate) {
-            return java.util.Optional.empty(); // HTTP-date form: fall back to backoff
+            return java.util.Optional.empty(); // HTTP-date form: only our own backoff counts
         }
     }
 
