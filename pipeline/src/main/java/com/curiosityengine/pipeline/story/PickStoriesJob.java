@@ -1,13 +1,13 @@
 package com.curiosityengine.pipeline.story;
 
 import com.curiosityengine.pipeline.enrich.EnrichResult;
+import com.curiosityengine.pipeline.enrich.GuardedRun;
 import com.curiosityengine.pipeline.graph.DropGuard;
 import com.curiosityengine.pipeline.graph.DropGuard.DropCheck;
 import com.curiosityengine.pipeline.graph.QualityCheckRepository;
-import com.curiosityengine.pipeline.graph.QualityCheckResult;
 import com.curiosityengine.pipeline.raw.RawStoryRepository;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
-import com.curiosityengine.pipeline.run.RunCounts;
+import com.curiosityengine.pipeline.run.RunCounter;
 import com.curiosityengine.pipeline.staging.RejectionSource;
 import com.curiosityengine.pipeline.staging.StagedPlaceRepository;
 import java.time.Instant;
@@ -97,8 +97,8 @@ public class PickStoriesJob {
     public EnrichResult run(boolean acceptDrop) {
         StoryPicker chosen = picker.orElseThrow(() -> new IllegalStateException("no story picker is configured"));
         long runId = runs.start(JOB_NAME);
-        Counter counter = new Counter();
-        String guardMessage = null; // set once the drop guard has stopped the run
+        GuardedRun run = new GuardedRun(runId, runs, qualityChecks, log);
+        RunCounter counter = new RunCounter();
         try {
             List<StoryTarget> places = targets.all();
             counter.discovered = places.size();
@@ -129,36 +129,15 @@ public class PickStoriesJob {
             }
 
             DropCheck drop = new DropCheck(DropGuard.STORY_HOOK_COUNT_DROP, staging.count(), derived.hooks().size());
-            QualityCheckResult check = DropGuard.check(drop, acceptDrop);
-            if (!check.passed()) {
-                guardMessage = DropGuard.failureMessage(List.of(drop));
-            }
-            qualityChecks.saveAll(runId, List.of(check));
-            if (guardMessage != null) {
-                RunCounts counts = counter.snapshot();
-                runs.fail(runId, counts, guardMessage);
-                log.error("Run {} stopped by the drop guard, staging left unchanged: {}. It found {}", runId,
-                        guardMessage, summary);
-                return new EnrichResult(runId, false, List.of(check), counts);
+            if (!run.passesGuard(List.of(drop), acceptDrop)) {
+                return run.blocked(counter.snapshot(), summary);
             }
 
             staging.replace(derived.hooks(), runId);
             counter.enriched = derived.hooks().size();
-            RunCounts counts = counter.snapshot();
-            runs.succeed(runId, counts);
-            log.info("Run {} succeeded: {}. {}", runId, counts, summary);
-            return new EnrichResult(runId, true, List.of(check), counts);
+            return run.succeeded(counter.snapshot(), summary);
         } catch (RuntimeException e) {
-            try {
-                // If the guard stopped the run, its verdict stays first: recording it is what failed.
-                String message = guardMessage == null ? e.toString() : guardMessage + "; then " + e;
-                runs.fail(runId, counter.snapshot(), message);
-            } catch (RuntimeException recordingFailed) {
-                // Often the same outage (database down). Keep the real cause on top.
-                e.addSuppressed(recordingFailed);
-            }
-            log.error("Run {} failed after {}", runId, counter.snapshot(), e);
-            throw e;
+            throw run.failed(e, counter.snapshot());
         }
     }
 
@@ -169,7 +148,7 @@ public class PickStoriesJob {
      * @throws IllegalStateException as soon as too many places are skipped
      */
     private void ask(StoryPicker chosen, String model, int promptVersion, List<StoryTarget> places,
-            Map<String, String> hashes, int allPlaces, long runId, Counter counter) {
+            Map<String, String> hashes, int allPlaces, long runId, RunCounter counter) {
         int asked = 0;
         int skippedInARow = 0;
         for (StoryTarget place : places) {
@@ -253,7 +232,7 @@ public class PickStoriesJob {
         return new Derived(hooks, none, rejected);
     }
 
-    private void recordRejections(Derived derived, long runId, Counter counter) {
+    private void recordRejections(Derived derived, long runId, RunCounter counter) {
         derived.rejected().forEach((qid, reason) -> {
             rejections.recordRejection(runId, RejectionSource.STORY, qid, reason);
             counter.rejected++;
@@ -262,18 +241,4 @@ public class PickStoriesJob {
 
     /** @param rejected QID to reason */
     private record Derived(List<StoryHook> hooks, int none, Map<String, String> rejected) {}
-
-    /** Mutable tally for one run; snapshots are immutable {@link RunCounts}. */
-    private static final class Counter {
-        int discovered;
-        int fetched;
-        int rawInserted;
-        int enriched;
-        int rejected;
-        int skipped;
-
-        RunCounts snapshot() {
-            return new RunCounts(discovered, fetched, rawInserted, 0, rejected, skipped, 0, 0, enriched);
-        }
-    }
 }
