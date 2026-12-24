@@ -63,6 +63,35 @@ class HttpFetcherTest {
     }
 
     @Test
+    void shortRetryAfterDoesNotReplaceTheBackoff() {
+        // MusicBrainz sends "Retry-After: 1" while it is busy, for a minute or more. Coming back that soon spends
+        // every attempt within the same busy spell.
+        HttpFetcher patient = new HttpFetcher(new HttpProperties("TestAgent/1.0 (test)", 100, 3));
+        AtomicInteger calls = new AtomicInteger();
+        server.on("/x", r -> calls.incrementAndGet() < 3
+                ? Response.status(503).withHeader("Retry-After", "0")
+                : Response.ok("{}"));
+
+        long start = System.nanoTime();
+        patient.get(server.uri("/x"));
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThanOrEqualTo(Duration.ofMillis(200 + 400));
+    }
+
+    @Test
+    void waitsAsLongAsTheServerAsks() {
+        AtomicInteger calls = new AtomicInteger();
+        server.on("/x", r -> calls.incrementAndGet() == 1
+                ? Response.status(503).withHeader("Retry-After", "1")
+                : Response.ok("{}"));
+
+        long start = System.nanoTime();
+        fetcher.get(server.uri("/x")); // its own backoff is 0 ms
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThanOrEqualTo(Duration.ofSeconds(1));
+    }
+
+    @Test
     void throwsAfterMaxAttempts() {
         server.on("/x", r -> Response.status(503));
 

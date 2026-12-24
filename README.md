@@ -175,7 +175,8 @@ Wikidata item for their MusicBrainz ID becomes a topic. Any other stays plain te
 a venue closed, if all of the place's venues closed and MusicBrainz gives a date.
 
 The run takes several minutes: it makes one request per venue and per release recorded there, at least 2 s apart,
-and MusicBrainz often answers 503 when busy, which means waiting and asking again. Settings
+and MusicBrainz often answers 503 when busy, which means waiting and asking again, for a
+minute or more per record. Settings
 (`curiosity.musicbrainz.*`), all with defaults:
 
 | Setting | Default | Meaning |
