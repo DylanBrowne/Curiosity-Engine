@@ -14,7 +14,8 @@ interface StoryPicker {
      * the number in the reply refers to that list.
      *
      * @return the reply as received, which may be anything; {@link AnswerCheck} reads it
-     * @throws NoAnswerException if no reply came
+     * @throws NoAnswerException     if no reply came
+     * @throws IllegalStateException if no place could be answered; the message says what to change
      */
     String ask(StoryTarget target) throws NoAnswerException;
 

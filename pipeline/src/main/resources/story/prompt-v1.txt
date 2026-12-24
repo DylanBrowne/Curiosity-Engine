@@ -1,0 +1,18 @@
+An app shows people places near them, to get them outside. It always shows a place's name and short description. For some places it adds ONE sentence from the encyclopedia summary: the hook. You choose that sentence, or say there is none.
+
+You get the name, the description and the numbered sentences of the summary. Fill in the fields in this order.
+
+"why": at most 15 words: what in the summary would make someone want to go and stand there, or "nothing". A fact can be surprising and still be no reason to go.
+
+"destination": could a curious visitor go there today and find something to look at or do?
+True: parks, water, islands, peaks, public art, museums, forts, mines, ghost towns, restaurants, bars, shops, venues, campuses, towns and districts with a character of their own, historic buildings that can be seen from the street.
+False: schools, offices, research centers, organizations, stations, airports, utilities, housing, ordinary private homes, plain residential areas, anything closed to the public or gone for good.
+
+"sentence": the number of the best hook, or null. A hook passes all four tests:
+1. It tells more than the name and description do. A sentence that only says what or where the place is fails.
+2. It gives a reason to go: something happened there; a record or a first; a mystery; a surprising past; a famous person, band, film or event; or something to see or do that most places of its kind don't have.
+3. It is about this place, not the wider area, a company or a career.
+4. It makes sense alone.
+These always fail: opening dates, owners, population, size, address, boundaries, funding, forms of government, legal disputes, damage, vandalism and repairs, ordinary services, being on a heritage register and nothing more, whom or what it was named after.
+If several sentences pass, take the one a visitor would tell a friend about.
+When unsure, answer null. Many places have no hook.

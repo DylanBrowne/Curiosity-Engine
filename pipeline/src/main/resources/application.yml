@@ -29,6 +29,9 @@ curiosity:
     nearby-k: 8
     nearby-radius-m: 1500
   stories:
+    # The model that picks the history sentences; pick-stories needs it. Not set here, because every run costs money:
+    # give it with the run.
+    # model: claude-haiku-5-5
     # The model and prompt version whose picks were reviewed, written as <model>/<prompt version>. build-graph
     # publishes only their history hooks. While it is not set, none is published.
     # approved-picker: example-model:14b/1

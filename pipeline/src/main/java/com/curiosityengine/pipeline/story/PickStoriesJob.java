@@ -38,7 +38,8 @@ import org.springframework.stereotype.Component;
  *
  * <p><b>No answer.</b> A place still without a reply after the attempts is <em>skipped</em> and asked again next time.
  * As soon as more than {@value #MAX_SKIPPED_PERCENT}% of all places are skipped, or {@value #MAX_SKIPPED_IN_A_ROW} in
- * a row, the run fails without asking about the rest: a stopped model server must not take hours.
+ * a row, the run fails without asking about the rest: a stopped model service must not take hours.
+ * A fault that every place would meet, such as no credential, fails the run at the first one.
  *
  * <p><b>Failure and re-runs.</b> A run also fails if there is no place to pick for, or if every stored answer is
  * rejected, even with {@code --accept-drop}. A run that fails, or that the guard stops, leaves staging exactly as it

@@ -627,7 +627,8 @@ class PipelineCommandIT extends PostgresTestBase {
         command.run(new DefaultApplicationArguments("pick-stories", "--accept-drop"));
 
         assertThat(command.getExitCode()).isEqualTo(2);
-        assertThat(errText()).contains("No story picker is configured");
+        assertThat(errText()).contains("No story picker is configured",
+                "--curiosity.stories.model=claude-haiku-5-5", "costs money");
         assertThat(runCount()).isEqualTo(runsBefore);
     }
 
@@ -652,6 +653,20 @@ class PipelineCommandIT extends PostgresTestBase {
             assertThat(errText()).as("%s", arguments).contains("Usage");
         }
         Mockito.verify(stub, Mockito.never()).run(Mockito.anyBoolean());
+    }
+
+    /** The way the message says to turn the picker on must not count as an unknown option. */
+    @Test
+    void pickStoriesTakesTheModelOnTheCommandLine() {
+        PickStoriesJob stub = pickStoriesStub();
+        Mockito.when(stub.run(false)).thenReturn(new EnrichResult(5L, true, List.of(), RunCounts.ZERO));
+        PipelineCommand command = commandWith(stub);
+
+        command.run(new DefaultApplicationArguments("pick-stories", "--curiosity.stories.model=claude-haiku-5-5"));
+
+        assertThat(command.getExitCode()).isZero();
+        assertThat(errText()).isEmpty();
+        Mockito.verify(stub).run(false);
     }
 
     @Test

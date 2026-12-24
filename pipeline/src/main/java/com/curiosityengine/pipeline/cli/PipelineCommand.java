@@ -198,7 +198,8 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
     }
 
     private void pickStories(ApplicationArguments args) {
-        if (!takesOnly(args, "accept-drop")) {
+        // The model is a setting, but one that is usually given here, for the run that is to cost money.
+        if (!takesOnly(args, "accept-drop", "curiosity.stories.model")) {
             return;
         }
         Boolean acceptDrop = parseAcceptDrop(args);
@@ -206,7 +207,9 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
             return;
         }
         if (!pickStoriesJob.hasPicker()) {
-            badArguments("No story picker is configured, so pick-stories cannot run."); // nothing was run
+            // Nothing was run.
+            badArguments("No story picker is configured, so pick-stories cannot run. A run costs money; "
+                    + "add --curiosity.stories.model=claude-haiku-5-5 to turn the picker on.");
             return;
         }
         try {
