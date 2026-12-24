@@ -3,7 +3,6 @@ package com.curiosityengine.pipeline.enrich;
 import com.curiosityengine.pipeline.graph.DropGuard;
 import com.curiosityengine.pipeline.graph.DropGuard.DropCheck;
 import com.curiosityengine.pipeline.graph.QualityCheckRepository;
-import com.curiosityengine.pipeline.graph.QualityCheckResult;
 import com.curiosityengine.pipeline.ingest.IngestRegionJob;
 import com.curiosityengine.pipeline.mediawiki.CommonsBatch;
 import com.curiosityengine.pipeline.mediawiki.FetchedPage;
@@ -11,7 +10,7 @@ import com.curiosityengine.pipeline.mediawiki.MediaWikiClient;
 import com.curiosityengine.pipeline.raw.RawCommonsRepository;
 import com.curiosityengine.pipeline.raw.RawWikipediaRepository;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
-import com.curiosityengine.pipeline.run.RunCounts;
+import com.curiosityengine.pipeline.run.RunCounter;
 import com.curiosityengine.pipeline.staging.RejectionSource;
 import com.curiosityengine.pipeline.staging.StagedPlaceRepository;
 import java.util.ArrayList;
@@ -20,7 +19,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -95,8 +93,8 @@ public class EnrichJob {
      */
     public EnrichResult run(boolean acceptDrop) {
         long runId = runs.start(JOB_NAME);
-        Counter counter = new Counter();
-        String guardMessage = null; // set once the drop guard has stopped the run
+        GuardedRun run = new GuardedRun(runId, runs, qualityChecks, log);
+        RunCounter counter = new RunCounter();
         try {
             List<Target> summaryTargets = targets.wikipedia();
             List<Target> imageTargets = targets.images();
@@ -115,34 +113,17 @@ public class EnrichJob {
             List<DropCheck> drops = List.of(
                     new DropCheck(DropGuard.SUMMARY_COUNT_DROP, staging.summaryCount(), summaries.parsed().size()),
                     new DropCheck(DropGuard.IMAGE_COUNT_DROP, staging.imageCount(), images.parsed().size()));
-            List<QualityCheckResult> checks = drops.stream().map(d -> DropGuard.check(d, acceptDrop)).toList();
-            Set<String> failedNames = checks.stream().filter(c -> !c.passed()).map(QualityCheckResult::name)
-                    .collect(Collectors.toSet());
-            List<DropCheck> failed = drops.stream().filter(d -> failedNames.contains(d.name())).toList();
-            if (!failed.isEmpty()) {
-                guardMessage = DropGuard.failureMessage(failed);
-            }
-            qualityChecks.saveAll(runId, checks);
-            if (guardMessage != null) {
-                return stopByGuard(runId, guardMessage, checks, summaries, images, counter);
+            if (!run.passesGuard(drops, acceptDrop)) {
+                // Only here: a run that writes staging records them while it does. They help to explain the drop.
+                recordRejections(summaries, RejectionSource.WIKIPEDIA, runId, counter);
+                recordRejections(images, RejectionSource.COMMONS, runId, counter);
+                return run.blocked(counter.snapshot());
             }
 
             writeStaging(summaries, images, runId, counter);
-            RunCounts counts = counter.snapshot();
-            runs.succeed(runId, counts);
-            log.info("Run {} succeeded: {}", runId, counts);
-            return new EnrichResult(runId, true, checks, counts);
+            return run.succeeded(counter.snapshot());
         } catch (RuntimeException e) {
-            try {
-                // If the guard stopped the run, its verdict stays first: recording it is what failed.
-                String message = guardMessage == null ? e.toString() : guardMessage + "; then " + e;
-                runs.fail(runId, counter.snapshot(), message);
-            } catch (RuntimeException recordingFailed) {
-                // Often the same outage (database down). Keep the real cause on top.
-                e.addSuppressed(recordingFailed);
-            }
-            log.error("Run {} failed after {}", runId, counter.snapshot(), e);
-            throw e;
+            throw run.failed(e, counter.snapshot());
         }
     }
 
@@ -153,7 +134,7 @@ public class EnrichJob {
      *     invalid pages; they are not fetched), plus those the extracts response then left out (deleted
      *     between check and fetch)
      */
-    private Set<String> fetchWikipedia(List<String> titles, long runId, Counter counter) {
+    private Set<String> fetchWikipedia(List<String> titles, long runId, RunCounter counter) {
         Map<String, Long> upstream = new LinkedHashMap<>();
         for (List<String> batch : batches(titles, MediaWikiClient.REVISION_BATCH)) {
             upstream.putAll(mediaWiki.wikipediaRevisions(batch));
@@ -192,7 +173,7 @@ public class EnrichJob {
      *
      * @return the file names with no usable file in this run's response (see {@link CommonsBatch#missing()})
      */
-    private Set<String> fetchCommons(List<String> fileNames, long runId, Counter counter) {
+    private Set<String> fetchCommons(List<String> fileNames, long runId, RunCounter counter) {
         Set<String> missing = new HashSet<>();
         for (List<String> batch : batches(fileNames, MediaWikiClient.FILE_BATCH)) {
             counter.fetched += batch.size();
@@ -245,27 +226,11 @@ public class EnrichJob {
     }
 
     /**
-     * Ends a run the drop guard stopped: records the would-be rejections (an {@code ops} write, so the
-     * cause of the drop can be diagnosed) and marks the run FAILED with the counts so far. Nothing is
-     * upserted, so {@code enriched} is 0; staging is not touched. If recording throws, the caller's
-     * catch marks the run FAILED with {@code message} first.
-     */
-    private EnrichResult stopByGuard(long runId, String message, List<QualityCheckResult> checks,
-            Derived<WikipediaSummary> summaries, Derived<ItemImage> images, Counter counter) {
-        recordRejections(summaries, RejectionSource.WIKIPEDIA, runId, counter);
-        recordRejections(images, RejectionSource.COMMONS, runId, counter);
-        RunCounts counts = counter.snapshot();
-        runs.fail(runId, counts, message);
-        log.error("Run {} stopped by the drop guard, staging left unchanged: {}", runId, message);
-        return new EnrichResult(runId, false, checks, counts);
-    }
-
-    /**
      * Makes staging match the parse results: upserts the parsed rows, deletes the rejected ones and
      * records why, then deletes rows whose item is no longer a target.
      */
     private void writeStaging(Derived<WikipediaSummary> summaries, Derived<ItemImage> images, long runId,
-            Counter counter) {
+            RunCounter counter) {
         write(summaries, RejectionSource.WIKIPEDIA, staging::upsertSummary, runId, counter);
         staging.deleteSummaries(summaries.rejected().keySet());
         write(images, RejectionSource.COMMONS, staging::upsertImage, runId, counter);
@@ -276,7 +241,7 @@ public class EnrichJob {
                 droppedSummaries, droppedImages);
     }
 
-    private <T> void write(Derived<T> derived, String source, Upsert<T> upsert, long runId, Counter counter) {
+    private <T> void write(Derived<T> derived, String source, Upsert<T> upsert, long runId, RunCounter counter) {
         derived.parsed().forEach((qid, value) -> {
             if (upsert.apply(qid, value, runId)) {
                 counter.enriched++;
@@ -285,7 +250,7 @@ public class EnrichJob {
         recordRejections(derived, source, runId, counter);
     }
 
-    private <T> void recordRejections(Derived<T> derived, String source, long runId, Counter counter) {
+    private <T> void recordRejections(Derived<T> derived, String source, long runId, RunCounter counter) {
         derived.rejected().forEach((qid, reason) -> {
             rejections.recordRejection(runId, source, qid, reason);
             counter.rejected++;
@@ -327,20 +292,6 @@ public class EnrichJob {
             Set<String> all = new HashSet<>(parsed.keySet());
             all.addAll(rejected.keySet());
             return all;
-        }
-    }
-
-    /** Mutable tally for one run; snapshots are immutable {@link RunCounts}. */
-    private static final class Counter {
-        int discovered;
-        int fetched;
-        int rawInserted;
-        int enriched;
-        int rejected;
-        int skipped;
-
-        RunCounts snapshot() {
-            return new RunCounts(discovered, fetched, rawInserted, 0, rejected, skipped, 0, 0, enriched);
         }
     }
 }
