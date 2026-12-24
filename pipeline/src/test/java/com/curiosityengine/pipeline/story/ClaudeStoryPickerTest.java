@@ -243,7 +243,10 @@ class ClaudeStoryPickerTest {
         assertFailsNaming(picker, "ant auth login", "ANTHROPIC_API_KEY", "broken profile");
     }
 
-    /** The SDK refuses such a key with an exception of its own kind, and its text can hold the key. */
+    /**
+     * The SDK refuses such a key with an exception of its own kind. Its message names the header and the position, not
+     * the value, and no other part of what is thrown may show it either.
+     */
     @Test
     void keyThatNoHeaderCanHoldNamesTheFixWithoutTheKey() {
         for (String key : new String[] {"made-up\nsecret", "made-up-s\u00e9cret"}) {
@@ -261,7 +264,9 @@ class ClaudeStoryPickerTest {
     /** The client is made at the first question, so no credential is read here. */
     @Test
     void pickerExistsOnlyWhileAModelIsSet() {
+        // Without the environment's variables: one set for a real run must not decide what this test sees.
         ApplicationContextRunner context = new ApplicationContextRunner()
+                .withInitializer(c -> c.getEnvironment().getPropertySources().remove("systemEnvironment"))
                 .withUserConfiguration(ClaudeStoryPicker.class);
 
         context.run(without -> assertThat(without).doesNotHaveBean(StoryPicker.class));

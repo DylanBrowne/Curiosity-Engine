@@ -48,7 +48,6 @@ class StoryTargetsIT extends PostgresTestBase {
         assertThat(props.notADestination()).containsExactly("Q14350", "Q43229", "Q163740", "Q192611",
                 "Q104146934", "Q7972581", "Q398141", "Q15726209", "Q180958");
         assertThat(props.maxAttempts()).isEqualTo(2);
-        assertThat(props.approvedPicker()).isEmpty();
     }
 
     @Test

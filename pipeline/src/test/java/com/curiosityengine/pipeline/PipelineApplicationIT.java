@@ -37,7 +37,7 @@ class PipelineApplicationIT extends PostgresTestBase {
         assertThat(version).isNotBlank();
     }
 
-    /** A run of pick-stories costs money, so application.yml must not turn the picker on. */
+    /** The base class blanks the model, so this shows only that no model means no picker. */
     @Test
     void thereIsNoStoryPickerUnlessAskedFor() {
         assertThat(pickStories.hasPicker()).isFalse();

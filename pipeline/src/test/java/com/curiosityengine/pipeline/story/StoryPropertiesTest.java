@@ -3,11 +3,24 @@ package com.curiosityengine.pipeline.story;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.io.ClassPathResource;
 
 class StoryPropertiesTest {
+
+    /**
+     * A run of pick-stories costs money, so application.yml must not turn the picker on. The file is read without a
+     * Spring context, because the tests' base class blanks the model.
+     */
+    @Test
+    void applicationYmlSetsNoModel() throws IOException {
+        assertThat(new YamlPropertySourceLoader().load("application", new ClassPathResource("application.yml")))
+                .isNotEmpty().noneMatch(source -> source.containsProperty("curiosity.stories.model"));
+    }
 
     @Test
     void everyTypeOnTheListMustBeAWikidataId() {
