@@ -100,6 +100,31 @@ class EnrichJobTest {
     }
 
     @Test
+    void firstErrorSurvivesWhenAStoppedRunCannotBeRecordedAtAll() {
+        when(runs.start(EnrichJob.JOB_NAME)).thenReturn(9L);
+        when(targets.wikipedia()).thenReturn(List.of(new Target("Q1", "Gone")));
+        when(targets.images()).thenReturn(List.of());
+        when(mediaWiki.wikipediaRevisions(any())).thenReturn(Map.of());
+        when(staging.summaryCount()).thenReturn(1);
+        RuntimeException first = new IllegalStateException("database down");
+        RuntimeException second = new IllegalStateException("still down");
+        doThrow(first, second).when(runs).fail(anyLong(), any(), anyString());
+
+        assertThatThrownBy(() -> job.run(false)).isSameAs(first).hasSuppressedException(second);
+    }
+
+    @Test
+    void runIsFailedWhenRecordingItsSuccessFails() {
+        when(runs.start(EnrichJob.JOB_NAME)).thenReturn(9L);
+        RuntimeException databaseDown = new IllegalStateException("database down");
+        doThrow(databaseDown).when(runs).succeed(anyLong(), any());
+
+        assertThatThrownBy(() -> job.run(false)).isSameAs(databaseDown);
+
+        verify(runs).fail(eq(9L), any(), eq(databaseDown.toString()));
+    }
+
+    @Test
     void originalErrorSurvivesWhenRecordingTheFailureAlsoFails() {
         RuntimeException failure = new IllegalStateException("no targets table");
         when(targets.wikipedia()).thenThrow(failure);

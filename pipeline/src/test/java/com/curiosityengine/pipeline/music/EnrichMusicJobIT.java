@@ -474,6 +474,20 @@ class EnrichMusicJobIT extends PostgresTestBase {
                 .hasSuppressedException(databaseDown);
     }
 
+    /** Staging has been written by then, although the run log says FAILED. */
+    @Test
+    void runIsFailedWhenRecordingItsSuccessFails() {
+        seedPlacesWithASession(1);
+        RuntimeException databaseDown = new DataAccessResourceFailureException("database down");
+        doThrow(databaseDown).when(runs).succeed(anyLong(), any());
+
+        assertThatThrownBy(() -> job.run(REGION, false)).isSameAs(databaseDown);
+
+        assertThat(moments()).hasSize(1);
+        assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("enriched", 1);
+        assertThat(errorMessage()).isEqualTo(databaseDown.toString());
+    }
+
     // --- drop guard ------------------------------------------------------------------------------
 
     @Test

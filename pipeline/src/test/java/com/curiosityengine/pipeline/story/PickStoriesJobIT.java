@@ -443,6 +443,20 @@ class PickStoriesJobIT extends PostgresTestBase {
                 .doesNotContain("\"destination\"");
     }
 
+    /** Staging has been written by then, although the run log says FAILED. */
+    @Test
+    void runIsFailedWhenRecordingItsSuccessFails() {
+        places(1);
+        RuntimeException databaseDown = new DataAccessResourceFailureException("database down");
+        doThrow(databaseDown).when(runs).succeed(anyLong(), any());
+
+        assertThatThrownBy(() -> job.run(false)).isSameAs(databaseDown);
+
+        assertThat(hooks()).hasSize(1);
+        assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("enriched", 1)
+                .containsEntry("error_message", databaseDown.toString());
+    }
+
     // --- the drop guard --------------------------------------------------------------------------
 
     @Test

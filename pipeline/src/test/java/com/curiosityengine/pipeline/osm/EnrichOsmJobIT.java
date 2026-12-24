@@ -14,6 +14,7 @@ import com.curiosityengine.pipeline.graph.StagingFixtures;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
+import com.curiosityengine.pipeline.support.RunEndings;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer.Response;
 import com.curiosityengine.pipeline.wikidata.UpstreamException;
@@ -464,6 +465,39 @@ class EnrichOsmJobIT extends PostgresTestBase {
         assertThatThrownBy(() -> job.run(REGION, false)).isSameAs(failure).hasSuppressedException(databaseDown);
 
         assertThat(cachedNames()).as("no run folder").containsExactly(cachedExtracts("261221"));
+    }
+
+    /** Staging has been written by then, although the run log says FAILED. */
+    @Test
+    void runIsFailedWhenRecordingItsSuccessFails() {
+        List<String> before = seedOnePlace();
+        publish("261222", feature("w8801", 4, MOVED_BLOCK));
+        RuntimeException databaseDown = new DataAccessResourceFailureException("database down");
+        doThrow(databaseDown).when(runs).succeed(anyLong(), any());
+
+        assertThatThrownBy(() -> job.run(REGION, false)).isSameAs(databaseDown);
+
+        assertThat(stagedOsmRows()).isNotEqualTo(before);
+        assertThat(cachedNames()).as("only a success deletes the older extract")
+                .containsExactly(cachedExtracts("261221", "261222"));
+        assertThat(latestRun()).containsEntry("status", "FAILED");
+        assertThat(errorMessage()).isEqualTo(databaseDown.toString());
+    }
+
+    @Test
+    void logsHowEachRunEnded(CapturedOutput output) {
+        seedTenPlacesAndPublishADrop();
+        Object succeeded = latestRun().get("id");
+        long stopped = job.run(REGION, false).runId();
+        doThrow(new DataAccessResourceFailureException("database down")).when(qualityChecks).saveAll(anyLong(), any());
+        assertThatThrownBy(() -> job.run(REGION, false)).hasMessage("database down");
+        Object failed = latestRun().get("id");
+
+        assertThat(RunEndings.of(EnrichOsmJob.class, output)).containsExactly(
+                "INFO Run " + succeeded + " succeeded: " + new RunCounts(10, 10, 10, 0, 0, 0, 0, 0, 20),
+                "ERROR Run " + stopped + " stopped by the drop guard, staging left unchanged: "
+                        + "osm_link_count_drop: 7 of 10 (70%) < 80%",
+                "ERROR Run " + failed + " failed after " + new RunCounts(10, 9, 0, 0, 2, 1, 0, 0, 0));
     }
 
     // --- files -----------------------------------------------------------------------------------

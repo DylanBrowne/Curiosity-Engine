@@ -13,6 +13,7 @@ import com.curiosityengine.pipeline.graph.StagingFixtures;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
+import com.curiosityengine.pipeline.support.RunEndings;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer.Request;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer.Response;
@@ -313,6 +314,38 @@ class EnrichBooksJobIT extends PostgresTestBase {
 
         assertThatThrownBy(() -> job.run(REGION, false)).hasMessageContaining("run ingest first")
                 .hasSuppressedException(databaseDown);
+    }
+
+    /** Staging has been written by then, although the run log says FAILED. */
+    @Test
+    void runIsFailedWhenRecordingItsSuccessFails() {
+        seedTowns(1);
+        RuntimeException databaseDown = new DataAccessResourceFailureException("database down");
+        doThrow(databaseDown).when(runs).succeed(anyLong(), any());
+
+        assertThatThrownBy(() -> job.run(REGION, false)).isSameAs(databaseDown);
+
+        assertThat(links()).hasSize(1);
+        assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("enriched", 2);
+        assertThat(errorMessage()).isEqualTo(databaseDown.toString());
+    }
+
+    @Test
+    void logsHowEachRunEnded(CapturedOutput output) {
+        seedTenTownsAndLose(3);
+        Object succeeded = latestRun().get("id");
+        long stopped = job.run(REGION, false).runId();
+        doThrow(new DataAccessResourceFailureException("database down")).when(qualityChecks).saveAll(anyLong(), any());
+        assertThatThrownBy(() -> job.run(REGION, false)).hasMessage("database down");
+        Object failed = latestRun().get("id");
+
+        assertThat(RunEndings.of(EnrichBooksJob.class, output)).containsExactly(
+                "INFO Run " + succeeded + " succeeded: " + new RunCounts(10, 10, 10, 0, 0, 0, 0, 0, 20)
+                        + ". towns with books: 10 of 10; people with books: 0 of 0; books linked to them: 10",
+                "ERROR Run " + stopped + " stopped by the drop guard, staging left unchanged: "
+                        + "book_item_count_drop: 7 of 10 (70%) < 80%"
+                        + ". It found towns with books: 7 of 10; people with books: 0 of 0; books linked to them: 7",
+                "ERROR Run " + failed + " failed after " + new RunCounts(10, 10, 0, 0, 0, 0, 0, 0, 0));
     }
 
     // --- drop guard ------------------------------------------------------------------------------
