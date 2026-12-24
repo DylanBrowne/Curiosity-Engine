@@ -16,6 +16,7 @@ import com.curiosityengine.pipeline.story.PickStoriesJob;
 import java.io.PrintStream;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -127,19 +128,7 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
         if (region == null) {
             return;
         }
-        try {
-            EnrichResult result = enrichMusicJob.run(region.code(), acceptDrop);
-            if (result.written()) {
-                exitCode = OK;
-            } else {
-                err.println("Music not written; blocked by: " + failedChecks(result.checks()));
-                exitCode = RUN_FAILED;
-            }
-        } catch (RuntimeException failed) {
-            // Details and the run id are in the log and ops.pipeline_runs.
-            err.println("Enrich-music failed: " + failed);
-            exitCode = RUN_FAILED;
-        }
+        runGuarded("Enrich-music", "Music", () -> enrichMusicJob.run(region.code(), acceptDrop));
     }
 
     private void enrichBooks(ApplicationArguments args) {
@@ -160,19 +149,7 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
             badArguments(noSuffix.getMessage());
             return;
         }
-        try {
-            EnrichResult result = enrichBooksJob.run(region.code(), acceptDrop);
-            if (result.written()) {
-                exitCode = OK;
-            } else {
-                err.println("Books not written; blocked by: " + failedChecks(result.checks()));
-                exitCode = RUN_FAILED;
-            }
-        } catch (RuntimeException failed) {
-            // Details and the run id are in the log and ops.pipeline_runs.
-            err.println("Enrich-books failed: " + failed);
-            exitCode = RUN_FAILED;
-        }
+        runGuarded("Enrich-books", "Books", () -> enrichBooksJob.run(region.code(), acceptDrop));
     }
 
     private void enrich(ApplicationArguments args) {
@@ -183,18 +160,7 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
         if (acceptDrop == null) {
             return;
         }
-        try {
-            EnrichResult result = enrichJob.run(acceptDrop);
-            if (result.written()) {
-                exitCode = OK;
-            } else {
-                err.println("Enrichment not written; blocked by: " + failedChecks(result.checks()));
-                exitCode = RUN_FAILED;
-            }
-        } catch (RuntimeException failed) {
-            err.println("Enrich failed: " + failed); // details and the run id are in the log and ops.pipeline_runs
-            exitCode = RUN_FAILED;
-        }
+        runGuarded("Enrich", "Enrichment", () -> enrichJob.run(acceptDrop));
     }
 
     private void pickStories(ApplicationArguments args) {
@@ -212,19 +178,7 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
                     + "add --curiosity.stories.model=claude-haiku-5-5 to turn the picker on.");
             return;
         }
-        try {
-            EnrichResult result = pickStoriesJob.run(acceptDrop);
-            if (result.written()) {
-                exitCode = OK;
-            } else {
-                err.println("Stories not written; blocked by: " + failedChecks(result.checks()));
-                exitCode = RUN_FAILED;
-            }
-        } catch (RuntimeException failed) {
-            // Details and the run id are in the log and ops.pipeline_runs.
-            err.println("Pick-stories failed: " + failed);
-            exitCode = RUN_FAILED;
-        }
+        runGuarded("Pick-stories", "Stories", () -> pickStoriesJob.run(acceptDrop));
     }
 
     private void enrichOsm(ApplicationArguments args) {
@@ -245,18 +199,7 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
             badArguments(noExtract.getMessage());
             return;
         }
-        try {
-            EnrichResult result = enrichOsmJob.run(region.code(), acceptDrop);
-            if (result.written()) {
-                exitCode = OK;
-            } else {
-                err.println("OSM data not written; blocked by: " + failedChecks(result.checks()));
-                exitCode = RUN_FAILED;
-            }
-        } catch (RuntimeException failed) {
-            err.println("Enrich-osm failed: " + failed); // details and the run id are in the log and ops.pipeline_runs
-            exitCode = RUN_FAILED;
-        }
+        runGuarded("Enrich-osm", "OSM data", () -> enrichOsmJob.run(region.code(), acceptDrop));
     }
 
     private void buildGraph(ApplicationArguments args) {
@@ -277,6 +220,28 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
             }
         } catch (RuntimeException failed) {
             err.println("Build failed: " + failed); // details and the run id are in the log and ops.pipeline_runs
+            exitCode = RUN_FAILED;
+        }
+    }
+
+    /**
+     * Runs a job that the drop guard can stop, and reports how it ended.
+     *
+     * @param command starts the message when the run failed
+     * @param data    what the job would have written, starts the message when the guard stopped the run
+     */
+    private void runGuarded(String command, String data, Supplier<EnrichResult> job) {
+        try {
+            EnrichResult result = job.get();
+            if (result.written()) {
+                exitCode = OK;
+            } else {
+                err.println(data + " not written; blocked by: " + failedChecks(result.checks()));
+                exitCode = RUN_FAILED;
+            }
+        } catch (RuntimeException failed) {
+            // Details and the run id are in the log and ops.pipeline_runs.
+            err.println(command + " failed: " + failed);
             exitCode = RUN_FAILED;
         }
     }
