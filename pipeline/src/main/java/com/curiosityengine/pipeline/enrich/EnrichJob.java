@@ -116,12 +116,14 @@ public class EnrichJob {
                     new DropCheck(DropGuard.SUMMARY_COUNT_DROP, staging.summaryCount(), summaries.parsed().size()),
                     new DropCheck(DropGuard.IMAGE_COUNT_DROP, staging.imageCount(), images.parsed().size()));
             List<QualityCheckResult> checks = drops.stream().map(d -> DropGuard.check(d, acceptDrop)).toList();
-            qualityChecks.saveAll(runId, checks);
             Set<String> failedNames = checks.stream().filter(c -> !c.passed()).map(QualityCheckResult::name)
                     .collect(Collectors.toSet());
             List<DropCheck> failed = drops.stream().filter(d -> failedNames.contains(d.name())).toList();
             if (!failed.isEmpty()) {
                 guardMessage = DropGuard.failureMessage(failed);
+            }
+            qualityChecks.saveAll(runId, checks);
+            if (guardMessage != null) {
                 return stopByGuard(runId, guardMessage, checks, summaries, images, counter);
             }
 

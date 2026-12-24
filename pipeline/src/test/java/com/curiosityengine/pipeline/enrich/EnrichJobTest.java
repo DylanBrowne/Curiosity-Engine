@@ -69,6 +69,21 @@ class EnrichJobTest {
     }
 
     @Test
+    void guardMessageStaysFirstWhenRecordingTheChecksFails() {
+        when(runs.start(EnrichJob.JOB_NAME)).thenReturn(9L);
+        when(targets.wikipedia()).thenReturn(List.of(new Target("Q1", "Gone")));
+        when(targets.images()).thenReturn(List.of());
+        when(mediaWiki.wikipediaRevisions(any())).thenReturn(Map.of());
+        when(staging.summaryCount()).thenReturn(1);
+        RuntimeException databaseDown = new IllegalStateException("database down");
+        doThrow(databaseDown).when(qualityChecks).saveAll(anyLong(), any());
+
+        assertThatThrownBy(() -> job.run(false)).isSameAs(databaseDown);
+
+        verify(runs).fail(eq(9L), any(), eq("summary_count_drop: 0 of 1 (0%) < 80%; then " + databaseDown));
+    }
+
+    @Test
     void guardMessageSurvivesWhenMarkingTheRunFailedFailsOnce() {
         when(runs.start(EnrichJob.JOB_NAME)).thenReturn(9L);
         when(targets.wikipedia()).thenReturn(List.of(new Target("Q1", "Gone")));
