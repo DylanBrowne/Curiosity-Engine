@@ -87,26 +87,26 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
     public void run(ApplicationArguments args) {
         List<String> commands = args.getNonOptionArgs();
         String command = commands.size() == 1 ? commands.getFirst() : "";
-        switch (command) {
-            case "ingest" -> ingest(args);
-            case "enrich-music" -> enrichMusic(args);
-            case "enrich-books" -> enrichBooks(args);
-            case "enrich" -> enrich(args);
-            case "pick-stories" -> pickStories(args);
-            case "enrich-osm" -> enrichOsm(args);
-            case "build-graph" -> buildGraph(args);
-            default -> badArguments(USAGE);
+        try {
+            switch (command) {
+                case "ingest" -> ingest(args);
+                case "enrich-music" -> enrichMusic(args);
+                case "enrich-books" -> enrichBooks(args);
+                case "enrich" -> enrich(args);
+                case "pick-stories" -> pickStories(args);
+                case "enrich-osm" -> enrichOsm(args);
+                case "build-graph" -> buildGraph(args);
+                default -> throw new BadArguments(USAGE);
+            }
+        } catch (BadArguments bad) {
+            err.println(bad.getMessage());
+            exitCode = BAD_ARGUMENTS;
         }
     }
 
     private void ingest(ApplicationArguments args) {
-        if (!takesOnly(args, "region")) {
-            return;
-        }
-        Region region = parseRegion(args);
-        if (region == null) {
-            return;
-        }
+        requireOnly(args, "region");
+        Region region = region(args);
         try {
             ingestJob.run(region.code());
             exitCode = OK;
@@ -117,99 +117,48 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
     }
 
     private void enrichMusic(ApplicationArguments args) {
-        if (!takesOnly(args, "region", "accept-drop")) {
-            return;
-        }
-        Boolean acceptDrop = parseAcceptDrop(args);
-        if (acceptDrop == null) {
-            return;
-        }
-        Region region = parseRegion(args);
-        if (region == null) {
-            return;
-        }
+        requireOnly(args, "region", "accept-drop");
+        boolean acceptDrop = acceptDrop(args);
+        Region region = region(args);
         runGuarded("Enrich-music", "Music", () -> enrichMusicJob.run(region.code(), acceptDrop));
     }
 
     private void enrichBooks(ApplicationArguments args) {
-        if (!takesOnly(args, "region", "accept-drop")) {
-            return;
-        }
-        Boolean acceptDrop = parseAcceptDrop(args);
-        if (acceptDrop == null) {
-            return;
-        }
-        Region region = parseRegion(args);
-        if (region == null) {
-            return;
-        }
-        try {
-            region.requiredOpenLibraryPlaceSuffix(); // here, so that it counts as a bad argument, not a failed run
-        } catch (IllegalArgumentException noSuffix) {
-            badArguments(noSuffix.getMessage());
-            return;
-        }
+        requireOnly(args, "region", "accept-drop");
+        boolean acceptDrop = acceptDrop(args);
+        Region region = region(args);
+        configured(region::requiredOpenLibraryPlaceSuffix);
         runGuarded("Enrich-books", "Books", () -> enrichBooksJob.run(region.code(), acceptDrop));
     }
 
     private void enrich(ApplicationArguments args) {
-        if (!takesOnly(args, "accept-drop")) {
-            return;
-        }
-        Boolean acceptDrop = parseAcceptDrop(args);
-        if (acceptDrop == null) {
-            return;
-        }
+        requireOnly(args, "accept-drop");
+        boolean acceptDrop = acceptDrop(args);
         runGuarded("Enrich", "Enrichment", () -> enrichJob.run(acceptDrop));
     }
 
     private void pickStories(ApplicationArguments args) {
         // The model is a setting, but one that is usually given here, for the run that is to cost money.
-        if (!takesOnly(args, "accept-drop", "curiosity.stories.model")) {
-            return;
-        }
-        Boolean acceptDrop = parseAcceptDrop(args);
-        if (acceptDrop == null) {
-            return;
-        }
+        requireOnly(args, "accept-drop", "curiosity.stories.model");
+        boolean acceptDrop = acceptDrop(args);
         if (!pickStoriesJob.hasPicker()) {
-            // Nothing was run.
-            badArguments("No story picker is configured, so pick-stories cannot run. A run costs money; "
+            throw new BadArguments("No story picker is configured, so pick-stories cannot run. A run costs money; "
                     + "add --curiosity.stories.model=claude-haiku-5-5 to turn the picker on.");
-            return;
         }
         runGuarded("Pick-stories", "Stories", () -> pickStoriesJob.run(acceptDrop));
     }
 
     private void enrichOsm(ApplicationArguments args) {
-        if (!takesOnly(args, "region", "accept-drop")) {
-            return;
-        }
-        Boolean acceptDrop = parseAcceptDrop(args);
-        if (acceptDrop == null) {
-            return;
-        }
-        Region region = parseRegion(args);
-        if (region == null) {
-            return;
-        }
-        try {
-            region.requiredOsmExtractUrl(); // checked here so that it counts as a bad argument, not a failed run
-        } catch (IllegalArgumentException noExtract) {
-            badArguments(noExtract.getMessage());
-            return;
-        }
+        requireOnly(args, "region", "accept-drop");
+        boolean acceptDrop = acceptDrop(args);
+        Region region = region(args);
+        configured(region::requiredOsmExtractUrl);
         runGuarded("Enrich-osm", "OSM data", () -> enrichOsmJob.run(region.code(), acceptDrop));
     }
 
     private void buildGraph(ApplicationArguments args) {
-        if (!takesOnly(args, "accept-drop")) {
-            return;
-        }
-        Boolean acceptDrop = parseAcceptDrop(args);
-        if (acceptDrop == null) {
-            return;
-        }
+        requireOnly(args, "accept-drop");
+        boolean acceptDrop = acceptDrop(args);
         try {
             BuildResult result = buildGraphJob.run(acceptDrop);
             if (result.promoted()) {
@@ -246,46 +195,41 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
         }
     }
 
-    /** Whether the command was given no option but the allowed ones; reports bad arguments if not. */
-    private boolean takesOnly(ApplicationArguments args, String... allowed) {
-        boolean valid = Set.of(allowed).containsAll(args.getOptionNames());
-        if (!valid) {
-            badArguments(USAGE);
+    /** Refuses any option but the allowed ones. */
+    private static void requireOnly(ApplicationArguments args, String... allowed) {
+        if (!Set.of(allowed).containsAll(args.getOptionNames())) {
+            throw new BadArguments(USAGE);
         }
-        return valid;
+    }
+
+    /** Reads the one {@code --region=<code>} a command needs. */
+    private Region region(ApplicationArguments args) {
+        List<String> codes = args.getOptionValues("region");
+        if (codes == null || codes.size() != 1 || codes.getFirst().isBlank()) {
+            throw new BadArguments(USAGE);
+        }
+        return configured(() -> regions.get(codes.getFirst()));
+    }
+
+    /** Whether the valueless {@code --accept-drop} was given. */
+    private static boolean acceptDrop(ApplicationArguments args) {
+        List<String> values = args.getOptionValues("accept-drop");
+        if (values != null && !values.isEmpty()) {
+            throw new BadArguments(USAGE);
+        }
+        return values != null;
     }
 
     /**
-     * Reads the one {@code --region=<code>} a command needs.
-     *
-     * @return the configured region, or {@code null} after reporting bad arguments
+     * Reads a setting that the command needs. The jobs check these too, but here a missing one counts as a bad
+     * argument, not as a failed run.
      */
-    private Region parseRegion(ApplicationArguments args) {
-        List<String> region = args.getOptionValues("region");
-        if (region == null || region.size() != 1 || region.getFirst().isBlank()) {
-            badArguments(USAGE);
-            return null;
-        }
+    private static <T> T configured(Supplier<T> setting) {
         try {
-            return regions.get(region.getFirst());
-        } catch (IllegalArgumentException unknown) {
-            badArguments(unknown.getMessage());
-            return null;
+            return setting.get();
+        } catch (IllegalArgumentException missing) {
+            throw new BadArguments(missing.getMessage());
         }
-    }
-
-    /**
-     * Reads the valueless {@code --accept-drop}.
-     *
-     * @return whether the flag was given, or {@code null} after reporting bad arguments
-     */
-    private Boolean parseAcceptDrop(ApplicationArguments args) {
-        List<String> acceptDrop = args.getOptionValues("accept-drop");
-        if (acceptDrop != null && !acceptDrop.isEmpty()) {
-            badArguments(USAGE);
-            return null;
-        }
-        return acceptDrop != null;
     }
 
     private static String failedChecks(List<QualityCheckResult> checks) {
@@ -293,13 +237,15 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
                 .map(c -> c.name() + " (" + c.detail() + ")").collect(Collectors.joining("; "));
     }
 
-    private void badArguments(String message) {
-        err.println(message);
-        exitCode = BAD_ARGUMENTS;
-    }
-
     @Override
     public int getExitCode() {
         return exitCode;
+    }
+
+    /** Stops a command before it runs anything. The message is for the person who typed it. */
+    private static final class BadArguments extends RuntimeException {
+        BadArguments(String message) {
+            super(message);
+        }
     }
 }
