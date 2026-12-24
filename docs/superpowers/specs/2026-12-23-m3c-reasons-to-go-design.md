@@ -148,10 +148,11 @@ requests today.
   when the whole service is busy, so refusals happen at any speed. During measurement about half of requests were
   refused, even 3 seconds apart. **(corrected)** Refusals are not independent: they come in stretches of a minute
   or more, each with `Retry-After: 1`. So that header is only a minimum, and the waits between the five attempts
-  double from 4 to 32 seconds, a minute in total. The first live runs waited 1 second each time, and lost 11 to 16
-  records per run.
+  double from 4 to 32 seconds, a minute in total. The first live runs asked again every 2 seconds: one finished
+  with 11 releases skipped, and two gave up at the 25% limit below.
 - **A venue that still fails after the retries is skipped, and its latest raw row is used.** This differs from
-  `enrich`, where a failed request fails the run, because seven venues have never answered. Skips are counted and
+  `enrich`, where a failed request fails the run, because a busy spell can outlast the retries. **(corrected)** The
+  seven venues that never answered while we measured did answer in the first live run. Skips are counted and
   logged by ID. If more than 25% of venues are skipped, the run fails. **(my call)** Seven of 60 is already 12%.
 
 **Turn relations into moments.** Three kinds:

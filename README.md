@@ -175,15 +175,15 @@ Wikidata item for their MusicBrainz ID becomes a topic. Any other stays plain te
 a venue closed, if all of the place's venues closed and MusicBrainz gives a date.
 
 The run takes several minutes: it makes one request per venue and per release recorded there, at least 2 s apart,
-and MusicBrainz often answers 503 when busy, which means waiting and asking again, for a
-minute or more per record. Settings
-(`curiosity.musicbrainz.*`), all with defaults:
+and MusicBrainz often answers 503 when busy, which means waiting and asking again, for up to about a minute per
+record. In a busy spell the run can take half an hour or more. Settings (`curiosity.musicbrainz.*`), all with
+defaults:
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `api-url` | `https://musicbrainz.org/ws/2` | Root of the web service. |
 | `min-delay-ms` | `2000` | Minimum gap between requests. MusicBrainz allows one a second. |
-| `max-attempts` | `5` | Attempts per request, including the first. |
+| `max-attempts` | `5` | Attempts per request, including the first. Each extra one doubles the last wait, which is 32 s with the defaults. |
 
 **Skipped** means that MusicBrainz gave no usable answer for a venue or release, after all attempts for
 errors that are retried. The run uses the latest stored record, if there is one. If more than 25% of the
