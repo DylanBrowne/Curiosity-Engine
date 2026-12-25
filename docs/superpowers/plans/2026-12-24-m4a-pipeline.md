@@ -122,7 +122,7 @@ Pure code and configuration.
 | set | yes | any | the moment's own text |
 | null | any | any | the moment's own text |
 
-The name is `artist_name`, the first artist of a joint credit. `source_url` and `license` stay the moment's. History hooks keep their place behind music and also need the place to be in `curated.suggestion`.
+The name is the artist's label in the graph, not `artist_name`: a joint credit can name people by last name only ("Parker / Schlippenbach / Lytton"). `source_url` and `license` stay the moment's. History hooks keep their place behind music and also need the place to be in `curated.suggestion`.
 
 - [ ] **Step 1: Failing tests.**
   - Parser: `countsSitelinks`, `itemWithoutPagesHasNone` (payload with `"sitelinks":[]`). Repository: `changedSitelinksIsAChange`.
@@ -263,7 +263,7 @@ Pure code and configuration.
   | `suggestion_coverage` | about 1,748; left out 6,222 / 118 / 131 / 2 / 32 |
   | `visit_check` | about 1,302 names fit, 74 confirmed, 37 rejected; the rest to review |
   | Links with `show_visit` | about 1,372 |
-  | Music hooks | 34; The Crocodile: "Nirvana played here on 4 October 1992." Benaroya Hall: "Bob Dylan with Norah Jones played here on 16 July 2005." KNDD keeps "recorded here". |
+  | Music hooks | 34; The Crocodile: "Nirvana played here on 4 October 1992." Benaroya Hall: "Bob Dylan played here on 16 July 2005." Seattle Asian Art Museum: "Evan Parker played here on 14 May 2003." KNDD keeps "recorded here". |
   | Capitol Cider, Raygun Lounge, Bill Gates's house, Sam Hill House | no `show_visit` |
 
 - [ ] **Step 5: Explain every difference** of more than a few places before the pull request. Record the results in `docs/m4/osm-name-check.md` and commit.
