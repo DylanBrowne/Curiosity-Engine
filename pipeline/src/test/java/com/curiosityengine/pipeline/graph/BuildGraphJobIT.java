@@ -285,7 +285,8 @@ class BuildGraphJobIT extends PostgresTestBase {
         fixtures.wikipediaTitle("Q6001", "Title Q6001"); // an artist people know, so both places get a hook
         fixtures.moment("Q5000", 1, "release", "mbid-a", "Q6001", ingestRun);
         fixtures.moment("Q5000", 2, "session", "mbid-b", null, ingestRun);
-        fixtures.moment("Q5001", 1, "release", "mbid-a", "Q6001", ingestRun);
+        fixtures.moment("Q5001", 1, "event", null, null, ingestRun);
+        fixtures.moment("Q5001", 2, "release", "mbid-a", "Q6001", ingestRun);
         fixtures.topic("Q6002", ingestRun); // a topic without books
         fixtures.link("Q5000", "P84", "Q6001");
         fixtures.link("Q5000", "P149", "Q6002");

@@ -123,18 +123,44 @@ class HookBuilderIT extends PostgresTestBase {
         rebuild();
 
         assertThat(hooks()).containsExactly(
-                "Q1|music|Artist mbid-a played here on 4 October 1992.|https://musicbrainz.org/session/Q1-1|CC0-1.0");
+                "Q1|music|Topic Q100 played here on 4 October 1992.|https://musicbrainz.org/session/Q1-1|CC0-1.0");
     }
 
     @Test
     void liveAlbumIsNamed() {
         place("Q1");
         fixtures.moment("Q1", 1, "release", "mbid-a", "Q100", LocalDate.of(1991, 10, 31), runId);
+        momentText("Q1", "“Title 1” by Artist mbid-a was recorded here on 31 October 1991.");
 
         rebuild();
 
-        assertThat(hooks()).containsExactly("Q1|music|Artist mbid-a played here on 31 October 1991. You can still hear"
+        assertThat(hooks()).containsExactly("Q1|music|Topic Q100 played here on 31 October 1991. You can still hear"
                 + " that show on “Title 1”.|https://musicbrainz.org/release/Q1-1|CC0-1.0");
+    }
+
+    @Test
+    void partlyRecordedReleaseKeepsItsText() {
+        place("Q1");
+        fixtures.moment("Q1", 1, "release", "mbid-a", "Q100", LocalDate.of(1991, 10, 31), runId);
+        momentText("Q1", "“Title 1” by Artist mbid-a was partly recorded here on 31 October 1991.");
+
+        rebuild();
+
+        assertThat(hookTexts())
+                .containsExactly("Q1|“Title 1” by Artist mbid-a was partly recorded here on 31 October 1991.");
+    }
+
+    /** A joint credit can name people by last name only. */
+    @Test
+    void artistIsNamedAsTheirItemIs() {
+        jdbc.sql("update staging.topic set label = 'Evan Parker' where qid = 'Q100'").update();
+        place("Q1");
+        fixtures.moment("Q1", 1, "session", "mbid-a", "Q100", LocalDate.of(2003, 5, 14), runId);
+        jdbc.sql("update staging.music_moment set artist_name = 'Parker' where qid = 'Q1'").update();
+
+        rebuild();
+
+        assertThat(hookTexts()).containsExactly("Q1|Evan Parker played here on 14 May 2003.");
     }
 
     @Test
@@ -145,10 +171,12 @@ class HookBuilderIT extends PostgresTestBase {
         place("Q2");
         fixtures.placeTypes("Q2", "Q14350"); // a radio station
         fixtures.moment("Q2", 1, "release", "mbid-b", "Q100", LocalDate.of(1991, 10, 31), runId);
+        momentText("Q2", "“Title 1” was recorded here on 31 October 1991."); // outside a studio this would be reworded
 
         rebuild();
 
-        assertThat(hookTexts()).containsExactly("Q1|Moment 1 of Q1.", "Q2|Moment 1 of Q2.");
+        assertThat(hookTexts()).containsExactly(
+                "Q1|Moment 1 of Q1.", "Q2|“Title 1” was recorded here on 31 October 1991.");
     }
 
     @Test
@@ -251,6 +279,11 @@ class HookBuilderIT extends PostgresTestBase {
 
     private List<String> hooks() {
         return rows("select concat_ws('|', qid, kind, text, source_url, license) from curated.place_hook order by qid");
+    }
+
+    private void momentText(String qid, String text) {
+        jdbc.sql("update staging.music_moment set text = :text where qid = :q").param("text", text).param("q", qid)
+                .update();
     }
 
     private List<String> hookTexts() {
