@@ -342,7 +342,7 @@ first words of all of them were read: nearly all are gone. In doubt a place is l
 stand are listed and stay: Fort Casey, St. Edward Seminary and Majestic Bay Theaters. The rule works in any region
 with English summaries.
 
-**Rule 5, the exceptions.** 36 places that the other rules do not reliably catch: disasters and deaths, private homes,
+**Rule 5, the exceptions.** 35 places that the other rules do not reliably catch: disasters and deaths, private homes,
 places the public cannot enter, and a few that are neither college nor open to everyone. The appendix lists them with
 reasons.
 

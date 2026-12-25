@@ -54,7 +54,7 @@ Pure code and configuration.
     - `Optional<DroppedBy> droppedBy(Candidate place)`: the first rule that drops it;
     - `static boolean readsAsGone(String summary)`.
 
-**Values for `application.yml`:** school types, each with its name as a comment: Q9826 high school, Q3914 school, Q9842 primary school, Q149566 middle school, Q1244442 school building, Q423208 private school, Q428602 university-preparatory school, Q1138671 Catholic school, Q22713629 girls' school, Q6190035 Jewish day school, Q1308121 one-room school, Q14551995 Waldorf school, Q269770 boarding school. `open-schools`: the five of §7. `still-there`: Q261208 Fort Casey, Q7587814 St. Edward Seminary, Q7749676 Majestic Bay Theaters. `never`: all 36 of the appendix. A reason starts with the place's name.
+**Values for `application.yml`:** school types, each with its name as a comment: Q9826 high school, Q3914 school, Q9842 primary school, Q149566 middle school, Q1244442 school building, Q423208 private school, Q428602 university-preparatory school, Q1138671 Catholic school, Q22713629 girls' school, Q6190035 Jewish day school, Q1308121 one-room school, Q14551995 Waldorf school, Q269770 boarding school. `open-schools`: the five of §7. `still-there`: Q261208 Fort Casey, Q7587814 St. Edward Seminary, Q7749676 Majestic Bay Theaters. `never`: all 35 of the appendix. A reason starts with the place's name.
 
 **`readsAsGone`,** the rule that was measured:
 1. Remove `\([^()]*\)` three times, for nested parentheses. Replace runs of white space with one space. Keep the first 600 characters.
@@ -64,7 +64,7 @@ Pure code and configuration.
 - [ ] **Step 1: Failing tests.**
   - Rules: `summaryAndPictureIsEnough`; `musicMomentAloneIsEnough`; `summaryWithoutPictureIsNot`; `schoolIsDropped`; `schoolOpenToEveryoneStays`; `closingDateDrops`; `exceptionDrops`; `firstRuleIsReported` (a school that is gone reports `SCHOOL`); `placeThatStillStandsStays`.
   - `readsAsGone`: true for "Tin Table was a restaurant in Seattle." and "The Kingdome (officially X) was a multi-purpose stadium."; false for "It is a former hotel.", "The Burton Masonic Hall was built in 1894.", null and "". `verbInParenthesesDoesNotCount`.
-  - Properties: `malformedIdIsRejected`; `blankReasonIsRejected`; `idOnTwoListsIsRejected`; `shippedConfigurationBinds` (13 types, 5, 3 and 36 entries).
+  - Properties: `malformedIdIsRejected`; `blankReasonIsRejected`; `idOnTwoListsIsRejected`; `shippedConfigurationBinds` (13 types, 5, 3 and 35 entries).
 - [ ] **Step 2: Run them.** Expected: FAIL to compile.
 - [ ] **Step 3: Implement.** Register the properties the way `GraphProperties` is.
 - [ ] **Step 4: Run** `./gradlew build`. Expected: green.
