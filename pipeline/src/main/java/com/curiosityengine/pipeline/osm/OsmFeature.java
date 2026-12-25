@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 record OsmFeature(String featureId, OsmType type, long osmId, int version, SortedMap<String, String> tags,
         Shape shape, String geometry, String payload) {
 
-    private static final Pattern QID = Pattern.compile("Q[1-9][0-9]*");
+    static final Pattern QID = Pattern.compile("Q[1-9][0-9]*");
 
     /** Keys that mark a feature as a line, so that a closed one is a loop and not an area. */
     private static final List<String> LINEAR_KEYS = List.of("highway", "railway", "waterway", "barrier");

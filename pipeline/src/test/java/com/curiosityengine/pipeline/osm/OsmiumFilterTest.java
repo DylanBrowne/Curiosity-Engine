@@ -163,7 +163,7 @@ class OsmiumFilterTest {
 
     private static OsmiumFilter filter(Duration timeout, Duration grace, List<String> command) {
         return new OsmiumFilter(
-                new OsmProperties(CACHE, Duration.ofMinutes(1), command, timeout, 10000, 250, Set.of()), grace);
+                new OsmProperties(CACHE, Duration.ofMinutes(1), command, timeout, 10000, 250, Set.of(), null), grace);
     }
 
     /** A killed program can take a moment to disappear. One that was not killed hangs for minutes. */

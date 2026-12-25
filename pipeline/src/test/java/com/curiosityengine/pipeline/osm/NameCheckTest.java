@@ -2,11 +2,19 @@ package com.curiosityengine.pipeline.osm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.curiosityengine.pipeline.region.RegionProperties;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.MutablePropertySources;
+import org.springframework.core.io.ClassPathResource;
 
 class NameCheckTest {
 
@@ -15,7 +23,7 @@ class NameCheckTest {
     private static final Set<String> REGION = Set.of("seattle");
 
     private final NameCheck check = new NameCheck(new OsmProperties(Path.of("cache"), Duration.ofMinutes(1),
-            List.of("filter"), Duration.ofMinutes(1), 10000, 250, GENERIC));
+            List.of("filter"), Duration.ofMinutes(1), 10000, 250, GENERIC, null));
 
     @Test
     void sameNameFits() {
@@ -80,6 +88,31 @@ class NameCheckTest {
         assertThat(check.fits(List.of("Cowen Park", "Pratt"), List.of("宇和島屋", "Pratt Center"), REGION)).isTrue();
         assertThat(check.fits(List.of(), List.of("Pratt"), REGION)).isFalse();
         assertThat(check.fits(List.of("Pratt"), List.of(), REGION)).isFalse();
+    }
+
+    /** The pairs of live names that a person judged. A change to the steps or the word lists must not trust them. */
+    @Test
+    void judgedPairsNeverFitByThemselves() throws IOException {
+        MutablePropertySources sources = new MutablePropertySources();
+        new YamlPropertySourceLoader().load("application", new ClassPathResource("application.yml"))
+                .forEach(sources::addLast);
+        Binder binder = new Binder(ConfigurationPropertySources.from(sources));
+        NameCheck shipped = new NameCheck(binder.bind("curiosity.osm", OsmProperties.class).get());
+        Set<String> regionWords = binder.bind("curiosity", RegionProperties.class).get()
+                .regions().get("puget-sound").commonNameWords();
+
+        List<String[]> rows = new ClassPathResource("osm/name-review.tsv")
+                .getContentAsString(StandardCharsets.UTF_8).lines()
+                .skip(1)
+                .map(line -> line.split("\t", -1))
+                .toList();
+        List<String[]> fitting = rows.stream()
+                .filter(row -> shipped.fits(List.of(row[2]), List.of(row[3]), regionWords))
+                .toList();
+
+        assertThat(fitting)
+                .isEqualTo(rows.stream().filter(row -> row[4].equals("names fit, but a person said no")).toList())
+                .hasSize(3);
     }
 
     private boolean fits(String ours, String theirs) {

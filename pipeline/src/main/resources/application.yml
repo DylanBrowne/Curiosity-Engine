@@ -31,6 +31,9 @@ curiosity:
         king, county, pierce, snohomish, kitsap, thurston
       ]
   osm:
+    # What a person decided about matches whose names do not settle them. Holds OpenStreetMap names, so it is under the
+    # ODbL (docs/m4/osm-name-check.md).
+    name-review: classpath:osm/name-review.tsv
     # Words that many places have in their name, such as "park". Two names that share only these do not fit.
     generic-name-words: [
       park, parks, school, schools, high, middle, elementary, junior, senior, hotel, inn, motel, church, cathedral,

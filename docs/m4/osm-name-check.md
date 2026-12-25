@@ -1,7 +1,8 @@
 # The OpenStreetMap name check, measured
 
 Date: 2026-12-24. Judged by Claude, from the data of both sides; Dylan can overrule any line. Names and IDs of features:
-© OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). `osm-name-review.csv` is under the ODbL too.
+© OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). The decisions are in
+`pipeline/src/main/resources/osm/name-review.tsv`, which holds OpenStreetMap names and so is under the ODbL too.
 
 **The question:** a place shows an address, website and wheelchair access from OpenStreetMap. When does the feature belong to
 something else? 1,413 places have such visit information.

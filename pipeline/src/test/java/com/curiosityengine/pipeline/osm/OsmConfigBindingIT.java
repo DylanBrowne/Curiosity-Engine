@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
 
 /** Proves the default settings bind in the real context, with the filter command split into its words. */
 class OsmConfigBindingIT extends PostgresTestBase {
@@ -27,5 +28,6 @@ class OsmConfigBindingIT extends PostgresTestBase {
         assertThat(properties.outlineToleranceM()).isEqualTo(250);
         // The first and last word of the list, and both spellings of one that NameCheck rewrites.
         assertThat(properties.genericNameWords()).contains("park", "offices", "theatre", "theater");
+        assertThat(properties.nameReview()).isEqualTo(new ClassPathResource("osm/name-review.tsv"));
     }
 }

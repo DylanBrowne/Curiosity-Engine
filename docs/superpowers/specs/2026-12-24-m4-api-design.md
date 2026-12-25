@@ -214,9 +214,9 @@ openstreetmap.org/copyright.
 **The rule: a wrong address is worse than a missing one.** So `visit` is there only if the match is trusted, and in
 doubt it is `null`. `enrich-osm` decides that, in this order:
 
-1. **A person decided.** `osm-name-review.csv` holds the decisions, `show` or `hide`, each with a reason. A decision
-   counts for one place, one feature and the feature's name at that time. If OpenStreetMap changes the name, the
-   decision is void and the place goes back to review.
+1. **A person decided.** `pipeline/src/main/resources/osm/name-review.tsv` holds the decisions, `show` or `hide`,
+   each with a reason. A decision counts for one place, one feature and the feature's name at that time. If
+   OpenStreetMap changes the name, the decision is void and the place goes back to review.
 2. **The names fit.** They are the same, or every telling word of the shorter one is in the longer one. Compared are
    our name and our Wikipedia title with the feature's current names (`name`, `alt_name`, `official_name`,
    `short_name` and the like). Generic words such as "park", "school", "hotel" and "church" are not telling, nor are

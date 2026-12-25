@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.core.io.Resource;
 
 /**
  * Settings for the {@code enrich-osm} job ({@code curiosity.osm.*}).
@@ -22,6 +23,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *                          if outline and sources do not decide, one within this distance is preferred.
  * @param genericNameWords  words that many places have in their name, such as {@code park}, so that two names which
  *                          share only these do not mean the same place
+ * @param nameReview        the file with what a person decided about matches, one line for each place and feature
  */
 @ConfigurationProperties("curiosity.osm")
 record OsmProperties(
@@ -35,7 +37,8 @@ record OsmProperties(
         @DefaultValue("15m") Duration filterTimeout,
         @DefaultValue("10000") double maxDistanceM,
         @DefaultValue("250") double outlineToleranceM,
-        Set<String> genericNameWords) {
+        Set<String> genericNameWords,
+        Resource nameReview) {
 
     OsmProperties {
         requirePositive("download-timeout", downloadTimeout);

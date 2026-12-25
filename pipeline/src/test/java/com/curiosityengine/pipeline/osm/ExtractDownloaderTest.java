@@ -54,7 +54,7 @@ class ExtractDownloaderTest {
                 new HttpFetcher(new HttpProperties("TestAgent/1.0 (test)", 0, 3)),
                 new OsmProperties(
                         cacheDir, Duration.ofSeconds(10), List.of("unused"), Duration.ofSeconds(10), 10000, 250,
-                        Set.of()));
+                        Set.of(), null));
         server.on(LATEST, r -> Response.status(301).withHeader("Location", server.uri(DATED).toString()));
         server.on(DATED + ".md5", r -> Response.ok(CONTENT_MD5 + "  " + DATED_NAME + "\n"));
         server.on(DATED, r -> r.method().equals("HEAD") ? Response.status(200) : Response.ok(CONTENT));
