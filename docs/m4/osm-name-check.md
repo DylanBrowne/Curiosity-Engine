@@ -39,3 +39,19 @@ where a new bar carries the old name and the old Wikidata ID. So an old name onl
 
 **Signals that agree are no proof either.** Of the seven wrong matches of the first rule, four are named by both sides and lie
 within 10 m: a new business sits at the same spot and keeps the old ID.
+
+## Where the rule lives
+
+All in `pipeline/src/main/java/com/curiosityengine/pipeline/`:
+
+| What | Where |
+|---|---|
+| Whether two names fit | `osm/NameCheck` |
+| Which of the feature's tags are current and old names | `osm/OsmTagFields` |
+| The order: a person's decision, then the names, else review | `osm/VisitChecker`, run by `enrich-osm` |
+| Reading the decisions | `osm/NameReview` |
+| Whether the visit info may be shown (`curated.osm_link.show_visit`) | `graph/OsmLayerBuilder`, run by `build-graph` |
+
+A review is a line in `name-review.tsv`, then `enrich-osm` and `build-graph`. The steps and the query are in the
+README, under [the name check](../../README.md#the-name-check-whose-visit-info-may-be-shown). Why it works this way:
+[ADR 0009](../adr/0009-pipeline-decides-what-is-shown.md).
