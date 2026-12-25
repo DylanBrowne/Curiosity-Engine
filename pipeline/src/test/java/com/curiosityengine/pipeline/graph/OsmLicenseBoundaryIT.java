@@ -49,7 +49,7 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
         storeOsmDataThatDiffers();
         rebuild();
         SortedMap<String, List<String>> withOsm = nonOsmTables();
-        assertThat(osmLinks()).as("links in the build with OpenStreetMap data").isEqualTo(4);
+        assertThat(osmLinks()).as("links in the build with OpenStreetMap data").isEqualTo(5);
 
         removeOsmData();
         rebuild();
@@ -90,7 +90,8 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
 
     /**
      * One row or more in every table outside {@code curated} that holds OpenStreetMap data or something computed
-     * with it, because a leak could start from any of them. Q9101 and Q9102 have rows of each kind.
+     * with it, because a leak could start from any of them. Q9101 and Q9102 have rows of each kind. Q9106, the only
+     * place that is suggested, has a main feature with visit info, so a leak that drops it for that would show.
      */
     private void storeOsmDataThatDiffers() {
         long extract = fixtures.osmExtract(REGION, "2026-12-01", runId);
@@ -102,6 +103,8 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
                 "MULTIPOLYGON(((-122.3 47.6004,-122.299 47.6004,-122.299 47.6005,-122.3 47.6004)))", extract, runId);
         fixtures.osmLink("Q9101", "n9101", true, runId);
         fixtures.osmLink("Q9102", "w9104", true, runId);
+        fixtures.osmFeature("n9106", "POINT(-122.3 47.602)", extract, runId);
+        fixtures.osmLink("Q9106", "n9106", true, runId);
         // Shown, but not the main feature.
         fixtures.osmFeature("w9102", "MULTIPOLYGON(((-122.3 47.555,-122.299 47.555,-122.299 47.556,-122.3 47.555)))",
                 extract, runId);

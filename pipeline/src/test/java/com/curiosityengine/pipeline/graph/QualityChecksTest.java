@@ -80,8 +80,8 @@ class QualityChecksTest {
 
     @Test
     void suggestionCoverageSaysWhatWasLeftOut() {
-        GraphStats stats = new GraphStats(8221, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS,
-                suggestions(1748, 6222, 118, 131, 2, 32));
+        GraphStats stats = new GraphStats(30, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS,
+                suggestions(7, 6, 5, 4, 3, 2));
 
         QualityCheckResult result = QualityChecks.suggestionCoverage(stats);
 
@@ -89,7 +89,7 @@ class QualityChecksTest {
         assertThat(result.severity()).isEqualTo(Severity.INFO);
         assertThat(result.passed()).isTrue();
         assertThat(result.detail()).isEqualTo(
-                "suggested=1748; left out: nothing_to_show=6222 school=118 gone=131 closed=2 exception=32");
+                "suggested=7; left out: nothing_to_show=6 school=5 gone=4 closed=3 exception=2");
     }
 
     private static SuggestionStats suggestions(int suggested, int nothingToShow, int school, int gone, int closed,

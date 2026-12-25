@@ -9,9 +9,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Rebuilds the {@code curated} schema from {@code staging}. Its own steps are set-based
- * {@code insert ... select} statements, so no rows travel through Java. The one exception is
- * {@link SuggestionBuilder}, which reads the places to apply rules written in Java. The OpenStreetMap layer has a
+ * Rebuilds the {@code curated} schema from {@code staging}. The steps are set-based SQL, so no rows travel through
+ * Java, except in {@link SuggestionBuilder}, whose rules are in Java. The OpenStreetMap layer has a
  * license of its own, so {@link OsmLayerBuilder} builds it and nothing here reads it (ADR 0004).
  * {@link MusicLayerBuilder} adds what MusicBrainz knows, {@link BookLayerBuilder} the books,
  * {@link StoryLayerBuilder} the approved history sentences, {@link SuggestionBuilder} the places that may be
