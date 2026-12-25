@@ -1,8 +1,9 @@
--- M4 name check: whether the visit info of a main link may be shown. A linked feature can be a neighbour or a successor
--- business, so enrich-osm compares the names, and a person decides what the names leave open (docs/m4/osm-name-check.md).
--- The rows that are already there are not checked: visit_check starts as null and show_visit as false, so nothing is
--- shown until the next enrich-osm run. That is the safe direction, because a wrong address is worse than a missing one.
--- Both columns are computed from OpenStreetMap, so they stay in osm_* tables (ADR 0004).
+-- M4 name check: whether the visit info of a main link may be shown. A linked feature can be a neighbour or a
+-- successor business, so enrich-osm compares the names, and a person decides what the names leave open
+-- (docs/m4/osm-name-check.md). The rows that are already there are not checked: visit_check starts as null and
+-- show_visit as false, so nothing is shown until the next enrich-osm run. That is the safe direction, because a wrong
+-- address is worse than a missing one. Both columns are computed from OpenStreetMap, so they stay in osm_* tables
+-- (ADR 0004).
 
 -- Null for a link that is not main, and for a main link whose feature has no visit info.
 alter table staging.osm_link

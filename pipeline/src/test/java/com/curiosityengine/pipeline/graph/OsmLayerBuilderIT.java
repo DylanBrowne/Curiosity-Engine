@@ -248,6 +248,7 @@ class OsmLayerBuilderIT extends PostgresTestBase {
         assertRejected("update curated.osm_link set license = 'CC0-1.0'", "osm_link_license_check");
         assertRejected("update curated.osm_extract set license = 'CC0-1.0'", "osm_extract_license_check");
         assertRejected("update curated.osm_link set is_main = true", "osm_link_one_main");
+        assertRejected("update curated.osm_link set show_visit = true where not is_main", "osm_link_shows_main_only");
     }
 
     private void assertRejected(String sql, String constraint) {

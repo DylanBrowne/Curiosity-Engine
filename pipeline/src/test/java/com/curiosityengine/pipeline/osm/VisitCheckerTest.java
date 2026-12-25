@@ -76,8 +76,16 @@ class VisitCheckerTest {
 
     @Test
     void regionWordsDoNotTell() {
-        assertThat(check(review(), main(), tags("name", "Seattle Cider"), "Seattle Glass").check())
+        // "house" is generic here, so without the region word only "seattle" is left to fit.
+        assertThat(check(review(), main(), tags("name", "Seattle Cider"), "Seattle House").check())
                 .isEqualTo(VisitCheck.TO_REVIEW);
+    }
+
+    @Test
+    void regionWordsDoNotMakeAnOldNameFit() {
+        assertThat(check(review(), main(), tags("name", "a stir", "old_name", "Seattle Cider"), "Seattle House")
+                .details()).containsExactly(
+                "ours \"Seattle House\", OpenStreetMap \"a stir\"; named by both; 1 m apart");
     }
 
     @Test

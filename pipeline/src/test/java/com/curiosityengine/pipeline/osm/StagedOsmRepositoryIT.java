@@ -185,6 +185,16 @@ class StagedOsmRepositoryIT extends PostgresTestBase {
     }
 
     @Test
+    void linkThatIsNotMainCannotHaveACheck() {
+        place("Q1", REGION);
+        repo.replace(REGION, extract1, byId(feature("w10", BLOCK, Map.of())), List.of(other("Q1", "w10")), run1);
+
+        assertThatThrownBy(() -> jdbc.sql("update staging.osm_link set visit_check = 'names_fit'").update())
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("osm_link_checks_main_only");
+    }
+
+    @Test
     void changedCheckIsAChange() {
         place("Q1", REGION);
         Map<String, OsmFeature> features = byId(feature("w10", BLOCK, Map.of()));

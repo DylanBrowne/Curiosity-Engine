@@ -3,7 +3,7 @@ package com.curiosityengine.pipeline.osm;
 import java.util.Comparator;
 
 /**
- * One disagreement between OpenStreetMap and Wikidata.
+ * One disagreement between OpenStreetMap and Wikidata or our names.
  *
  * @param detail what was compared, in words for the person who checks it
  */

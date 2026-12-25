@@ -3,6 +3,7 @@ package com.curiosityengine.pipeline.osm;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 
@@ -27,7 +28,7 @@ class VisitChecker {
      * Returns the same links in the same order, each with its check, and the findings with one more for each link
      * that a person has to review. A link that is not main, or whose feature has no visit info, is not checked.
      *
-     * @param features    the features by ID, one at least for every link
+     * @param features    the features by ID; must contain the feature of every link
      * @param ourNames    the names of each place by QID, its label first
      * @param regionWords words of the region's names that do not tell one place from another
      */
@@ -37,16 +38,22 @@ class VisitChecker {
         List<OsmFinding> findings = new ArrayList<>(linked.findings());
         for (OsmLink link : linked.links()) {
             Map<String, String> tags = features.get(link.key().featureId()).tags();
-            if (!link.main() || !OsmTagFields.from(tags).hasVisitInfo()) {
+            OsmTagFields fields = OsmTagFields.from(tags);
+            if (!link.main() || !fields.hasVisitInfo()) {
                 links.add(link.withVisitCheck(null));
                 continue;
             }
             List<String> names = ourNames.getOrDefault(link.key().qid(), List.of());
-            VisitCheck check = check(link.key(), tags, names, regionWords);
+            Optional<NameReview.Decision> decision = review.decision(link.key());
+            VisitCheck check = decision.map(made -> check(made, fields.name()))
+                    .orElseGet(() -> nameCheck.fits(names, OsmTagFields.currentNames(tags), regionWords)
+                            ? VisitCheck.NAMES_FIT
+                            : VisitCheck.TO_REVIEW);
             links.add(link.withVisitCheck(check));
             if (check == VisitCheck.TO_REVIEW) {
+                boolean oldNameFits = nameCheck.fits(names, OsmTagFields.oldNames(tags), regionWords);
                 findings.add(new OsmFinding(link.key(), FindingKind.NAME_MISMATCH,
-                        detail(link, tags, names, regionWords)));
+                        detail(link, names, fields.name(), oldNameFits, decision)));
             }
         }
         findings.sort(OsmFinding.BY_KEY_AND_KIND);
@@ -54,33 +61,28 @@ class VisitChecker {
     }
 
     /** A decision comes before the names. One about another name is void, so the names do not count either. */
-    private VisitCheck check(LinkKey key, Map<String, String> tags, List<String> ourNames, Set<String> regionWords) {
-        return review.decision(key)
-                .map(decision -> {
-                    if (!decision.isAbout(OsmTagFields.from(tags).name())) {
-                        return VisitCheck.TO_REVIEW;
-                    }
-                    return decision.show() ? VisitCheck.CONFIRMED : VisitCheck.REJECTED;
-                })
-                .orElseGet(() -> nameCheck.fits(ourNames, OsmTagFields.currentNames(tags), regionWords)
-                        ? VisitCheck.NAMES_FIT
-                        : VisitCheck.TO_REVIEW);
+    private static VisitCheck check(NameReview.Decision decision, String currentName) {
+        if (!decision.isAbout(currentName)) {
+            return VisitCheck.TO_REVIEW;
+        }
+        return decision.show() ? VisitCheck.CONFIRMED : VisitCheck.REJECTED;
     }
 
     /** What a person needs to decide, such as {@code ours "A", OpenStreetMap "B"; named by both; 1 m apart}. */
-    private String detail(OsmLink link, Map<String, String> tags, List<String> ourNames, Set<String> regionWords) {
+    private static String detail(OsmLink link, List<String> ourNames, String currentName, boolean oldNameFits,
+            Optional<NameReview.Decision> decision) {
         StringBuilder detail = new StringBuilder()
                 .append("ours ").append(quoted(ourNames.isEmpty() ? null : ourNames.getFirst()))
-                .append(", OpenStreetMap ").append(quoted(OsmTagFields.from(tags).name()))
+                .append(", OpenStreetMap ").append(quoted(currentName))
                 .append("; named by ").append(namedBy(link))
                 .append("; ").append(link.distanceM() == null
                         ? "distance unknown"
                         : Math.round(link.distanceM()) + " m apart");
-        if (nameCheck.fits(ourNames, OsmTagFields.oldNames(tags), regionWords)) {
+        if (oldNameFits) {
             detail.append("; the old name fits");
         }
-        review.decision(link.key()).ifPresent(decision -> detail.append("; decided before for ")
-                .append(quoted(decision.osmName().isEmpty() ? null : decision.osmName())));
+        decision.ifPresent(made -> detail.append("; decided before for ")
+                .append(quoted(made.osmName().isEmpty() ? null : made.osmName())));
         return detail.toString();
     }
 
