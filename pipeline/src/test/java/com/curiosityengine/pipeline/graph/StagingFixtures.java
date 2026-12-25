@@ -223,6 +223,12 @@ public class StagingFixtures {
         osmLink(qid, featureId, main, null, runId);
     }
 
+    /** Records what the name check of {@code enrich-osm} said about the place's main link. */
+    public void visitCheck(String qid, String check) {
+        jdbc.sql("update staging.osm_link set visit_check = :check where qid = :q and is_main")
+                .param("check", check).param("q", qid).update();
+    }
+
     /** Stages a link that is held back for being too far away. */
     public void heldBackOsmLink(String qid, String featureId, long runId) {
         osmLink(qid, featureId, false, "too_far", runId);

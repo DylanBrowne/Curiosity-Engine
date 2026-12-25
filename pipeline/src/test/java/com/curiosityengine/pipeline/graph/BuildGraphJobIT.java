@@ -261,11 +261,14 @@ class BuildGraphJobIT extends PostgresTestBase {
         fixtures.osmFeature("w1", "MULTIPOLYGON(((20 10,20.001 10,20.001 10.001,20 10)))", extract, ingestRun);
         fixtures.osmFeature("n2", "POINT(20 11)", extract, ingestRun);
         fixtures.osmFeature("w3", "LINESTRING(20 12,20.001 12)", extract, ingestRun);
-        jdbc.sql("update staging.osm_feature set opening_hours = '24/7' where feature_id in ('n2', 'w3')").update();
+        jdbc.sql("update staging.osm_feature set website = 'https://example.org' where feature_id in ('n2', 'w3')")
+                .update();
         fixtures.osmLink("Q5000", "w1", true, ingestRun);
         fixtures.osmLink("Q5001", "n2", true, ingestRun);
         fixtures.osmLink("Q5002", "w3", true, ingestRun);
         fixtures.heldBackOsmLink("Q5003", "w1", ingestRun);
+        fixtures.visitCheck("Q5001", "names_fit");
+        fixtures.visitCheck("Q5002", "confirmed");
 
         BuildResult result = job.run(false);
 

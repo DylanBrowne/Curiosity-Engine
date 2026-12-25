@@ -125,7 +125,7 @@ public class QualityChecks {
         return new QualityCheckResult(ENRICHMENT_COVERAGE, Severity.INFO, true, detail);
     }
 
-    /** Informational: the share of places with an OpenStreetMap link, an outline and visit info. */
+    /** Informational: the share of places with an OpenStreetMap link, an outline and visit info to show. */
     static QualityCheckResult osmCoverage(GraphStats stats) {
         String detail = "places: link=%s outline=%s visit_info=%s".formatted(
                 share(stats.osm().placesWithLink(), stats.places()),
