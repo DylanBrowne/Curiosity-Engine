@@ -59,7 +59,7 @@ class BuildGraphJobTest {
         when(txManager.getTransaction(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(inv -> new SimpleTransactionStatus());
         when(builder.rebuild(7L)).thenReturn(null);
-        when(checks.run(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyInt(),
+        when(checks.run(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(List.of(new QualityCheckResult("summary", Severity.INFO, true, "ok")));
         return new BuildGraphJob(txManager, jdbc, builder, checks, checkResults, runs);

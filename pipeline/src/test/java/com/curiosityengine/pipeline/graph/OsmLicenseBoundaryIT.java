@@ -63,9 +63,9 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
     }
 
     /**
-     * Two places about 110 m apart, so they are neighbors, and a topic. Q9101 has no description, Wikipedia
+     * Places about 110 m apart, so they are neighbors, and a topic. Q9101 has no description, Wikipedia
      * title, summary, image, music, history hook or book, so a value that only fills a gap would show. Q9102 has them
-     * all, so a value that is changed would show.
+     * all, so a value that is changed would show. Q9106 can be suggested, which Q9102 cannot, because it has closed.
      */
     private void stageWikidataPlaces() {
         fixtures.place("Q9101", 47.6, -122.3, runId);
@@ -82,11 +82,15 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
         fixtures.book("OL1W", runId);
         fixtures.bookLink("Q9102", "OL1W", "about_place", 1);
         fixtures.bookLink("Q9103", "OL1W", "written_by", 1);
+        fixtures.place("Q9106", 47.602, -122.3, runId);
+        fixtures.summary("Q9106", "", runId);
+        fixtures.image("Q9106", "cc-by-sa-4.0", runId);
+        fixtures.artistMoment("Q9106", "Q9103", runId);
     }
 
     /**
      * One row or more in every table outside {@code curated} that holds OpenStreetMap data or something computed
-     * with it, because a leak could start from any of them. Both places have rows of each kind.
+     * with it, because a leak could start from any of them. Q9101 and Q9102 have rows of each kind.
      */
     private void storeOsmDataThatDiffers() {
         long extract = fixtures.osmExtract(REGION, "2026-12-01", runId);

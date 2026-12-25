@@ -18,7 +18,8 @@ public class StagingFixtures {
     }
 
     public void clearAll() {
-        // Curated hooks, stories, music, books, enrichment and OpenStreetMap links first: they reference curated.item.
+        // What references curated.item goes before it: hooks, stories, music, books, enrichment, OpenStreetMap links
+        // and suggestions.
         jdbc.sql("delete from curated.place_hook").update();
         jdbc.sql("delete from curated.story_hook").update();
         jdbc.sql("delete from staging.story_hook").update();
@@ -37,6 +38,7 @@ public class StagingFixtures {
         jdbc.sql("delete from staging.osm_feature").update();
         jdbc.sql("delete from staging.osm_extract").update();
         jdbc.sql("delete from curated.edge").update();
+        jdbc.sql("delete from curated.suggestion").update();
         jdbc.sql("delete from curated.item").update();
         jdbc.sql("delete from staging.book_link").update(); // references staging.book
         jdbc.sql("delete from staging.book").update();

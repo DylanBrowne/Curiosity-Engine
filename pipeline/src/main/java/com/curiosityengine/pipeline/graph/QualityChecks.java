@@ -27,6 +27,8 @@ public class QualityChecks {
     static final String ENRICHMENT_COVERAGE = "enrichment_coverage";
     static final String OSM_COVERAGE = "osm_coverage";
     static final String REASONS_COVERAGE = "reasons_coverage";
+    static final String SUGGESTION_COUNT_DROP = "suggestion_count_drop";
+    static final String SUGGESTION_COVERAGE = "suggestion_coverage";
 
     /** A topic linked from more than this many distinct items is a hub: probably too generic to be interesting. */
     static final int HUB_IN_DEGREE = 200;
@@ -52,10 +54,22 @@ public class QualityChecks {
      * boundary exact.
      */
     static QualityCheckResult placeCountDrop(int baseline, int current, boolean acceptDrop) {
+        return countDrop(PLACE_COUNT_DROP, baseline, current, acceptDrop);
+    }
+
+    /**
+     * The same rule as {@link #placeCountDrop}, for the places that may be suggested. They can drop while the places
+     * stay, for example if enrichment loses images or a setting of the suggestion rules is wrong.
+     */
+    static QualityCheckResult suggestionCountDrop(int baseline, int current, boolean acceptDrop) {
+        return countDrop(SUGGESTION_COUNT_DROP, baseline, current, acceptDrop);
+    }
+
+    private static QualityCheckResult countDrop(String name, int baseline, int current, boolean acceptDrop) {
         int min = (baseline * 4 + 4) / 5; // ceil(0.8 * baseline)
         boolean passed = baseline == 0 || current >= min || acceptDrop;
         String detail = "baseline=%d current=%d min=%d acceptDrop=%b".formatted(baseline, current, min, acceptDrop);
-        return new QualityCheckResult(PLACE_COUNT_DROP, Severity.BLOCKING, passed, detail);
+        return new QualityCheckResult(name, Severity.BLOCKING, passed, detail);
     }
 
     /** At most 10% of the links from current places may point at nothing curated. */
@@ -139,16 +153,26 @@ public class QualityChecks {
         return new QualityCheckResult(REASONS_COVERAGE, Severity.INFO, true, detail);
     }
 
+    /** Informational: how many places may be suggested, and how many each rule left out. */
+    static QualityCheckResult suggestionCoverage(GraphStats stats) {
+        SuggestionStats suggestions = stats.suggestions();
+        String leftOut = suggestions.dropped().entrySet().stream()
+                .map(e -> e.getKey().dbValue() + "=" + e.getValue())
+                .collect(Collectors.joining(" "));
+        String detail = "suggested=%d; left out: %s".formatted(suggestions.suggested(), leftOut);
+        return new QualityCheckResult(SUGGESTION_COVERAGE, Severity.INFO, true, detail);
+    }
+
     private static String share(int part, int whole) {
         String percent = whole == 0 ? "n/a" : String.format(Locale.ROOT, "%.1f%%", 100.0 * part / whole);
         return "%d/%d (%s)".formatted(part, whole, percent);
     }
 
     /** All checks, in a stable order. Reads the curated rows of the current (uncommitted) transaction. */
-    public List<QualityCheckResult> run(GraphStats stats, int baselinePlaces, boolean acceptDrop,
+    public List<QualityCheckResult> run(GraphStats stats, Baseline baseline, boolean acceptDrop,
             Long latestIngestRunId) {
         return List.of(
-                placeCountDrop(baselinePlaces, stats.places(), acceptDrop),
+                placeCountDrop(baseline.places(), stats.places(), acceptDrop),
                 unresolvedLinkRatio(stats.linksUnresolved(), stats.linksTotal()),
                 isolatedPlaces(stats.places()),
                 hubTopics(),
@@ -156,7 +180,9 @@ public class QualityChecks {
                 imageLicenseAllowed(imageRows(), licensePolicy),
                 enrichmentCoverage(stats),
                 osmCoverage(stats),
-                reasonsCoverage(stats));
+                reasonsCoverage(stats),
+                suggestionCountDrop(baseline.suggestions(), stats.suggestions().suggested(), acceptDrop),
+                suggestionCoverage(stats));
     }
 
     private List<ImageRow> imageRows() {

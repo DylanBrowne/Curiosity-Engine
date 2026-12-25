@@ -71,10 +71,12 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(run.regionCode()).isNull();
         assertThat(results(result.runId())).containsOnlyKeys(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
-                "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage");
+                "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage",
+                "suggestion_count_drop", "suggestion_coverage");
         assertThat(result.checks()).extracting(QualityCheckResult::name).containsExactly(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
-                "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage");
+                "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage",
+                "suggestion_count_drop", "suggestion_coverage");
         String summary = jdbc.sql("select detail from ops.quality_check_result "
                 + "where run_id = :r and check_name = 'summary'")
                 .param("r", result.runId()).query(String.class).single();
@@ -97,7 +99,7 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(run.status()).isEqualTo(RunStatus.FAILED);
         assertThat(run.errorMessage()).contains("place_count_drop");
         assertThat(results(second.runId())).containsEntry("place_count_drop", false);
-        assertThat(results(second.runId())).hasSize(9);
+        assertThat(results(second.runId())).hasSize(11);
     }
 
     @Test
@@ -113,6 +115,27 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(second.promoted()).isTrue();
         assertThat(curatedPlaces()).isEqualTo(7);
         assertThat(runs.find(second.runId()).orElseThrow().status()).isEqualTo(RunStatus.SUCCEEDED);
+    }
+
+    @Test
+    void buildThatLosesSuggestionsIsNotPromoted() {
+        places(10);
+        for (int i = 0; i < 10; i++) {
+            fixtures.summary("Q" + (5000 + i), "", ingestRun);
+            fixtures.image("Q" + (5000 + i), "pd", ingestRun);
+        }
+        job.run(false);
+        List<String> before = curatedRows("suggestion");
+        assertThat(before).hasSize(10);
+        // The places stay, so only the suggestions drop.
+        jdbc.sql("delete from staging.item_image where qid in ('Q5000', 'Q5001', 'Q5002')").update();
+
+        BuildResult second = job.run(false);
+
+        assertThat(second.promoted()).isFalse();
+        assertThat(curatedRows("suggestion")).isEqualTo(before);
+        assertThat(runs.find(second.runId()).orElseThrow().errorMessage())
+                .isEqualTo("blocked by: suggestion_count_drop");
     }
 
     @Test
