@@ -1,17 +1,17 @@
 package com.curiosityengine.pipeline.books;
 
 import com.curiosityengine.pipeline.enrich.EnrichResult;
+import com.curiosityengine.pipeline.enrich.GuardedRun;
 import com.curiosityengine.pipeline.graph.DropGuard;
 import com.curiosityengine.pipeline.graph.DropGuard.DropCheck;
 import com.curiosityengine.pipeline.graph.QualityCheckRepository;
-import com.curiosityengine.pipeline.graph.QualityCheckResult;
 import com.curiosityengine.pipeline.raw.FetchedJson;
 import com.curiosityengine.pipeline.raw.RawJsonStore;
 import com.curiosityengine.pipeline.raw.RawJsonStore.Table;
 import com.curiosityengine.pipeline.region.Region;
 import com.curiosityengine.pipeline.region.RegionCatalog;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
-import com.curiosityengine.pipeline.run.RunCounts;
+import com.curiosityengine.pipeline.run.RunCounter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -76,8 +76,8 @@ public class EnrichBooksJob {
         Region region = regions.get(regionCode);
         String placeSuffix = region.requiredOpenLibraryPlaceSuffix();
         long runId = runs.start(JOB_NAME, region.code());
-        Counter counter = new Counter();
-        String guardMessage = null; // set once the drop guard has stopped the run
+        GuardedRun run = new GuardedRun(runId, runs, qualityChecks, log);
+        RunCounter counter = new RunCounter();
         try {
             List<BookTarget> targets = staging.targets(region.code());
             counter.discovered = targets.size();
@@ -97,42 +97,21 @@ public class EnrichBooksJob {
 
             DropCheck drop = new DropCheck(DropGuard.BOOK_ITEM_COUNT_DROP, staging.itemsWithBooks(region.code()),
                     books.size());
-            QualityCheckResult check = DropGuard.check(drop, acceptDrop);
-            if (!check.passed()) {
-                guardMessage = DropGuard.failureMessage(List.of(drop));
-            }
-            qualityChecks.saveAll(runId, List.of(check));
-            if (guardMessage != null) {
-                RunCounts counts = counter.snapshot();
-                runs.fail(runId, counts, guardMessage);
-                log.error("Run {} stopped by the drop guard, staging left unchanged: {}. It found {}", runId,
-                        guardMessage, summary(targets, books));
-                return new EnrichResult(runId, false, List.of(check), counts);
+            if (!run.passesGuard(List.of(drop), acceptDrop)) {
+                return run.blocked(counter.snapshot(), summary(targets, books));
             }
 
             Set<String> targetQids = targets.stream().map(BookTarget::qid).collect(Collectors.toSet());
             counter.enriched = staging.replace(region.code(), targetQids, books, runId);
-            RunCounts counts = counter.snapshot();
-            runs.succeed(runId, counts);
-            log.info("Run {} succeeded: {}. {}", runId, counts, summary(targets, books));
-            return new EnrichResult(runId, true, List.of(check), counts);
+            return run.succeeded(counter.snapshot(), summary(targets, books));
         } catch (RuntimeException e) {
-            try {
-                // If the guard stopped the run, its verdict stays first: recording it is what failed.
-                String message = guardMessage == null ? e.toString() : guardMessage + "; then " + e;
-                runs.fail(runId, counter.snapshot(), message);
-            } catch (RuntimeException recordingFailed) {
-                // Often the same outage (database down). Keep the real cause on top.
-                e.addSuppressed(recordingFailed);
-            }
-            log.error("Run {} failed after {}", runId, counter.snapshot(), e);
-            throw e;
+            throw run.failed(e, counter.snapshot());
         }
     }
 
     /** @return the chosen books by target, in the order of the targets, without the targets that have none */
     private Map<BookTarget, List<Book>> findBooks(List<BookTarget> targets, String placeSuffix, long runId,
-            Counter counter) {
+            RunCounter counter) {
         // Two towns can have the same name, and two people the same author ID. Each is asked for once.
         Map<String, List<Book>> answered = new HashMap<>();
         Map<BookTarget, List<Book>> found = new LinkedHashMap<>();
@@ -153,7 +132,7 @@ public class EnrichBooksJob {
         return found;
     }
 
-    private List<Book> fetch(boolean town, String id, long runId, Counter counter) {
+    private List<Book> fetch(boolean town, String id, long runId, RunCounter counter) {
         FetchedJson reply = town ? openLibrary.subject(id) : openLibrary.author(id);
         counter.fetched++;
         if (raw.insertIfChanged(Table.OPENLIBRARY_RESULT, reply, runId)) {
@@ -172,17 +151,5 @@ public class EnrichBooksJob {
         long linked = books.values().stream().flatMap(List::stream).map(Book::workKey).distinct().count();
         return "towns with books: %d of %d; people with books: %d of %d; books linked to them: %d".formatted(
                 townsWithBooks, towns, books.size() - townsWithBooks, targets.size() - towns, linked);
-    }
-
-    /** Mutable tally for one run; snapshots are immutable {@link RunCounts}. */
-    private static final class Counter {
-        int discovered;
-        int fetched;
-        int rawInserted;
-        int enriched;
-
-        RunCounts snapshot() {
-            return new RunCounts(discovered, fetched, rawInserted, 0, 0, 0, 0, 0, enriched);
-        }
     }
 }

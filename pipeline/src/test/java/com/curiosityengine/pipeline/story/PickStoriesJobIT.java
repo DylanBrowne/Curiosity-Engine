@@ -5,12 +5,18 @@ import static com.curiosityengine.pipeline.story.FakePicker.pick;
 import static com.curiosityengine.pipeline.story.FakePicker.says;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 
 import com.curiosityengine.pipeline.enrich.EnrichResult;
+import com.curiosityengine.pipeline.graph.QualityCheckRepository;
 import com.curiosityengine.pipeline.graph.StagingFixtures;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
+import com.curiosityengine.pipeline.support.RunEndings;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -23,9 +29,11 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /** End to end: real job, real Postgres, and a picker that says what each test needs. No model is called. */
 @ExtendWith(OutputCaptureExtension.class)
@@ -47,7 +55,8 @@ class PickStoriesJobIT extends PostgresTestBase {
 
     @Autowired PickStoriesJob job;
     @Autowired FakePicker picker;
-    @Autowired PipelineRunRepository runs;
+    @MockitoSpyBean PipelineRunRepository runs;
+    @MockitoSpyBean QualityCheckRepository qualityChecks;
     @Autowired JdbcClient jdbc;
 
     private StagingFixtures staging;
@@ -393,6 +402,15 @@ class PickStoriesJobIT extends PostgresTestBase {
     }
 
     @Test
+    void originalErrorSurvivesWhenRecordingTheFailureAlsoFails() {
+        RuntimeException databaseDown = new DataAccessResourceFailureException("database down");
+        doThrow(databaseDown).when(runs).fail(anyLong(), any(), anyString());
+
+        assertThatThrownBy(() -> job.run(false)).hasMessageContaining("run enrich first")
+                .hasSuppressedException(databaseDown);
+    }
+
+    @Test
     void crashKeepsTheAnswersSoFar() {
         places(3);
         List<String> before = stageHooksThenAskAllAgain();
@@ -424,6 +442,20 @@ class PickStoriesJobIT extends PostgresTestBase {
 
         assertThat(output).contains("asked 100 of 201 places").contains("asked 200 of 201 places")
                 .doesNotContain("\"destination\"");
+    }
+
+    /** Staging has been written by then, although the run log says FAILED. */
+    @Test
+    void runIsFailedWhenRecordingItsSuccessFails() {
+        places(1);
+        RuntimeException databaseDown = new DataAccessResourceFailureException("database down");
+        doThrow(databaseDown).when(runs).succeed(anyLong(), any());
+
+        assertThatThrownBy(() -> job.run(false)).isSameAs(databaseDown);
+
+        assertThat(hooks()).hasSize(1);
+        assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("enriched", 1)
+                .containsEntry("error_message", databaseDown.toString());
     }
 
     // --- the drop guard --------------------------------------------------------------------------
@@ -469,7 +501,56 @@ class PickStoriesJobIT extends PostgresTestBase {
         assertThat(hooks()).hasSize(8);
     }
 
+    @Test
+    void guardMessageStaysFirstWhenRecordingTheCheckFails() {
+        List<String> before = stageTenHooksAndLoseThreePlaces();
+        RuntimeException databaseDown = new DataAccessResourceFailureException("database down");
+        doThrow(databaseDown).when(qualityChecks).saveAll(anyLong(), any());
+
+        assertThatThrownBy(() -> job.run(false)).isSameAs(databaseDown);
+
+        assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("error_message",
+                "story_hook_count_drop: 7 of 10 (70%) < 80%; then " + databaseDown);
+        assertThat(stagedRows()).isEqualTo(before);
+    }
+
+    @Test
+    void guardMessageStaysFirstWhenMarkingTheRunFailedFailsOnce() {
+        List<String> before = stageTenHooksAndLoseThreePlaces();
+        RuntimeException blip = new DataAccessResourceFailureException("blip");
+        doThrow(blip).doCallRealMethod().when(runs).fail(anyLong(), any(), anyString());
+
+        assertThatThrownBy(() -> job.run(false)).isSameAs(blip);
+
+        assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("error_message",
+                "story_hook_count_drop: 7 of 10 (70%) < 80%; then " + blip);
+        assertThat(stagedRows()).isEqualTo(before);
+    }
+
+    @Test
+    void logsHowEachRunEnded(CapturedOutput output) {
+        stageTenHooksAndLoseThreePlaces();
+        Object succeeded = latestRun().get("id");
+
+        long stopped = job.run(false).runId();
+
+        assertThat(RunEndings.of(PickStoriesJob.class, output)).containsExactly(
+                "INFO Run " + succeeded + " succeeded: " + new RunCounts(10, 10, 10, 0, 0, 0, 0, 0, 10)
+                        + ". stored answers: 0; asked: 10; hooks: 10; none: 0; rejected: 0; skipped: 0",
+                "ERROR Run " + stopped + " stopped by the drop guard, staging left unchanged: "
+                        + "story_hook_count_drop: 7 of 10 (70%) < 80%"
+                        + ". It found stored answers: 7; asked: 0; hooks: 7; none: 0; rejected: 0; skipped: 0");
+    }
+
     // --- helpers ---------------------------------------------------------------------------------
+
+    /** @return the staging rows of the run with ten hooks */
+    private List<String> stageTenHooksAndLoseThreePlaces() {
+        places(10);
+        assertThat(job.run(false).written()).isTrue();
+        IntStream.rangeClosed(1, 3).forEach(number -> staging.retire(qid(number)));
+        return stagedRows();
+    }
 
     /** Fills staging by a run, then sets a picker version that has no stored answers. */
     private List<String> stageHooksThenAskAllAgain() {

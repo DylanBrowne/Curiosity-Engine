@@ -411,6 +411,25 @@ class PipelineCommandIT extends PostgresTestBase {
         assertThat(errText()).contains("enrich-books --region=<code> [--accept-drop]");
     }
 
+    /** With several things wrong, the form of the command is reported first, then the region, then its settings. */
+    @Test
+    void onlyTheFirstOfSeveralBadArgumentsIsReported() {
+        List<List<String>> badForm = List.of(
+                List.of("enrich-music", "--region=nowhere", "--accept-drop=yes"),
+                List.of("enrich-books", "--region=nowhere", "--force"),
+                List.of("enrich-books", "--region=it-cli", "--accept-drop=yes"),
+                List.of("enrich-osm", "--region=it-cli", "--accept-drop=yes"));
+        for (List<String> arguments : badForm) {
+            err.reset();
+            PipelineCommand command = command();
+
+            command.run(new DefaultApplicationArguments(arguments.toArray(String[]::new)));
+
+            assertThat(command.getExitCode()).as("%s", arguments).isEqualTo(2);
+            assertThat(errText().lines()).as("%s", arguments).singleElement().asString().startsWith("Usage: ");
+        }
+    }
+
     @Test
     void enrichBlockedExitsOne() {
         EnrichJob stub = Mockito.mock(EnrichJob.class);
@@ -428,6 +447,23 @@ class PipelineCommandIT extends PostgresTestBase {
         assertThat(errText()).contains(
                 "Enrichment not written; blocked by: summary_count_drop (1200 of 3900 (31%) < 80%)")
                 .doesNotContain("image_count_drop");
+    }
+
+    @Test
+    void enrichBlockedByTwoChecksNamesBoth() {
+        EnrichJob stub = Mockito.mock(EnrichJob.class);
+        Mockito.when(stub.run(false)).thenReturn(new EnrichResult(1L, false, List.of(
+                new QualityCheckResult("summary_count_drop", Severity.BLOCKING, false, "current=10 next=7 min=8"),
+                new QualityCheckResult("image_count_drop", Severity.BLOCKING, false, "current=5 next=1 min=4")),
+                RunCounts.ZERO));
+        PipelineCommand command = new PipelineCommand(job, enrichMusicJob, enrichBooksJob, stub, pickStoriesJob,
+                enrichOsmJob, buildGraphJob, regions, new PrintStream(err, true, StandardCharsets.UTF_8));
+
+        command.run(new DefaultApplicationArguments("enrich"));
+
+        assertThat(command.getExitCode()).isEqualTo(1);
+        assertThat(errText().strip()).isEqualTo("Enrichment not written; blocked by: "
+                + "summary_count_drop (current=10 next=7 min=8); image_count_drop (current=5 next=1 min=4)");
     }
 
     @Test

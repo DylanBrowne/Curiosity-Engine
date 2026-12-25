@@ -1,15 +1,15 @@
 package com.curiosityengine.pipeline.osm;
 
 import com.curiosityengine.pipeline.enrich.EnrichResult;
+import com.curiosityengine.pipeline.enrich.GuardedRun;
 import com.curiosityengine.pipeline.graph.DropGuard;
 import com.curiosityengine.pipeline.graph.DropGuard.DropCheck;
 import com.curiosityengine.pipeline.graph.QualityCheckRepository;
-import com.curiosityengine.pipeline.graph.QualityCheckResult;
 import com.curiosityengine.pipeline.raw.RawOsmRepository;
 import com.curiosityengine.pipeline.region.Region;
 import com.curiosityengine.pipeline.region.RegionCatalog;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
-import com.curiosityengine.pipeline.run.RunCounts;
+import com.curiosityengine.pipeline.run.RunCounter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -100,8 +100,8 @@ public class EnrichOsmJob {
         Region region = regions.get(regionCode);
         URI latestExtractUrl = region.requiredOsmExtractUrl();
         long runId = runs.start(JOB_NAME, region.code());
-        Counter counter = new Counter();
-        String guardMessage = null; // set once the drop guard has stopped the run
+        GuardedRun run = new GuardedRun(runId, runs, qualityChecks, log);
+        RunCounter counter = new RunCounter();
         try {
             SortedMap<String, Set<String>> places = currentPlaces(region, runId);
             counter.discovered = places.size();
@@ -129,36 +129,17 @@ public class EnrichOsmJob {
 
             DropCheck drop = new DropCheck(DropGuard.OSM_LINK_COUNT_DROP, staging.shownPlaceCount(region.code()),
                     linked.shownPlaces());
-            QualityCheckResult check = DropGuard.check(drop, acceptDrop);
-            if (!check.passed()) {
-                guardMessage = DropGuard.failureMessage(List.of(drop));
-            }
-            qualityChecks.saveAll(runId, List.of(check));
-            if (guardMessage != null) {
-                RunCounts counts = counter.snapshot();
-                runs.fail(runId, counts, guardMessage);
-                log.error("Run {} stopped by the drop guard, staging left unchanged: {}", runId, guardMessage);
-                return new EnrichResult(runId, false, List.of(check), counts);
+            if (!run.passesGuard(List.of(drop), acceptDrop)) {
+                return run.blocked(counter.snapshot());
             }
 
             counter.enriched = withoutQuoting("writing staging",
                     () -> staging.replace(region.code(), extractId, features, linked.links(), runId));
-            RunCounts counts = counter.snapshot();
-            runs.succeed(runId, counts);
-            log.info("Run {} succeeded: {}", runId, counts);
+            EnrichResult result = run.succeeded(counter.snapshot());
             downloader.deleteOlderThan(extract);
-            return new EnrichResult(runId, true, List.of(check), counts);
+            return result;
         } catch (RuntimeException e) {
-            try {
-                // If the guard stopped the run, its verdict stays first: recording it is what failed.
-                String message = guardMessage == null ? e.toString() : guardMessage + "; then " + e;
-                runs.fail(runId, counter.snapshot(), message);
-            } catch (RuntimeException recordingFailed) {
-                // Often the same outage (database down). Keep the real cause on top.
-                e.addSuppressed(recordingFailed);
-            }
-            log.error("Run {} failed after {}", runId, counter.snapshot(), e);
-            throw e;
+            throw run.failed(e, counter.snapshot());
         }
     }
 
@@ -240,7 +221,7 @@ public class EnrichOsmJob {
     }
 
     /** Records which extract was used and stores the features that differ from their latest raw row. */
-    private long storeRaw(Region region, ExtractFile extract, OsmSnapshot snapshot, long runId, Counter counter) {
+    private long storeRaw(Region region, ExtractFile extract, OsmSnapshot snapshot, long runId, RunCounter counter) {
         long extractId = raw.recordExtract(region.code(), extract.sourceUrl(), extract.md5(), snapshot.snapshotAt(),
                 extract.obtainedAt(), runId);
         for (OsmFeature feature : snapshot.features().values()) {
@@ -275,19 +256,5 @@ public class EnrichOsmJob {
                 .collect(Collectors.groupingBy(f -> f.kind().dbValue(), TreeMap::new, Collectors.counting()));
         log.info("Run {}: {} links shown, {} held back; findings: {}", runId,
                 linked.links().size() - linked.heldBack(), linked.heldBack(), findingsByKind);
-    }
-
-    /** Mutable tally for one run; snapshots are immutable {@link RunCounts}. */
-    private static final class Counter {
-        int discovered;
-        int fetched;
-        int rawInserted;
-        int enriched;
-        int rejected;
-        int skipped;
-
-        RunCounts snapshot() {
-            return new RunCounts(discovered, fetched, rawInserted, 0, rejected, skipped, 0, 0, enriched);
-        }
     }
 }

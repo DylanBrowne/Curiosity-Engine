@@ -7,6 +7,7 @@ import com.curiosityengine.pipeline.enrich.FakeMediaWiki.Article;
 import com.curiosityengine.pipeline.graph.StagingFixtures;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
+import com.curiosityengine.pipeline.support.RunEndings;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +18,10 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -30,6 +34,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * check sees 0 current and 0 next, and passes as a first run. Image tests relicense files to a
  * license off the allow-list, which gives them a new payload that parses as a rejection.
  */
+@ExtendWith(OutputCaptureExtension.class)
 class EnrichJobDropGuardIT extends PostgresTestBase {
 
     static final String WIKIPEDIA = FakeMediaWiki.WIKIPEDIA;
@@ -218,6 +223,19 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
         assertThat(checks(result.runId())).extracting(t -> t.toList().get(2)).containsExactly(false, false);
         assertThat(summaries()).isEqualTo(summariesBefore);
         assertThat(images()).isEqualTo(imagesBefore);
+    }
+
+    @Test
+    void logsHowEachRunEnded(CapturedOutput output) {
+        EnrichResult seed = seedTenSummaries();
+        blankExtracts(3);
+
+        EnrichResult stopped = job.run(false);
+
+        assertThat(RunEndings.of(EnrichJob.class, output)).containsExactly(
+                "INFO Run " + seed.runId() + " succeeded: " + seed.counts(),
+                "ERROR Run " + stopped.runId() + " stopped by the drop guard, staging left unchanged: "
+                        + "summary_count_drop: 7 of 10 (70%) < 80%");
     }
 
     // --- scenario -------------------------------------------------------------------------------

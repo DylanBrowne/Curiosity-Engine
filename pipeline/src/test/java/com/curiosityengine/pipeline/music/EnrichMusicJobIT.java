@@ -16,6 +16,7 @@ import com.curiosityengine.pipeline.graph.StagingFixtures;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.run.RunCounts;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
+import com.curiosityengine.pipeline.support.RunEndings;
 import com.curiosityengine.pipeline.wikidata.FakeEntities;
 import com.curiosityengine.pipeline.wikidata.FakeSparql;
 import com.curiosityengine.pipeline.wikidata.FakeWikidataServer;
@@ -474,6 +475,37 @@ class EnrichMusicJobIT extends PostgresTestBase {
                 .hasSuppressedException(databaseDown);
     }
 
+    /** Staging has been written by then, although the run log says FAILED. */
+    @Test
+    void runIsFailedWhenRecordingItsSuccessFails() {
+        seedPlacesWithASession(1);
+        RuntimeException databaseDown = new DataAccessResourceFailureException("database down");
+        doThrow(databaseDown).when(runs).succeed(anyLong(), any());
+
+        assertThatThrownBy(() -> job.run(REGION, false)).isSameAs(databaseDown);
+
+        assertThat(moments()).hasSize(1);
+        assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("enriched", 1);
+        assertThat(errorMessage()).isEqualTo(databaseDown.toString());
+    }
+
+    @Test
+    void logsHowEachRunEnded(CapturedOutput output) {
+        seedTenPlacesAndLose(3);
+        Object succeeded = latestRun().get("id");
+
+        long stopped = job.run(REGION, false).runId();
+
+        assertThat(RunEndings.of(EnrichMusicJob.class, output)).containsExactly(
+                "INFO Run " + succeeded + " succeeded: " + new RunCounts(10, 10, 10, 0, 0, 0, 0, 0, 10)
+                        + ". places with moments: 10 {SESSION=10}; artists linked: 0"
+                        + "; venues skipped: 0; venues gone: 0; releases skipped: 0",
+                "ERROR Run " + stopped + " stopped by the drop guard, staging left unchanged: "
+                        + "music_place_count_drop: 7 of 10 (70%) < 80%"
+                        + ". It found places with moments: 7 {SESSION=7}; artists with a Wikidata item: 1"
+                        + "; venues skipped: 0; venues gone: 3; releases skipped: 0");
+    }
+
     // --- drop guard ------------------------------------------------------------------------------
 
     @Test
@@ -533,6 +565,19 @@ class EnrichMusicJobIT extends PostgresTestBase {
         assertThatThrownBy(() -> job.run(REGION, false)).isSameAs(databaseDown);
 
         assertThat(errorMessage()).isEqualTo("music_place_count_drop: 7 of 10 (70%) < 80%; then " + databaseDown);
+        assertThat(stagedRows()).isEqualTo(before);
+    }
+
+    @Test
+    void guardMessageStaysFirstWhenMarkingTheRunFailedFailsOnce() {
+        List<String> before = seedTenPlacesAndLose(3);
+        RuntimeException blip = new DataAccessResourceFailureException("blip");
+        doThrow(blip).doCallRealMethod().when(runs).fail(anyLong(), any(), anyString());
+
+        assertThatThrownBy(() -> job.run(REGION, false)).isSameAs(blip);
+
+        assertThat(latestRun()).containsEntry("status", "FAILED");
+        assertThat(errorMessage()).isEqualTo("music_place_count_drop: 7 of 10 (70%) < 80%; then " + blip);
         assertThat(stagedRows()).isEqualTo(before);
     }
 
