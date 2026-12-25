@@ -355,7 +355,7 @@ Settings (`curiosity.osm.*`), all with defaults:
 | `filter-timeout` | `15m` | Limit for the filter. If you kill the job, the container may run on until this limit. |
 | `max-distance-m` | `10000` | A point or outline farther than this from the Wikidata point is held back. |
 | `outline-tolerance-m` | `250` | A Wikidata point farther than this outside the outline is reported. It is also the limit for "near" when the main feature is picked. |
-| `generic-name-words` | a list in `application.yml` | Words that many places have in their name, such as `park`. Two names that share only these do not fit. |
+| `generic-name-words` | a list in `application.yml` | Words that many places have in their name, such as `park`. Two names that share only these do not fit, unless the two names are the same. |
 | `name-review` | `classpath:osm/name-review.tsv` | The file with a person's decisions about matches. |
 
 A region needs `osm-extract-url` in its config (`curiosity.regions.<code>`). Its `common-name-words` lists
@@ -415,6 +415,8 @@ To review:
    `show` or `hide`, and `reason` must not be empty. `osm_name` must be the feature's name exactly as the
    finding quotes it (empty for `no name`), or the decision is void. For a void decision, change its old line:
    a second line for the same place and feature is an error.
+   A wrong feature whose name fits is not listed in step 1. It can be hidden with a `hide` line all the same; its
+   `osm_name` is `staging.osm_feature.name`.
 3. Run `enrich-osm`, then `build-graph`.
 
 **Homes are kept out by hand.** The check asks whether place and feature are the same, never whether someone lives
@@ -496,7 +498,7 @@ place is in it if it passes five rules, checked in this order:
 |---|---|---|
 | 1 | it has neither a summary with a picture nor a music moment | `nothing_to_show` |
 | 2 | it is a school below college level and not on `open-schools` | `school` |
-| 3 | the first "is" or "was" of its summary says that it is gone ("was a restaurant") and it is not on `still-there` | `gone` |
+| 3 | the first "is", "are", "was" or "were" of its summary, outside parentheses, says that it is gone ("was a restaurant") and it is not on `still-there` | `gone` |
 | 4 | it has a closing date | `closed` |
 | 5 | it is on the `never` list | `exception` |
 
@@ -733,7 +735,8 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
       staged).
     - Another blocking check, `image_license_allowed`: every curated image must have an allow-listed
       license and its required attribution.
-    - Warnings: isolated places, and hub topics. `enrichment_coverage` reports how many places and
+    - Warnings: isolated places, and hub topics.
+    - Reports, for information only: `enrichment_coverage` reports how many places and
       topics have a summary and an image. `osm_coverage` reports how many places have an OpenStreetMap
       link, an outline and visit info that may be shown (a street, website or wheelchair access that passed the
       name check, not on the `never` list). `suggestion_coverage` reports how many places are suggested and how

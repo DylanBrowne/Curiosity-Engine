@@ -20,3 +20,9 @@ alter table ops.osm_finding
 alter table curated.osm_link
     add column show_visit boolean not null default false,
     add constraint osm_link_shows_main_only check (is_main or not show_visit);
+
+-- V21 says that everything in the curated OSM tables may be shown. Since the name check that is no longer so for the
+-- visit info, and the database itself should say it.
+comment on column curated.osm_link.show_visit is
+    'Only if true may a reader see the address, website and wheelchair access of the feature; '
+    'the rows of curated.osm_feature hold them either way.';

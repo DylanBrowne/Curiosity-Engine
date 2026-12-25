@@ -1,6 +1,6 @@
 # ADR 0009: The pipeline decides what is suggested and whose visit info is shown
 
-- Status: Accepted by Dylan, 2026-12-24
+- Status: Proposed. The design was approved by Dylan on 2026-12-24; this record awaits Dylan's review
 - Date: 2026-12-24
 - Spec: `docs/superpowers/specs/2026-12-24-m4-api-design.md`, sections 4, 7 and 8 (part 1)
 - Evidence: [the name check, measured](../m4/osm-name-check.md)
@@ -20,7 +20,7 @@ access) may be shown, and they store the answer. The API, which is not built yet
 
 **In doubt it hides.** Dylan's rule is that a wrong address is worse than a missing one: a missing address costs the
 reader a search, a wrong one sends someone to another business or to a private home. The same goes for suggestions:
-a place left out still has its page, a private home put forward by the app cannot be taken back.
+a place left out will still have its page, a private home put forward by the app cannot be taken back.
 
 ## Context
 
@@ -44,7 +44,7 @@ Measured on the live database on 2026-12-24, before the first live run of this c
 
 | | Option | Trade-off |
 |---|---|---|
-| **A (chosen)** | In the pipeline, which stores the answer | The rules need data that only staging has, such as the kinds of a place and the feature's tags. The answer is the same for every request, so it is computed once. It can be counted and checked before readers see it. A changed rule needs a new run. |
+| **A (chosen)** | In the pipeline, which stores the answer | The rules need data the API should not read: the kinds of a place are in `staging`, and a feature's full tags are only in `raw`. The answer is the same for every request, so it is computed once. It can be counted and checked before readers see it. A changed rule needs a new run. |
 | B | In the API, on each request | A changed rule takes effect with a restart. But the API would need staging or new columns, repeat the work on every request, and no build could be blocked when a rule goes wrong. |
 
 ### How a match is trusted
@@ -75,7 +75,8 @@ OpenStreetMap names, so that file is under the ODbL (ADR 0004).
   there is a `hide` for the place and another feature, the link goes to review, even if the names fit. A `show` for
   another feature changes nothing. `enrich-osm` warns how many decisions match no main link.
 - **A number alone can still make two names fit,** such as "Fire Station No. 8" and "Pier 8", because the other words
-  are not telling. On the 1,413 live pairs only two matches rest on that, and both are right. So the measured rule was
+  are not telling. On the 1,413 live pairs only two matches rest on that (Engine House No. 11 / Fire Station No. 11, and
+  The 5 Point Cafe / The 5 Point), and both are right. So the measured rule was
   kept: a change nobody has measured could be worse than the known gap.
 - **A place on the `never` list shows no visit info,** whatever the check says. The check asks whether place and
   feature are the same, never whether someone lives there. So the list hides the visit info of the places somebody put
