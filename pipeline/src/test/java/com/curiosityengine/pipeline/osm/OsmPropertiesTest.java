@@ -23,7 +23,8 @@ class OsmPropertiesTest {
 
     @Test
     void genericNameWordsAreEmptyIfNotSet() {
-        assertThat(new OsmProperties(CACHE, MINUTE, COMMAND, MINUTE, 10000, 250, null, null).genericNameWords()).isEmpty();
+        assertThat(new OsmProperties(CACHE, MINUTE, COMMAND, MINUTE, 10000, 250, null, null).genericNameWords())
+                .isEmpty();
     }
 
     @Test
@@ -40,7 +41,8 @@ class OsmPropertiesTest {
         assertThatThrownBy(() -> new OsmProperties(CACHE, Duration.ZERO, COMMAND, MINUTE, 10000, 250, Set.of(), null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("download-timeout");
-        assertThatThrownBy(() -> new OsmProperties(CACHE, MINUTE, COMMAND, MINUTE.negated(), 10000, 250, Set.of(), null))
+        assertThatThrownBy(
+                () -> new OsmProperties(CACHE, MINUTE, COMMAND, MINUTE.negated(), 10000, 250, Set.of(), null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("filter-timeout");
     }
