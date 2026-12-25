@@ -49,6 +49,7 @@ public class WikidataTopicParser {
                 itemIds(entity.path("claims").path("P31")),
                 textOrNull(entity.path("sitelinks").path("enwiki").path("title")),
                 bestStringValue(entity.path("claims").path("P18")),
-                externalIds(qid, entity.path("claims"), EXTERNAL_IDS)));
+                externalIds(qid, entity.path("claims"), EXTERNAL_IDS),
+                entity.path("sitelinks").size())); // an empty array, not an object, if there are no pages
     }
 }

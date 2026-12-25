@@ -72,6 +72,7 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
         fixtures.place("Q9102", 47.601, -122.3, runId);
         fixtures.topic("Q9103", runId);
         fixtures.link("Q9101", "P84", "Q9103");
+        fixtures.wikipediaTitle("Q9103", "Title Q9103"); // an artist people know, so Q9106 gets a hook
         jdbc.sql("update staging.place set description = 'invented place' where qid = 'Q9102'").update();
         fixtures.wikipediaTitle("Q9102", "Title Q9102");
         fixtures.summary("Q9102", "", runId);

@@ -38,6 +38,7 @@ class StoryLayerBuilderIT extends PostgresTestBase {
     void approvedHooksAreCopied() {
         place("Q1", 47.0);
         fixtures.summary("Q1", ". A ship sank here.", runId);
+        fixtures.image("Q1", "pd", runId); // a summary and a picture make the place one to suggest
         fixtures.storyHook("Q1", "A ship sank here.", "test-model", 1, runId);
 
         GraphStats stats = rebuild();
@@ -93,9 +94,11 @@ class StoryLayerBuilderIT extends PostgresTestBase {
         place("Q2", 48.0);
         place("Q3", 49.0);
         fixtures.summary("Q1", ". It was rebuilt.", runId);
+        fixtures.image("Q1", "pd", runId); // a summary and a picture make the place one to suggest
         fixtures.storyHook("Q1", "A ship sank here.", "test-model", 1, runId);
         // Read as a "like" pattern, the sentence would match this summary.
         fixtures.summary("Q2", ". A 100 percent true story.", runId);
+        fixtures.image("Q2", "pd", runId);
         fixtures.storyHook("Q2", "A 100% true story.", "test-model", 1, runId);
         fixtures.storyHook("Q3", "A ship sank here.", "test-model", 1, runId); // no summary at all
 
@@ -126,6 +129,7 @@ class StoryLayerBuilderIT extends PostgresTestBase {
         place("Q3", 49.0);
         place("Q4", 50.0);
         fixtures.summary("Q1", ". A ship sank here.", runId);
+        fixtures.image("Q1", "pd", runId); // a summary and a picture make the place one to suggest
         fixtures.storyHook("Q1", "A ship sank here.", "test-model", 1, runId);
         fixtures.storyHook("Q2", "Gone.", "test-model", 1, runId); // stale
         fixtures.storyHook("Q3", "Gone.", "test-model", 2, runId); // both, and counted as unapproved only

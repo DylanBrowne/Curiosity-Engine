@@ -3,6 +3,7 @@ package com.curiosityengine.pipeline.graph;
 import com.curiosityengine.pipeline.raw.RawOsmRepository;
 import java.net.URI;
 import java.time.Instant;
+import java.time.LocalDate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -113,6 +114,28 @@ public class StagingFixtures {
                 .param("text", "Moment " + position + " of " + qid + ".")
                 .param("url", "https://musicbrainz.org/" + kind + "/" + qid + "-" + position)
                 .param("r", runId).update();
+    }
+
+    /** Same as {@link #moment}, but the record names the single day it happened. */
+    public void moment(String qid, int position, String kind, String artistMbid, String artistQid, LocalDate day,
+            long runId) {
+        moment(qid, position, kind, artistMbid, artistQid, runId);
+        jdbc.sql("""
+                update staging.music_moment set happened_on = :day, happened_year = :year
+                where qid = :q and position = :position
+                """).param("day", day).param("year", day.getYear()).param("q", qid).param("position", position)
+                .update();
+    }
+
+    /** Sets how many Wikipedias and sister sites have a page about a staged topic. */
+    public void sitelinks(String qid, int count) {
+        jdbc.sql("update staging.topic set sitelinks = :n where qid = :q").param("n", count).param("q", qid).update();
+    }
+
+    /** Sets the Wikidata types (P31) of a staged place. */
+    public void placeTypes(String qid, String... types) {
+        jdbc.sql("update staging.place set instance_of = :types where qid = :q")
+                .param("types", types).param("q", qid).update();
     }
 
     /** Stages the date a venue closed: a year, a month or a day. */

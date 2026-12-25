@@ -281,10 +281,11 @@ class BuildGraphJobIT extends PostgresTestBase {
     @Test
     void reasonsCoverageIsRecorded() {
         places(4);
-        fixtures.moment("Q5000", 1, "release", "mbid-a", null, ingestRun);
-        fixtures.moment("Q5000", 2, "session", "mbid-b", null, ingestRun);
-        fixtures.moment("Q5001", 1, "event", null, null, ingestRun);
         fixtures.topic("Q6001", ingestRun);
+        fixtures.wikipediaTitle("Q6001", "Title Q6001"); // an artist people know, so both places get a hook
+        fixtures.moment("Q5000", 1, "release", "mbid-a", "Q6001", ingestRun);
+        fixtures.moment("Q5000", 2, "session", "mbid-b", null, ingestRun);
+        fixtures.moment("Q5001", 1, "release", "mbid-a", "Q6001", ingestRun);
         fixtures.topic("Q6002", ingestRun); // a topic without books
         fixtures.link("Q5000", "P84", "Q6001");
         fixtures.link("Q5000", "P149", "Q6002");
@@ -346,8 +347,9 @@ class BuildGraphJobIT extends PostgresTestBase {
     void blockedBuildKeepsTheMusicAndBookLayers() {
         places(10);
         fixtures.topic("Q6001", ingestRun);
+        fixtures.wikipediaTitle("Q6001", "Title Q6001");
         fixtures.artistMoment("Q5000", "Q6001", ingestRun);
-        fixtures.venueEnd("Q5000", "1968", ingestRun);
+        fixtures.venueEnd("Q5001", "1968", ingestRun); // another place: a closed one gets no hook
         fixtures.book("OL1W", ingestRun);
         fixtures.bookLink("Q5000", "OL1W", "about_place", 1);
         job.run(false);
@@ -383,6 +385,7 @@ class BuildGraphJobIT extends PostgresTestBase {
     void blockedBuildKeepsTheHistoryLayer() {
         places(10);
         fixtures.summary("Q5005", ". A ship sank here.", ingestRun);
+        fixtures.image("Q5005", "pd", ingestRun); // a summary and a picture make the place one to suggest
         fixtures.storyHook("Q5005", "A ship sank here.", "test-model", 1, ingestRun);
         job.run(false);
         List<String> before = curatedHistoryRows();

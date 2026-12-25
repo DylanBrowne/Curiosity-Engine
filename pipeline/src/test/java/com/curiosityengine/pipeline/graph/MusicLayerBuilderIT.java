@@ -134,23 +134,29 @@ class MusicLayerBuilderIT extends PostgresTestBase {
         place("Q2", 48.0);
         fixtures.topic("Q100", runId);
         fixtures.topic("Q200", runId);
+        fixtures.wikipediaTitle("Q100", "Title Q100"); // artists people know, so the places get a hook
+        fixtures.wikipediaTitle("Q200", "Title Q200");
         fixtures.artistMoment("Q1", "Q100", runId);
         fixtures.artistMoment("Q2", "Q100", runId);
-        fixtures.venueEnd("Q1", "1968", runId);
-        fixtures.venueEnd("Q2", "1970", runId);
+        // The closing dates are at places of their own: a closed place gets no hook.
+        place("Q3", 49.0);
+        place("Q4", 50.0);
+        fixtures.venueEnd("Q3", "1968", runId);
+        fixtures.venueEnd("Q4", "1970", runId);
         rebuild();
         assertThat(artistEdges()).containsExactly("Q1-Q100", "Q2-Q100");
         assertThat(rows("select qid || ' ' || text from curated.place_hook order by 1"))
                 .containsExactly("Q1 Moment 1 of Q1.", "Q2 Moment 1 of Q2.");
 
         jdbc.sql("update staging.music_moment set artist_qid = 'Q200', text = 'Changed.' where qid = 'Q1'").update();
-        jdbc.sql("update staging.venue_end set ended_on = '1968-08' where qid = 'Q1'").update();
+        jdbc.sql("update staging.venue_end set ended_on = '1968-08' where qid = 'Q3'").update();
         fixtures.retire("Q2");
+        fixtures.retire("Q4");
         GraphStats stats = rebuild();
 
         assertThat(artistEdges()).containsExactly("Q1-Q200");
         assertThat(rows("select qid || ' ' || text from curated.music_moment")).containsExactly("Q1 Changed.");
-        assertThat(rows("select qid || ' ' || ended_on from curated.venue_end")).containsExactly("Q1 1968-08");
+        assertThat(rows("select qid || ' ' || ended_on from curated.venue_end")).containsExactly("Q3 1968-08");
         assertThat(rows("select qid || ' ' || text from curated.place_hook")).containsExactly("Q1 Changed.");
         assertThat(stats.reasons()).isEqualTo(new ReasonStats(1, 1, 0, 0, 0, 0, 0));
     }

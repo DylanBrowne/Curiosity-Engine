@@ -28,6 +28,11 @@ curiosity:
   graph:
     nearby-k: 8
     nearby-radius-m: 1500
+    # Wikidata types (P31) of places where music is recorded and not played to an audience. A hook there says that an
+    # artist recorded, not that they played.
+    studio-types:
+      - Q746369 # recording studio
+      - Q14350  # radio station
   suggestions:
     # Which places the app may put forward by itself. In doubt a place is left out. The lists were made for Puget Sound.
     # Wikidata types (P31) of schools below college level, which are dropped.
