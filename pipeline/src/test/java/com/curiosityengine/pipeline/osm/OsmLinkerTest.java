@@ -41,7 +41,7 @@ class OsmLinkerTest {
         LinkResult result = link();
 
         assertThat(result.links()).containsExactly(
-                new OsmLink(key("Q1", "w5"), sorted(WIKIDATA_CLAIM, OSM_TAG), true, null, null));
+                new OsmLink(key("Q1", "w5"), sorted(WIKIDATA_CLAIM, OSM_TAG), true, null, null, null));
         assertThat(result.findings()).isEmpty();
     }
 

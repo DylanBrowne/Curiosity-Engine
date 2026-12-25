@@ -109,6 +109,7 @@ class EnrichOsmJobIT extends PostgresTestBase {
 
     @MockitoSpyBean PipelineRunRepository runs;
     @MockitoSpyBean QualityCheckRepository qualityChecks;
+    @MockitoSpyBean VisitChecker visitChecker;
     @Autowired EnrichOsmJob job;
     @Autowired JdbcClient jdbc;
 
@@ -330,6 +331,27 @@ class EnrichOsmJobIT extends PostgresTestBase {
         assertThat(rows(everyPlace)).isEqualTo(before).hasSize(3);
     }
 
+    @Test
+    void nameMismatchIsAFindingAndHidden(CapturedOutput output) {
+        place("Q8801", "n8801");
+        place("Q8802", "n8802");
+        staging.wikipediaTitle("Q8802", "Invented Bakery (Nowhere)");
+        publish("261221",
+                feature("n8801", 1, HERE, "wikidata", "Q8801", "name", "Invented Successor",
+                        "website", "https://example.org/a"),
+                feature("n8802", 1, HERE, "wikidata", "Q8802", "name", "Invented Bakery",
+                        "website", "https://example.org/b"));
+
+        EnrichResult result = job.run(REGION, false);
+
+        assertThat(rows("select concat_ws('|', qid, visit_check) from staging.osm_link order by 1"))
+                .containsExactly("Q8801|to_review", "Q8802|names_fit");
+        assertThat(rows("select concat_ws('|', qid, kind, detail) from ops.osm_finding where run_id = "
+                + result.runId())).containsExactly("Q8801|name_mismatch|ours \"Label Q8801\", OpenStreetMap "
+                        + "\"Invented Successor\"; named by both; 0 m apart");
+        assertThat(output).contains("visit info checks: {names_fit=1, to_review=1}");
+    }
+
     // --- a run that fails ------------------------------------------------------------------------
 
     @Test
@@ -421,6 +443,22 @@ class EnrichOsmJobIT extends PostgresTestBase {
         assertThat(stagedOsmRows()).isEqualTo(before);
         assertThat(cachedNames()).as("both extracts and no run folder")
                 .containsExactly(cachedExtracts("261221", "261222"));
+    }
+
+    @Test
+    void failureWhileCheckingNamesDoesNotQuoteAFeature() {
+        List<String> before = seedOnePlace();
+        publish("261222", feature("w8801", 4, MOVED_BLOCK, "name", "Invented Secret"));
+        doThrow(new IllegalStateException("cannot check Invented Secret"))
+                .when(visitChecker).check(any(), any(), any(), any());
+
+        assertThatThrownBy(() -> job.run(REGION, false))
+                .cause().as("there was something to leak").hasMessageContaining("Invented Secret");
+
+        assertThat(errorMessage()).isEqualTo("java.lang.IllegalStateException: checking names failed"
+                + " (IllegalStateException); the log has the details");
+        assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("enriched", 0);
+        assertThat(stagedOsmRows()).isEqualTo(before);
     }
 
     @Test

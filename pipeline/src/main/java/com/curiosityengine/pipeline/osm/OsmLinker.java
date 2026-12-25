@@ -84,10 +84,10 @@ class OsmLinker {
         Set<LinkKey> main = mainLinks(candidates, features, distances, heldBack.keySet());
         List<OsmLink> links = candidates.stream()
                 .map(candidate -> new OsmLink(candidate.key(), candidate.foundBy(), main.contains(candidate.key()),
-                        distances.get(candidate.key()), heldBack.get(candidate.key())))
+                        distances.get(candidate.key()), heldBack.get(candidate.key()), null))
                 .sorted(Comparator.comparing(OsmLink::key))
                 .toList();
-        findings.sort(Comparator.comparing(OsmFinding::key).thenComparing(OsmFinding::kind));
+        findings.sort(OsmFinding.BY_KEY_AND_KIND);
         return new LinkResult(links, findings);
     }
 

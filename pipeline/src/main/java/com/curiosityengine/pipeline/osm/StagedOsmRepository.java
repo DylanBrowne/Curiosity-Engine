@@ -8,8 +8,10 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Gatherers;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -29,6 +31,7 @@ class StagedOsmRepository {
 
     private static final Logger log = LoggerFactory.getLogger(StagedOsmRepository.class);
     private static final int BATCH_SIZE = 500;
+    private static final Pattern LAST_PARENTHESES = Pattern.compile("\\s*\\([^()]*\\)$");
 
     private final TransactionTemplate tx;
     private final JdbcClient jdbc;
@@ -55,6 +58,29 @@ class StagedOsmRepository {
                     }
                 });
         return places;
+    }
+
+    /**
+     * The names each current place of the region goes by: its label first, then the title of its English Wikipedia
+     * article without the part in parentheses at its end, which only tells articles apart.
+     */
+    Map<String, List<String>> placeNames(String regionCode) {
+        Map<String, List<String>> names = new TreeMap<>();
+        jdbc.sql("""
+                select qid, label, wikipedia_en_title
+                from staging.place
+                where region_code = :region and retired_at is null""")
+                .param("region", regionCode)
+                .query(rs -> {
+                    names.put(rs.getString("qid"),
+                            names(rs.getString("label"), rs.getString("wikipedia_en_title")));
+                });
+        return names;
+    }
+
+    private static List<String> names(String label, String title) {
+        String plain = title == null ? "" : LAST_PARENTHESES.matcher(title).replaceFirst("");
+        return Stream.of(label, plain).filter(name -> !name.isBlank()).distinct().toList();
     }
 
     /** How many of the region's current places have a link that is shown, from the last successful write. */
@@ -182,20 +208,22 @@ class StagedOsmRepository {
     private int upsertLinks(List<OsmLink> links, long runId) {
         return jdbc.sql("""
                 insert into staging.osm_link (qid, feature_id, found_by, is_main, distance_m, held_back_reason,
-                                              source_run_id, updated_at)
+                                              visit_check, source_run_id, updated_at)
                 select l.qid, l.feature_id, string_to_array(l.found_by, ','), l.is_main, l.distance_m,
-                       l.held_back_reason, :runId, now()
+                       l.held_back_reason, l.visit_check, :runId, now()
                 from unnest(cast(:qids as text[]), cast(:featureIds as text[]), cast(:foundBy as text[]),
                             cast(:main as boolean[]), cast(:distances as double precision[]),
-                            cast(:reasons as text[]))
-                     as l(qid, feature_id, found_by, is_main, distance_m, held_back_reason)
+                            cast(:reasons as text[]), cast(:visitChecks as text[]))
+                     as l(qid, feature_id, found_by, is_main, distance_m, held_back_reason, visit_check)
                 on conflict (qid, feature_id) do update set
                     found_by = excluded.found_by, is_main = excluded.is_main, distance_m = excluded.distance_m,
-                    held_back_reason = excluded.held_back_reason,
+                    held_back_reason = excluded.held_back_reason, visit_check = excluded.visit_check,
                     source_run_id = excluded.source_run_id, updated_at = now()
-                where (osm_link.found_by, osm_link.is_main, osm_link.distance_m, osm_link.held_back_reason)
+                where (osm_link.found_by, osm_link.is_main, osm_link.distance_m, osm_link.held_back_reason,
+                       osm_link.visit_check)
                       is distinct from
-                      (excluded.found_by, excluded.is_main, excluded.distance_m, excluded.held_back_reason)""")
+                      (excluded.found_by, excluded.is_main, excluded.distance_m, excluded.held_back_reason,
+                       excluded.visit_check)""")
                 .param("qids", texts(links, l -> l.key().qid()))
                 .param("featureIds", texts(links, l -> l.key().featureId()))
                 .param("foundBy", texts(links,
@@ -203,6 +231,7 @@ class StagedOsmRepository {
                 .param("main", links.stream().map(OsmLink::main).toArray(Boolean[]::new))
                 .param("distances", links.stream().map(OsmLink::distanceM).toArray(Double[]::new))
                 .param("reasons", texts(links, l -> l.heldBack() ? l.heldBackReason().dbValue() : null))
+                .param("visitChecks", texts(links, l -> l.visitCheck() == null ? null : l.visitCheck().dbValue()))
                 .param("runId", runId)
                 .update();
     }

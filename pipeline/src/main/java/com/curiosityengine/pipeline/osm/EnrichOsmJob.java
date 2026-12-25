@@ -33,8 +33,9 @@ import org.springframework.util.FileSystemUtils;
  *
  * <p>Flow: record run start; load the region's current places; download the extract, unless the cache
  * has it; filter it down to the features that may be ours; store those in raw; measure, link and
- * cross-check them in memory; record the findings; run the {@link DropGuard}; <b>write</b> staging in
- * one transaction; record success; delete the older extracts it downloaded.
+ * cross-check them in memory; check the names of the main features, which decides whether their visit info
+ * may be shown; record the findings; run the {@link DropGuard}; <b>write</b> staging in one transaction;
+ * record success; delete the older extracts it downloaded.
  *
  * <p><b>Failure and re-runs.</b> A run that fails, or that the guard stops, leaves staging exactly as
  * it was. Only {@code run(region, true)} ({@code --accept-drop}) gets past the guard. There is no
@@ -65,6 +66,7 @@ public class EnrichOsmJob {
     private final RawOsmRepository raw;
     private final OsmDistances distances;
     private final OsmLinker linker;
+    private final VisitChecker visitChecker;
     private final OsmFindingRepository findings;
     private final StagedOsmRepository staging;
     private final QualityCheckRepository qualityChecks;
@@ -72,8 +74,8 @@ public class EnrichOsmJob {
 
     EnrichOsmJob(RegionCatalog regions, OsmProperties properties, ExtractDownloader downloader, ExtractFilter filter,
             OsmSnapshotReader reader, RawOsmRepository raw, OsmDistances distances, OsmLinker linker,
-            OsmFindingRepository findings, StagedOsmRepository staging, QualityCheckRepository qualityChecks,
-            PipelineRunRepository runs) {
+            VisitChecker visitChecker, OsmFindingRepository findings, StagedOsmRepository staging,
+            QualityCheckRepository qualityChecks, PipelineRunRepository runs) {
         this.regions = regions;
         this.properties = properties;
         this.downloader = downloader;
@@ -82,6 +84,7 @@ public class EnrichOsmJob {
         this.raw = raw;
         this.distances = distances;
         this.linker = linker;
+        this.visitChecker = visitChecker;
         this.findings = findings;
         this.staging = staging;
         this.qualityChecks = qualityChecks;
@@ -117,7 +120,9 @@ public class EnrichOsmJob {
                     () -> distances.measure(snapshot.features(), candidates));
             Map<String, OsmFeature> features =
                     withoutInvalidShapes(snapshot.features(), measured.invalidFeatureIds(), runId);
-            LinkResult linked = linker.link(places, features, candidates, measured.distances());
+            LinkResult unchecked = linker.link(places, features, candidates, measured.distances());
+            LinkResult linked = withoutQuoting("checking names", () -> visitChecker.check(unchecked, features,
+                    staging.placeNames(region.code()), region.commonNameWords()));
             counter.rejected = linked.heldBack();
             counter.skipped = (int) linked.findings().stream()
                     .filter(finding -> finding.kind() == FindingKind.CLAIM_NOT_FOUND).count();
@@ -256,5 +261,9 @@ public class EnrichOsmJob {
                 .collect(Collectors.groupingBy(f -> f.kind().dbValue(), TreeMap::new, Collectors.counting()));
         log.info("Run {}: {} links shown, {} held back; findings: {}", runId,
                 linked.links().size() - linked.heldBack(), linked.heldBack(), findingsByKind);
+        Map<String, Long> visitChecks = linked.links().stream()
+                .filter(link -> link.visitCheck() != null)
+                .collect(Collectors.groupingBy(l -> l.visitCheck().dbValue(), TreeMap::new, Collectors.counting()));
+        log.info("Run {}: visit info checks: {}", runId, visitChecks);
     }
 }
