@@ -36,7 +36,7 @@ Measured on the live database on 2026-12-24, before the first live run of this c
   Cider, where a new bar carries the old name and the old Wikidata ID.
 - 987 of the 1,305 have the same name on both sides. All 318 others were read: one is a wrong match, and two are right
   buildings under the name of a tenant.
-- The suggestion rules leave 1,719 of 8,253 places.
+- The suggestion rules leave 1,719 of 8,253 places (1,748 before the final review put 40 more places on the list).
 
 ## Options
 
@@ -98,5 +98,7 @@ OpenStreetMap names, so that file is under the ODbL (ADR 0004).
 - **ADR 0004 holds.** The check result and `show_visit` live in `osm_*` tables. `curated.suggestion` and
   `curated.place_hook` read no `osm_*` table.
 - **The rules find what the texts and names say.** A shop that closed last month can still be suggested.
-- **The `never` list is kept by hand.** After an `ingest` that adds places, someone must look for new houses and
-  landing places. The README has a query for it.
+- **The `never` list is kept by hand.** After every run that adds places or gives them a summary or picture, someone
+  must look for new houses and landing places. The README has a query for it.
+- **The first entries are Claude's judgment.** Claude decided the first 111 matches in `name-review.tsv` and made the
+  `never` list, from the data and texts at hand and without visiting a place. Dylan can overrule any line.

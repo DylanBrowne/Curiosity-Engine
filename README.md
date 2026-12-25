@@ -422,9 +422,11 @@ To review:
 **Homes are kept out by hand.** The check asks whether place and feature are the same, never whether someone lives
 there. So a house or a landing place goes on the `never` list unless its text says that it is public today (museum,
 park, offices, hotel, public-use airport). Apartment buildings stay: they are not one person's home. The list hides
-only the places somebody put on it, so after an `ingest` that adds places, run `enrich-osm` and `build-graph`, then
-look for new houses and landing places. This query only reads. It lists the suggested or shown places that sound like
-one; those already on the list are neither, so they do not appear:
+only the places somebody put on it, so someone has to look for new houses and landing places. Do it after an `ingest`
+that adds places, once all later jobs up to `build-graph` have run, and again after each later `enrich` or
+`enrich-music` with its `build-graph`: a new place is suggested only once it has a summary with a picture, or a music
+moment. This query only reads. It lists the suggested or shown places that sound like a home; those already on the
+list are neither, so they do not appear. It knows only these words, so it can miss a home with an unusual name:
 
 ```sql
 select i.qid, i.label, i.description
@@ -432,7 +434,7 @@ from curated.item i
 where (exists (select 1 from curated.suggestion s where s.qid = i.qid)
        or exists (select 1 from curated.osm_link l where l.qid = i.qid and l.show_visit))
   and concat_ws(' ', i.label, i.description)
-      ~* '\m(house|home|residence|mansion|cottage|villa|farm|cabin|heliport|airfield|airport)\M'
+      ~* '\m(house|home|residence|mansion|cottage|villa|farm|cabin|gated|heliport|airfield|airport)\M'
 order by i.label;
 ```
 
