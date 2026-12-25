@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 class NameCheckTest {
 
-    private static final Set<String> GENERIC = Set.of("park", "center", "tower", "fine", "art", "arts", "fire",
+    private static final Set<String> GENERIC = Set.of("park", "center", "tower", "art", "arts", "fire",
             "station", "st");
     private static final Set<String> REGION = Set.of("seattle");
 
@@ -29,11 +29,14 @@ class NameCheckTest {
     @Test
     void accentsDoNotMatter() {
         assertThat(fits("Café Allégro", "CAFE ALLEGRO")).isTrue();
+        // Without the accents removed, the name falls apart into other words.
+        assertThat(fits("Café Allégro", "Allegro")).isTrue();
     }
 
     @Test
     void genericWordAloneDoesNotFit() {
         assertThat(fits("Volunteer Park", "Cowen Park")).isFalse();
+        assertThat(fits("Volunteer Park", "Park")).isFalse();
     }
 
     @Test

@@ -19,7 +19,8 @@ class RegionTest {
     void requiredOsmExtractUrlReturnsTheConfiguredUrl() {
         URI url = URI.create("https://example.test/somewhere-latest.osm.pbf");
 
-        assertThat(new Region("somewhere", "Somewhere", BOUNDS, 1, url, null, null).requiredOsmExtractUrl()).isEqualTo(url);
+        assertThat(new Region("somewhere", "Somewhere", BOUNDS, 1, url, null, null).requiredOsmExtractUrl())
+                .isEqualTo(url);
     }
 
     @Test
@@ -34,8 +35,9 @@ class RegionTest {
 
     @Test
     void requiredOpenLibraryPlaceSuffixReturnsTheConfiguredSuffix() {
-        assertThat(new Region("somewhere", "Somewhere", BOUNDS, 1, null, "(wash.)", null).requiredOpenLibraryPlaceSuffix())
-                .isEqualTo("(wash.)");
+        Region region = new Region("somewhere", "Somewhere", BOUNDS, 1, null, "(wash.)", null);
+
+        assertThat(region.requiredOpenLibraryPlaceSuffix()).isEqualTo("(wash.)");
     }
 
     /** A setting without a value arrives as an empty text, not as null. */
