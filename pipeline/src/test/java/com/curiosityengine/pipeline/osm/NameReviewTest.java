@@ -94,7 +94,7 @@ class NameReviewTest {
 
     @Test
     void malformedFeatureIdIsRejected() {
-        for (String featureId : List.of("", "w", "x1", "w0", "1", "way/1")) {
+        for (String featureId : List.of("", "w", "x1", "w0", "1", "way/1", "w1 ", "w1x", "xw1")) {
             assertBadLine(2, "feature ID", () -> review(HEADER, row("Q1", featureId, "A", "show", "same")));
         }
     }

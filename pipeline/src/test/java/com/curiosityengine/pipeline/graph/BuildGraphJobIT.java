@@ -290,6 +290,7 @@ class BuildGraphJobIT extends PostgresTestBase {
         fixtures.moment("Q5000", 2, "session", "mbid-b", null, ingestRun);
         fixtures.moment("Q5001", 1, "event", null, null, ingestRun);
         fixtures.moment("Q5001", 2, "release", "mbid-a", "Q6001", ingestRun);
+        fixtures.moment("Q5002", 1, "event", null, null, ingestRun); // a moment, but no hook
         fixtures.topic("Q6002", ingestRun); // a topic without books
         fixtures.link("Q5000", "P84", "Q6001");
         fixtures.link("Q5000", "P149", "Q6002");
@@ -308,7 +309,7 @@ class BuildGraphJobIT extends PostgresTestBase {
                 """).param("r", result.runId()).query().singleRow())
                 .containsEntry("severity", "INFO").containsEntry("passed", true)
                 .containsEntry("detail",
-                        "places: moments=2/4 (50.0%) hook=2/4 (50.0%) (music=2, history=0) books=1/4 (25.0%);"
+                        "places: moments=3/4 (75.0%) hook=2/4 (50.0%) (music=2, history=0) books=1/4 (25.0%);"
                         + " topics: books=1/2 (50.0%); stories left out: unapproved=0 stale=0");
     }
 

@@ -1,5 +1,7 @@
 package com.curiosityengine.pipeline.graph;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.curiosityengine.pipeline.raw.RawOsmRepository;
 import java.net.URI;
 import java.time.Instant;
@@ -225,8 +227,9 @@ public class StagingFixtures {
 
     /** Records what the name check of {@code enrich-osm} said about the place's main link. */
     public void visitCheck(String qid, String check) {
-        jdbc.sql("update staging.osm_link set visit_check = :check where qid = :q and is_main")
+        int updated = jdbc.sql("update staging.osm_link set visit_check = :check where qid = :q and is_main")
                 .param("check", check).param("q", qid).update();
+        assertThat(updated).as("main links of %s", qid).isEqualTo(1);
     }
 
     /** Stages a link that is held back for being too far away. */

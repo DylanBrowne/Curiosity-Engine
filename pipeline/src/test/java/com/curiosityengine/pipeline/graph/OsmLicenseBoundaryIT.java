@@ -91,8 +91,9 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
 
     /**
      * One row or more in every table outside {@code curated} that holds OpenStreetMap data or something computed
-     * with it, because a leak could start from any of them. Q9101 and Q9102 have rows of each kind. Q9106, the only
-     * place that is suggested, has a main feature with visit info, so a leak that drops it for that would show.
+     * with it, because a leak could start from any of them. Q9101 and Q9102 have rows of most kinds. Q9106, the only
+     * place that is suggested, has a main feature with visit info, which the name check rejected and reported, so a
+     * leak that drops the place or changes it for any of that would show.
      */
     private void storeOsmDataThatDiffers() {
         long extract = fixtures.osmExtract(REGION, "2026-12-01", runId);
@@ -106,6 +107,11 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
         fixtures.osmLink("Q9102", "w9104", true, runId);
         fixtures.osmFeature("n9106", "POINT(-122.3 47.602)", extract, runId);
         fixtures.osmLink("Q9106", "n9106", true, runId);
+        fixtures.visitCheck("Q9106", "rejected");
+        jdbc.sql("""
+                insert into ops.osm_finding (run_id, qid, feature_id, kind, detail)
+                values (:r, 'Q9106', 'n9106', 'name_mismatch', 'invented finding')
+                """).param("r", runId).update();
         // Shown, but not the main feature.
         fixtures.osmFeature("w9102", "MULTIPOLYGON(((-122.3 47.555,-122.299 47.555,-122.299 47.556,-122.3 47.555)))",
                 extract, runId);

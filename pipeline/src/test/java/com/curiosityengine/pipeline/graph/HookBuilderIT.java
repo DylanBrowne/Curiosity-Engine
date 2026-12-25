@@ -182,7 +182,7 @@ class HookBuilderIT extends PostgresTestBase {
     @Test
     void withoutAnExactDayTheTextStays() {
         place("Q1");
-        fixtures.moment("Q1", 1, "release", "mbid-a", "Q100", runId);
+        fixtures.moment("Q1", 1, "session", "mbid-a", "Q100", runId);
 
         rebuild();
 

@@ -222,24 +222,13 @@ class OsmLayerBuilderIT extends PostgresTestBase {
 
     @Test
     void visitInfoCountsTheLinksThatMayBeShown() {
-        stageExtracts();
-        List<String> assignments = List.of("opening_hours = '24/7'", "website = 'https://example.org'",
-                "wheelchair = 'no'", "addr_housenumber = '12'", "addr_street = 'Made-up Street'", "addr_unit = 'B'",
-                "addr_city = 'Nowhere'", "addr_state = 'WA'", "addr_postcode = '00000'");
-        for (int i = 1; i <= assignments.size(); i++) {
-            feature("n" + i, POINT);
-            jdbc.sql("update staging.osm_feature set " + assignments.get(i - 1) + " where feature_id = :f")
-                    .param("f", "n" + i).update();
-            placeWithMain("Q" + i, "n" + i);
-            if (i > 1) { // enrich-osm does not check opening hours alone, which say too little to count
-                fixtures.visitCheck("Q" + i, "names_fit");
-            }
-        }
-        feature("n100", POINT);
-        placeWithMain("Q100", "n100"); // a name is not visit info
-        fixtures.osmLink("Q100", "n2", false, runId); // shown for Q2, but not Q100's main feature
+        checkedPlace("Q1", "w10", "names_fit");
+        checkedPlace("Q2", "w20", "confirmed");
+        feature("w30", AREA);
+        placeWithMain("Q3", "w30"); // a main link without a check is not counted
+        fixtures.osmLink("Q3", "w10", false, runId); // shown for Q1, but not Q3's main feature
 
-        assertThat(rebuild()).isEqualTo(new OsmStats(10, 0, 8));
+        assertThat(rebuild()).isEqualTo(new OsmStats(3, 3, 2));
     }
 
     @Test
