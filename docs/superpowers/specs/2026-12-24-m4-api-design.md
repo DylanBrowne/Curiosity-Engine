@@ -97,7 +97,7 @@ on it before building. Here one person builds both sides.
 
 | Part | What | Changes the database |
 |---|---|---|
-| **A. Pipeline** | It decides which places may be suggested, which OpenStreetMap matches are trusted, and which music hooks are good enough | Yes, two migrations |
+| **A. Pipeline** | It decides which places may be suggested, which OpenStreetMap matches are trusted, and which music hooks are good enough | Yes, three small migrations. They only add: a table of suggestions, how well known an artist is, and the result of the name check. |
 | **B. API** | The new module, with two requests | No |
 | **C. Written hooks** | Hooks written in Claude Code, once Dylan has judged 20 of them, section 8 part 2 | Yes, one more |
 
