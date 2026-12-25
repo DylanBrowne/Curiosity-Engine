@@ -28,6 +28,80 @@ curiosity:
   graph:
     nearby-k: 8
     nearby-radius-m: 1500
+  suggestions:
+    # Which places the app may put forward by itself. In doubt a place is left out. The lists were made for Puget Sound.
+    # Wikidata types (P31) of schools below college level, which are dropped.
+    school-types:
+      - Q9826     # high school
+      - Q3914     # school
+      - Q9842     # primary school
+      - Q149566   # middle school
+      - Q1244442  # school building
+      - Q423208   # private school
+      - Q428602   # university-preparatory school
+      - Q1138671  # Catholic school
+      - Q22713629 # girls' school
+      - Q6190035  # Jewish day school
+      - Q1308121  # one-room school
+      - Q14551995 # Waldorf school
+      - Q269770   # boarding school
+    # Schools that stay, because anyone of any age can go to their events or classes.
+    open-schools:
+      Q21070919: "Nihon Go Gakko, Seattle: Japanese classes for children and adults, in a community center"
+      Q5350989: "El Centro de la Raza: cultural center in a former school"
+      Q65120585: "Vincent School: used as a community center"
+      Q5315114: "Dungeness School: run by the local museum"
+      Q85812269: "University Heights Center: community center in a former school"
+    # Places that stay although their summary says "was".
+    still-there:
+      Q261208: "Fort Casey: clearly still stands"
+      Q7587814: "St. Edward Seminary: clearly still stands"
+      Q7749676: "Majestic Bay Theaters: clearly still stands"
+    # Places that the other rules do not reliably catch.
+    never:
+      # A disaster, an attack or a death, not a place
+      Q2616580: "Suicide of Kurt Cobain: a death, not a place"
+      Q7959702: "Wah Mee massacre: an attack, not a place"
+      Q4626722: "2012 Seattle cafe shooting spree: an attack, not a place"
+      Q7442121: "Seattle Jewish Federation shooting: an attack, not a place"
+      Q56050557: "2018 Horizon Air Q400 incident: an incident, not a place"
+      Q63358338: "Seattle crane collapse: a disaster, not a place"
+      Q46014043: "2017 Washington train derailment: a disaster, not a place"
+      Q13381733: "I-5 Skagit River Bridge collapse: a disaster, not a place"
+      Q15978276: "Oso mudslide: a disaster, not a place"
+      # Its text says it is a private home today
+      Q85757593: "Dr. Trueblood House: a private home"
+      Q85759546: "Erick Gustave Sanders Mansion: a private home"
+      Q65043445: "Helmer and Selma Steen House: a private home"
+      Q65119141: "Harry Vanderbilt Wurdemann House: a private home"
+      Q6688413: "Louis and Ellen Olson House: a private home"
+      Q137604945: "Luigi and Aurora Pagani House: a private home"
+      Q6823823: "Methodist Episcopal Church of Port Hadlock: a private home"
+      Q85791726: "Pacific Coast Company House No. 75: a private home"
+      Q7376624: "Rucker House: a private home"
+      Q28457850: "Sam Hill House: a private home"
+      Q60521333: "Engine House No. 8: a private home"
+      Q7832594: "Trafton School: a private home"
+      # A detention center
+      Q7060017: "Northwest Detention Center: a detention center"
+      Q5440193: "Federal Detention Center, SeaTac: a detention center"
+      # The public cannot get in
+      Q124166450: "Lake Burien: surrounded by private property"
+      Q3568128: "Wild Waves Theme Park: closed on 1 November 2026"
+      Q5430151: "Fairfax Bridge: closed in 2025"
+      # Gone, but its first sentence does not say so
+      Q7442111: "Seattle Hotel: gone"
+      Q28448684: "Firland Sanatorium: gone"
+      Q5026948: "Camp 6 Logging Museum: gone"
+      Q122943681: "Statue of Christopher Columbus: gone"
+      Q1231675: "Dix: a sunken steamer"
+      # Neither a college nor open to everyone
+      Q16254912: "Ramtha's School of Enlightenment: neither a college nor open to everyone"
+      Q14713887: "School of Visual Concepts: neither a college nor open to everyone"
+      # Not a place to go to
+      Q7971552: "Washington's 43rd legislative district: not a place to go to"
+      # A service for people in need, not a sight
+      Q65085828: "Aurora Commons: a drop-in center for homeless people, not a sight"
   stories:
     # The model that picks the history sentences; pick-stories needs it. Not set here, because every run costs money:
     # give it with the run.
