@@ -1,6 +1,7 @@
 package com.curiosityengine.pipeline.region;
 
 import java.net.URI;
+import java.util.Set;
 
 /**
  * A geographic area the pipeline ingests.
@@ -10,9 +11,15 @@ import java.net.URI;
  * @param osmExtractUrl address of the latest OpenStreetMap extract covering the region, or null if it has none
  * @param openLibraryPlaceSuffix what Open Library adds to a place name of the region in its subjects, such as
  *                              {@code (wash.)}, or null if the region has none
+ * @param commonNameWords words that many places of the region have in their name, such as its cities, so that they do
+ *                        not tell one place from another
  */
 public record Region(String code, String displayName, BoundingBox bounds, double tileDegrees, URI osmExtractUrl,
-        String openLibraryPlaceSuffix) {
+        String openLibraryPlaceSuffix, Set<String> commonNameWords) {
+
+    public Region {
+        commonNameWords = commonNameWords == null ? Set.of() : Set.copyOf(commonNameWords);
+    }
 
     /**
      * The address of the latest extract, for work that cannot be done without one.

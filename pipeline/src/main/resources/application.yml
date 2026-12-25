@@ -25,6 +25,25 @@ curiosity:
       osm-extract-url: https://download.geofabrik.de/north-america/us/washington-latest.osm.pbf
       # What Open Library adds to a place name in its subjects, for example "tacoma (wash.)".
       open-library-place-suffix: "(wash.)"
+      # Words that many places here have in their name. They do not tell one place from another.
+      common-name-words: [
+        seattle, tacoma, washington, bellevue, everett, olympia, kirkland, redmond, bremerton, renton, puget, sound,
+        king, county, pierce, snohomish, kitsap, thurston
+      ]
+  osm:
+    # Words that many places have in their name, such as "park". Two names that share only these do not fit.
+    generic-name-words: [
+      park, parks, school, schools, high, middle, elementary, junior, senior, hotel, inn, motel, church, cathedral,
+      chapel, temple, library, branch, museum, gallery, theatre, theater, cinema, cinemas, cafe, restaurant, bar, grill,
+      tavern, pub, bakery, coffee, pizza, house, home, mansion, residence, building, tower, towers, block, hall, center,
+      centre, plaza, square, station, fire, engine, police, hospital, medical, clinic, college, university, campus,
+      academy, institute, airport, airfield, field, seaplane, base, lake, creek, river, bay, island, beach, point,
+      trail, trailhead, mountain, forest, state, national, county, city, town, village, wildlife, area, natural,
+      preserve, reserve, recreation, cemetery, memorial, bridge, ferry, terminal, marina, port, harbor, garden, gardens,
+      community, district, neighborhood, market, shop, store, company, club, public, north, south, east, west,
+      northeast, northwest, southeast, southwest, new, old, historic, lighthouse, light, street, avenue, way, road,
+      first, second, third, st, ave, art, arts, apartments, condominiums, office, offices
+    ]
   graph:
     nearby-k: 8
     nearby-radius-m: 1500

@@ -21,6 +21,6 @@ public class RegionCatalog {
                     .formatted(code, String.join(", ", new TreeSet<>(properties.regions().keySet()))));
         }
         return new Region(code, config.displayName(), config.bounds(), config.tileDegrees(), config.osmExtractUrl(),
-                config.openLibraryPlaceSuffix());
+                config.openLibraryPlaceSuffix(), config.commonNameWords());
     }
 }

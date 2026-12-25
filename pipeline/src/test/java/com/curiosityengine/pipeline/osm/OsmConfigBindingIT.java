@@ -25,5 +25,7 @@ class OsmConfigBindingIT extends PostgresTestBase {
         assertThat(properties.filterTimeout()).isEqualTo(Duration.ofMinutes(15));
         assertThat(properties.maxDistanceM()).isEqualTo(10000);
         assertThat(properties.outlineToleranceM()).isEqualTo(250);
+        // The first and last word of the list, and both spellings of one that NameCheck rewrites.
+        assertThat(properties.genericNameWords()).contains("park", "offices", "theatre", "theater");
     }
 }
