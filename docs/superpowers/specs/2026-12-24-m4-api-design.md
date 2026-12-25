@@ -249,8 +249,16 @@ Three points the measurement settled:
 
 More rules:
 
-- **No visit information for a place on the list of section 7,** so that no page gives the address of a private home.
-  **(my call)**
+- **No visit information for a place on the list of section 7.** That hides it for the places somebody put on the
+  list, such as private homes. A home that nobody has put on it, and whose name fits, is shown. **(my call)**
+
+  *Note, 2026-12-24, after the final review.* What was missed: the 987 pairs with the same name had never been read,
+  and the list had been made only from texts, so homes were suggested or had their address shown. The rule now: a
+  house or a landing place goes on the list unless its text says that it is public today (museum, park, offices,
+  hotel, public-use airport); apartment buildings stay, because they are not one person's home. That adds 40 places,
+  75 in all. Expected on the live data: 1,719 suggested (left out: 6,222 nothing to show, 118 school, 131 gone, 2
+  closed, 61 exception) and 1,355 places with visit information shown. The numbers above and in section 7 are the
+  earlier measurements.
 - **No opening hours.** A wrong one sends someone to a closed door. With this check they become possible, and that is
   a step of its own. **(my call)**
 - **An address needs a street.** Without one, `address` is `null`. 93 places have only a part, such as a postcode.

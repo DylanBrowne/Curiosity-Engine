@@ -12,7 +12,8 @@ import org.springframework.stereotype.Component;
  * and a wrong address is worse than a missing one. So a reader has to ask {@code curated.osm_link.show_visit} before
  * it shows a feature's address, website, opening hours or wheelchair access. The column is true only for a main link
  * whose name check ({@code visit_check}) trusts it, of a place that is not on the {@code never} list of
- * {@link SuggestionProperties}: the address of a private home is shown to nobody.
+ * {@link SuggestionProperties}. The list hides the visit info of the places somebody put on it, such as private
+ * homes. A home that nobody has put on it, and whose name fits, is marked as fit to show.
  *
  * <p>Like {@link GraphBuilder}, which calls it, it opens no transaction. Both steps run in the transaction of
  * the build, so a rejected build brings the previous layer back together with the previous graph.

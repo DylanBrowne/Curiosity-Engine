@@ -40,6 +40,23 @@ where a new bar carries the old name and the old Wikidata ID. So an old name onl
 **Signals that agree are no proof either.** Of the seven wrong matches of the first rule, four are named by both sides and lie
 within 10 m: a new business sits at the same spot and keeps the old ID.
 
+## After the final review: homes
+
+*Note, 2026-12-24.* What was missed: the 987 pairs with the same name had never been read, and the `never` list had been
+made only from texts. The check asks whether place and feature are the same, never whether someone lives there.
+
+The rule now: a house or a landing place goes on the `never` list unless its text says that it is public today (museum,
+park, offices, hotel, public-use airport). Apartment buildings stay: they are not one person's home. That adds 40 places,
+75 in all.
+
+| Expected on the live data | Before | Now |
+|---|---|---|
+| Places suggested | 1,748 | 1,719 |
+| Left out as `exception` | 32 | 61 |
+| Places with visit info shown | 1,372 | 1,355 |
+
+The checks stay at 1,302 names fit, 74 confirmed and 37 rejected, and the music hooks at 34.
+
 ## Where the rule lives
 
 All in `pipeline/src/main/java/com/curiosityengine/pipeline/`:

@@ -261,9 +261,9 @@ Pure code and configuration.
 
   | Check | Expected |
   |---|---|
-  | `suggestion_coverage` | about 1,748; left out 6,222 / 118 / 131 / 2 / 32 |
+  | `suggestion_coverage` | `suggested=1719; left out: nothing_to_show=6222 school=118 gone=131 closed=2 exception=61` |
   | `visit_check` | about 1,302 names fit, 74 confirmed, 37 rejected; the rest to review |
-  | Links with `show_visit` | about 1,372 |
+  | Links with `show_visit` | about 1,355 |
   | Music hooks | 34; The Crocodile: "Nirvana played here on 4 October 1992." Benaroya Hall: "Bob Dylan played here on 16 July 2005." Seattle Asian Art Museum: "Evan Parker played here on 14 May 2003." KNDD keeps "recorded here". |
   | Capitol Cider, Raygun Lounge, Bill Gates's house, Sam Hill House | no `show_visit` |
 
