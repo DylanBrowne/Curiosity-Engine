@@ -118,7 +118,8 @@ Pure code and configuration.
 | `happened_on` | Place has a studio type | Kind | Text |
 |---|---|---|---|
 | set | no | session | `Nirvana played here on 4 October 1992.` |
-| set | no | release | `Nirvana played here on 31 October 1991. You can still hear that show on “Live at the Paramount”.` |
+| set | no | release, all of it recorded here | `Nirvana played here on 31 October 1991. You can still hear that show on “Live at the Paramount”.` |
+| set | no | release, partly recorded here | the moment's own text |
 | set | yes | any | the moment's own text |
 | null | any | any | the moment's own text |
 

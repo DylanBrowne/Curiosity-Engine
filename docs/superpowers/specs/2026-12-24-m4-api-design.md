@@ -375,7 +375,8 @@ something to see, do or stand in front of, or a story that changes how the place
 - New wording. If the exact day is known: "Nirvana played here on 4 October 1992." With an album of that day: "Nirvana
   played here on 31 October 1991. You can still hear that show on “Live at the Paramount”." At a recording studio or
   radio station, and without an exact day, the sentence stays as it is: "“Badmotorfinger” by Soundgarden was partly
-  recorded here in 1991."
+  recorded here in 1991." It also stays for a release that was only partly recorded here, because the record does not
+  say that the album is that show.
 - 34 places keep a hook. The moments stay on the page either way.
 
 **Part 2: written hooks for all other places (Dylan's decision, 2026-12-24).**
