@@ -2,7 +2,8 @@
 
 - Status: **Approved by Dylan, 2026-12-24, with four changes,** worked in the same day and marked **(Dylan's
   change)**: no schools below college, a distance range, hooks that make people want to go, a better OpenStreetMap
-  name check. One question is open: section 8, part 2.
+  name check. The open question of section 8 was answered the same day: hooks are written, and in Claude Code, not
+  through the API.
 - Date: 2026-12-24
 - Builds on: `docs/superpowers/specs/2026-12-19-curiosity-engine-design.md` ("Serving"), and the curated tables of M2
   to M3c
@@ -10,7 +11,8 @@
   0004 (OpenStreetMap data stays in its own layer and carries its credit)
 - Evidence: `docs/m4/osm-name-check.md`, the judged OpenStreetMap matches
 - New ADRs, written with the plan: 0008 (a separate read-only API program that queries the curated tables live) and
-  0009 (the pipeline decides what may be suggested, and which OpenStreetMap matches are trusted)
+  0009 (the pipeline decides what may be suggested, and which OpenStreetMap matches are trusted). Part C adds 0010
+  (hooks are written in Claude Code), which replaces 0007
 
 Items marked **(my call)** are the author's choices, not Dylan's. Dylan can overrule any of them.
 
@@ -97,7 +99,7 @@ on it before building. Here one person builds both sides.
 |---|---|---|
 | **A. Pipeline** | It decides which places may be suggested, which OpenStreetMap matches are trusted, and which music hooks are good enough | Yes, two migrations |
 | **B. API** | The new module, with two requests | No |
-| **C. Written hooks** | Only if Dylan says yes, section 8 part 2 | Yes, one more |
+| **C. Written hooks** | Hooks written in Claude Code, once Dylan has judged 20 of them, section 8 part 2 | Yes, one more |
 
 Each part is its own branch and pull request. B needs A.
 
@@ -233,7 +235,9 @@ Measured on all 1,413 places with visit information (`docs/m4/osm-name-check.md`
 | To review: names do not fit, or the feature has none | 108 |
 | ...judged as the same place, shown | 74 |
 | ...judged as wrong, unclear or a private home, hidden | 34 |
-| **Shown in the end** | **1,376** |
+| Trusted matches | 1,376 |
+| ...of these on the list of section 7, hidden too | 4 |
+| **Shown in the end** | **1,372** |
 
 Three points the measurement settled:
 
@@ -317,7 +321,7 @@ in this order:
 | 2. It is no school below college level **(Dylan's change)** | 118 | 1,913 |
 | 3. Its summary does not say that it is gone **(my call)** | 131 | 1,782 |
 | 4. It has no closing date **(my call)** | 2 | 1,780 |
-| 5. It is not on the list of exceptions **(my call)** | 31 | **1,749** |
+| 5. It is not on the list of exceptions **(my call)** | 32 | **1,748** |
 
 **Rule 2, schools.** Wikidata says what kind a place is. Thirteen kinds stand for schools below college, such as high
 school, middle school, one-room school and school building; they are configuration. Colleges, universities, their
@@ -338,7 +342,7 @@ first words of all of them were read: nearly all are gone. In doubt a place is l
 stand are listed and stay: Fort Casey, St. Edward Seminary and Majestic Bay Theaters. The rule works in any region
 with English summaries.
 
-**Rule 5, the exceptions.** 34 places that the other rules do not reliably catch: disasters and deaths, private homes,
+**Rule 5, the exceptions.** 36 places that the other rules do not reliably catch: disasters and deaths, private homes,
 places the public cannot enter, and a few that are neither college nor open to everyone. The appendix lists them with
 reasons.
 
@@ -349,8 +353,9 @@ trail leads through a place on the list of exceptions. Every place keeps its pag
 **Checks.** `build-graph` reports how many places each rule drops. If the number of suggestions falls by more than
 20%, the build is blocked, like today for the number of places.
 
-**Limits.** The lists were made for Puget Sound, and a new region needs its own look. Nobody has read all 1,749. The
-rules find what the texts say, so a shop that closed last month can still be suggested.
+**Limits.** The lists were made for Puget Sound, and a new region needs its own look. Nobody has read all 1,748 yet;
+writing the hooks (section 8) will do that, and what it finds goes on the list. The rules find what the texts say, so
+a shop that closed last month can still be suggested.
 
 ### 8. Hooks that make people want to go (Dylan's change)
 
@@ -367,36 +372,47 @@ something to see, do or stand in front of, or a story that changes how the place
   wins: at The Crocodile that is Nirvana, not Kawabata Makoto. Wikidata's answer already holds that number, and it is
   CC0.
 - Events without an artist, such as "PAX Prime 2014 (2014)", are no hooks.
-- New wording. At venues, arenas, theaters and parks: "Nirvana played here on 4 October 1992." With a live album of
-  that day: "Nirvana played here on 31 October 1991. You can still hear that night on “Live at the Paramount”." In
-  studios and at radio stations it stays "recorded here".
+- New wording. If the exact day is known: "Nirvana played here on 4 October 1992." With an album of that day: "Nirvana
+  played here on 31 October 1991. You can still hear that show on “Live at the Paramount”." At a recording studio or
+  radio station, and without an exact day, the sentence stays as it is: "“Badmotorfinger” by Soundgarden was partly
+  recorded here in 1991."
 - 34 places keep a hook. The moments stay on the page either way.
 
-**Part 2: written hooks for all other places. OPEN, needs Dylan's decision.**
+**Part 2: written hooks for all other places (Dylan's decision, 2026-12-24).**
 
-Only 34 of 1,749 suggestions would have a hook after part 1. In M3c a small model copied the best Wikipedia sentence,
+Only 34 of 1,748 suggestions would have a hook after part 1. In M3c a small model copied the best Wikipedia sentence,
 and 14 of 20 were good where 16 were needed. The weak point is the copying: encyclopedia sentences are not written to
-make anyone go. Written instead of copied, from facts in the same texts:
+make anyone go. So hooks are now written, from facts in the same texts. That replaces an anti-goal of M3c, "a sentence
+shown as history that no source ever wrote".
 
-| Place | Hook |
+| Approach | Trade-off |
 |---|---|
-| Wolf Haven International | "More than 55 wolves and their relatives live on this refuge, and you can book a visit to see them." |
-| Pratt Fine Arts Center | "Try glassblowing, bronze casting or stone carving: there are more than 600 classes a year." |
-| Sound Transit | none, there is nothing to go to |
+| **Claude Opus 5.6 writes them in Claude Code (Dylan's choice)** | No API cost; it uses Dylan's Claude plan. The result is a file in the repository, so every hook can be read and corrected in a pull request, and every build gives the same result. It does not run by itself: a new place has no hook until the next session. |
+| A job that asks the Claude API | Runs by itself for new places. About $15 to $30 for all, and paid again for every new version of the instructions. |
+| A larger model copies a sentence | Cannot invent. Keeps the weak point. |
+| Music hooks only | Free. 98% of the suggestions have no hook. |
 
-| | Approach | Trade-off |
-|---|---|---|
-| **W (recommended)** | **Claude Opus 5.6 writes one sentence from the place's summary, or says that there is none** | Can say what to see and do. It could invent something, so three guards: it must name the sentences it used; a check drops a hook with a number or name that is not in the text; the page says that the sentence was written by AI. The result stays under CC BY-SA 4.0, as a change of the article's text. |
-| P | A larger model picks a sentence word for word | Cannot invent. Keeps the weak point. |
-| N | Music hooks only | Free. 98% of the suggestions have no hook. |
+How it works:
 
-W changes an anti-goal of M3c, "a sentence shown as history that no source ever wrote", so it is Dylan's decision. The
-gate stays: nothing is published until Dylan has read 20 new random hooks and at least 16 are good. The cost,
-estimated from the price list of 2026-12-24: under $1 for a trial with 40 places, about $15 to $30 for all. Every paid
-run needs Dylan's OK first.
+- **The rule** is `docs/m4/hook-rule.md`: only what the summary says, something to see or do, and in doubt no hook.
+- **The file** has one line per place: the hook, the exact words of the summary it rests on, the article's revision,
+  and the model. A place without a hook has the reason instead, so nobody reads it twice.
+- **The build checks every line,** because a language model can invent. The words it rests on must still be in the
+  current summary. Every number and every name in the hook must be there too. A hook that fails is left out and
+  counted. So an edit of the article removes a hook only if it touches those words.
+- **The page says it:** "Written by AI from the Wikipedia article", with the link. A hook is a changed version of the
+  article's text, so it is under CC BY-SA 4.0.
+- **The check cannot see everything,** such as a true number in a wrong claim. That is what the gate is for.
+
+**The gate.** Nothing is published until Dylan has read 20 hooks of random new places and at least 16 are good. The
+trial is ready in `docs/m4/written-hooks-trial.csv`: of the first 42 places drawn, 20 have a hook and 22 have none. So
+about half of all suggestions will have one.
 
 If hooks pass the gate, random suggestions come only from places that have one, as long as the range holds any. **(my
 call)**
+
+**What becomes unused:** the job `pick-stories`, its tables and the library for the Claude API. Part C proposes what
+to remove.
 
 ### 9. When something is wrong
 
@@ -427,6 +443,8 @@ An error never shows SQL, table names or a stack trace.
   name, a feature without a name, a decision, a decision that is void because the name changed. The judged pairs are
   test data: none that was judged wrong may be shown.
 - **Hooks:** the best-known artist wins, "played" and "recorded", no hook at a place that is gone.
+- **Written hooks:** words that are no longer in the summary, a number and a name that are not there, a place that
+  left the suggestions.
 - **Licenses:** a test walks through a full page and fails if a part has no `source`, or if a value from an `osm_*`
   table shows up outside `visit`.
 - **Consistency:** a page read while a build replaces the graph shows only one of the two.
@@ -447,7 +465,7 @@ An error never shows SQL, table names or a stack trace.
 
 ## Known weak points that M4 shows but does not fix
 
-- **Most suggested places have no hook** until part C is decided and built.
+- **Most suggested places have no hook** until part C is built, and about half never get one.
 - **Books about a town are a loose match** (README, Known limitations). They come late on the page for that reason.
 
 ## Left to the builder
@@ -466,3 +484,4 @@ named here, log wording, and the texts of the documentation and errors.
 | Gone, but its first sentence does not say so | Q7442111 Seattle Hotel; Q28448684 Firland Sanatorium; Q5026948 Camp 6 Logging Museum; Q122943681 Statue of Christopher Columbus; Q1231675 Dix, a sunken steamer |
 | Neither a college nor open to everyone | Q16254912 Ramtha's School of Enlightenment; Q14713887 School of Visual Concepts |
 | Not a place to go to | Q7971552 Washington's 43rd legislative district |
+| A service for people in need, not a sight | Q65085828 Aurora Commons, a drop-in center for homeless people |

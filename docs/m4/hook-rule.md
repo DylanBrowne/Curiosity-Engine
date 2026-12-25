@@ -1,0 +1,29 @@
+# How a hook is written
+
+A hook is the one sentence an app shows first about a place. Claude writes it in a Claude Code session, from the place's
+stored Wikipedia summary and nothing else.
+
+**The test:** would a curious person who reads only this sentence think about going?
+
+## What it must do
+
+- Name something to see, do, taste or stand in front of, or a story that changes how the place looks.
+- Say only what the summary says. No knowledge from elsewhere, also not if it is true.
+- Be one sentence, two if the first is a short question. At most 160 characters, in plain words.
+- Come with the exact words of the summary it rests on.
+
+## When there is no hook
+
+Most often because the text gives no reason to go. In doubt there is none. Never for:
+
+- a private home or farm, unless the text says that visitors are welcome
+- offices, apartments, stations and streets with nothing to do or see
+- a shop or restaurant of which the text only says what kind it is
+- a town of which the text only says where it is and how many people live there
+- a service for people in need, such as a shelter. It also goes on the list of places that are never suggested.
+
+## What to avoid
+
+- Praise without a fact: "a must-see", "hidden gem", "stunning".
+- Opening hours, prices and anything else that goes out of date. The page has no way to know.
+- Deaths, crimes and disasters as an attraction.
