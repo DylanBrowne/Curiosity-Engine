@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
@@ -59,6 +60,24 @@ class NameReview {
 
     Optional<Decision> decision(LinkKey key) {
         return Optional.ofNullable(decisions.get(key));
+    }
+
+    /**
+     * The other features under which the place was hidden, in order. Such a {@code hide} no longer applies once the
+     * place's main feature is another one, so it must not be lost silently.
+     */
+    List<String> hiddenAsOtherFeatures(LinkKey key) {
+        return decisions.entrySet().stream()
+                .filter(entry -> !entry.getValue().show() && entry.getKey().qid().equals(key.qid())
+                        && !entry.getKey().featureId().equals(key.featureId()))
+                .map(entry -> entry.getKey().featureId())
+                .sorted()
+                .toList();
+    }
+
+    /** How many decisions are about none of these pairs. */
+    long countNotAmong(Set<LinkKey> pairs) {
+        return decisions.keySet().stream().filter(key -> !pairs.contains(key)).count();
     }
 
     private static List<String> read(Resource file) {

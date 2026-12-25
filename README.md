@@ -384,7 +384,9 @@ this order:
 
 1. **A person's decision** in [`name-review.tsv`](pipeline/src/main/resources/osm/name-review.tsv):
    `show` or `hide`, stored as `confirmed` or `rejected`. A decision whose feature has another name by now is
-   void, and the link goes to review.
+   void, and the link goes to review. So does a link without a decision of its own whose place has a `hide` for
+   another feature, so that a `hide` is not lost when the place gets a new feature. A `show` for another feature
+   changes nothing. The run warns how many decisions match no main link.
 2. **The names fit** (`names_fit`): they are the same, or every telling word of the shorter one is in the
    longer one. Compared are our label and Wikipedia title with the feature's current names (`name`,
    `alt_name`, `official_name`, `short_name` and the like).
@@ -446,7 +448,7 @@ back, so it does not reach `curated`. One hides only its visit info.
 | `point_outside_outline` | The Wikidata point is more than 250 m outside the outline | yes, unless one of the first two also applies |
 | `different_feature` | Wikidata names one feature, and the tag for this item is on another | yes, unless one of the first two also applies |
 | `claim_not_found` | The feature Wikidata names is not in the extract, or has no tags | there is none |
-| `name_mismatch` | The main feature has visit info, but its names do not fit, or a decision about it is void | yes, but its visit info is hidden |
+| `name_mismatch` | The main feature has visit info, but its names do not fit, a decision about it is void, or the place has a `hide` for another feature | yes, but its visit info is hidden |
 
 ```sql
 -- the latest findings, with links to both sites

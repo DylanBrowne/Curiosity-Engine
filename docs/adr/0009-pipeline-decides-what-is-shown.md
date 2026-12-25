@@ -71,6 +71,9 @@ OpenStreetMap names, so that file is under the ODbL (ADR 0004).
 - **A decision counts for one place, one feature and the name the feature had.** If OpenStreetMap renames the
   feature, it may now be another business. The decision is void, the visit info is hidden and the place goes back to
   review, even if the new names fit.
+- **A `hide` is not lost when the place gets another feature.** If there is no decision for this place and feature, but
+  there is a `hide` for the place and another feature, the link goes to review, even if the names fit. A `show` for
+  another feature changes nothing. `enrich-osm` warns how many decisions match no main link.
 - **A number alone can still make two names fit,** such as "Fire Station No. 8" and "Pier 8", because the other words
   are not telling. On the 1,413 live pairs only two matches rest on that, and both are right. So the measured rule was
   kept: a change nobody has measured could be worse than the known gap.

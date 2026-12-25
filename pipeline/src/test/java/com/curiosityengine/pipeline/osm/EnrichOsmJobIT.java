@@ -354,6 +354,9 @@ class EnrichOsmJobIT extends PostgresTestBase {
         assertThat(checks(result.runId())).as("a place with hidden visit info still counts as shown")
                 .containsExactly("osm_link_count_drop|BLOCKING|t|current=0 next=2 min=0");
         assertThat(output).contains("visit info checks: {names_fit=1, to_review=1}")
+                // None of the shipped decisions is about a place of this test.
+                .containsPattern("WARN.*Run " + result.runId() + ": \\d+ decisions in curiosity\\.osm\\.name-review"
+                        + " match no main link")
                 .doesNotContain("Label", "Invented Bakery");
     }
 

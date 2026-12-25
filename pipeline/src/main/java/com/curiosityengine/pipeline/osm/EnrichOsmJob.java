@@ -127,6 +127,7 @@ public class EnrichOsmJob {
             counter.skipped = (int) linked.findings().stream()
                     .filter(finding -> finding.kind() == FindingKind.CLAIM_NOT_FOUND).count();
             logLinks(linked, runId);
+            logUnmatchedDecisions(linked, runId);
             withoutQuoting("storing findings", () -> {
                 findings.saveAll(runId, linked.findings());
                 return null;
@@ -265,5 +266,13 @@ public class EnrichOsmJob {
                 .filter(link -> link.visitCheck() != null)
                 .collect(Collectors.groupingBy(l -> l.visitCheck().dbValue(), TreeMap::new, Collectors.counting()));
         log.info("Run {}: visit info checks: {}", runId, visitChecks);
+    }
+
+    /** Only the count: a decision holds OpenStreetMap data (ADR 0004). */
+    private void logUnmatchedDecisions(LinkResult linked, long runId) {
+        long unmatched = visitChecker.unmatchedDecisions(linked.links());
+        if (unmatched > 0) {
+            log.warn("Run {}: {} decisions in curiosity.osm.name-review match no main link", runId, unmatched);
+        }
     }
 }

@@ -65,6 +65,55 @@ class VisitCheckerTest {
                 .isEqualTo(VisitCheck.TO_REVIEW);
     }
 
+    /** The place was hidden as another feature, such as before OpenStreetMap redrew it under a new ID. */
+    @Test
+    void hideForAnotherFeatureGoesToReviewAlthoughNamesFit() {
+        NameReview other = review("Q1\tw2\t\tCapitol Cider\t\t\t\thide\tchecked");
+
+        Result result = check(other, main(), tags("name", "Capitol Cider"), "Capitol Cider");
+
+        assertThat(result.check()).isEqualTo(VisitCheck.TO_REVIEW);
+        assertThat(result.details()).containsExactly("ours \"Capitol Cider\", OpenStreetMap \"Capitol Cider\";"
+                + " named by both; 1 m apart; hidden before as w2");
+    }
+
+    @Test
+    void showForAnotherFeatureChangesNothing() {
+        NameReview other = review("Q1\tw2\t\ta stir\t\t\t\tshow\tchecked");
+
+        Result result = check(other, main(), tags("name", "Capitol Cider"), "Capitol Cider");
+
+        assertThat(result.check()).isEqualTo(VisitCheck.NAMES_FIT);
+        assertThat(result.findings()).isEmpty();
+    }
+
+    @Test
+    void decisionForThisPairWinsOverAHideForAnotherFeature() {
+        // An array, because two strings would be taken as a name and a decision.
+        NameReview both = review(new String[] {"Q1\tw1\t\ta stir\t\t\t\tshow\tchecked",
+                "Q1\tw2\t\tCapitol Cider\t\t\t\thide\tchecked"});
+
+        Result result = check(both, main(), tags("name", "a stir"), "Capitol Cider");
+
+        assertThat(result.check()).isEqualTo(VisitCheck.CONFIRMED);
+        assertThat(result.findings()).isEmpty();
+    }
+
+    /** A decision that no main link takes up would otherwise be lost without a word. */
+    @Test
+    void countsTheDecisionsThatMatchNoMainLink() {
+        NameReview decisions = review("Q1\tw1\t\ta stir\t\t\t\tshow\tchecked",
+                "Q1\tw999\t\ta stir\t\t\t\thide\tchecked", "Q2\tw1\t\ta stir\t\t\t\thide\tchecked");
+        OsmLink notMain = new OsmLink(new LinkKey("Q2", "w1"), sorted(FoundBy.OSM_TAG), false, 1.0, null, null);
+
+        assertThat(checker(decisions).unmatchedDecisions(List.of(main(), notMain))).isEqualTo(2);
+    }
+
+    @Test
+    void everyDecisionMatchesAMainLink() {
+        assertThat(checker(review("a stir", "show")).unmatchedDecisions(List.of(main()))).isZero();
+    }
+
     @Test
     void anyOfOurNamesAndTheirCurrentNamesCanFit() {
         Result result = check(review(), main(), tags("name", "a stir", "alt_name", "Cider House Invented"),
