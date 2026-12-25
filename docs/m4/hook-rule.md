@@ -18,6 +18,8 @@ Most often because the text gives no reason to go. In doubt there is none. Never
 
 - a private home or farm, unless the text says that visitors are welcome
 - offices, apartments, stations and streets with nothing to do or see
+- a place people only pass through on the way elsewhere, such as a ferry terminal. Dylan rejected the one for Colman
+  Dock; the reason given here is Claude's reading of that.
 - a shop or restaurant of which the text only says what kind it is
 - a town of which the text only says where it is and how many people live there
 - a service for people in need, such as a shelter. It also goes on the list of places that are never suggested.
@@ -27,3 +29,7 @@ Most often because the text gives no reason to go. In doubt there is none. Never
 - Praise without a fact: "a must-see", "hidden gem", "stunning".
 - Opening hours, prices and anything else that goes out of date. The page has no way to know.
 - Deaths, crimes and disasters as an attraction.
+
+## Result of the trial
+
+Dylan read 20 hooks of random new places on 2026-12-24 and found 19 good. The gate was 16.

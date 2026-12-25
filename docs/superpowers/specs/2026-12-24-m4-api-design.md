@@ -404,12 +404,11 @@ How it works:
   article's text, so it is under CC BY-SA 4.0.
 - **The check cannot see everything,** such as a true number in a wrong claim. That is what the gate is for.
 
-**The gate.** Nothing is published until Dylan has read 20 hooks of random new places and at least 16 are good. The
-trial is ready in `docs/m4/written-hooks-trial.csv`: of the first 42 places drawn, 20 have a hook and 22 have none. So
-about half of all suggestions will have one.
+**The gate.** Nothing is published until Dylan has read 20 hooks of random new places and at least 16 are good.
+**Passed on 2026-12-24: 19 of 20** (`docs/m4/written-hooks-trial.csv`). Of the first 42 places drawn, 20 have a hook
+and 22 have none. So about half of all suggestions will have one.
 
-If hooks pass the gate, random suggestions come only from places that have one, as long as the range holds any. **(my
-call)**
+Random suggestions come only from places that have a hook, as long as the range holds any. **(my call)**
 
 **What becomes unused:** the job `pick-stories`, its tables and the library for the Claude API. Part C proposes what
 to remove.
