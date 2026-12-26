@@ -921,6 +921,19 @@ M4, the database users (2026-12-26, same extract):
 - **`build-graph` as `curiosity_pipeline`:** promoted, 1,698 suggestions. That is two fewer: the Navy supply ships USNS
   Rainier and USNS Bridge are new on the list of exceptions. All 96 match an item.
 
+M4 live run, part C, the written hooks (2026-12-26, same extract):
+
+| Run | Result |
+|---|---|
+| `build-graph` | 8 s, with migration V36 applied before it. All blocking checks passed. |
+| All 8,789 pages, four at a time | 29 s, every answer a 200. Half within 12 ms, 95 of 100 within 18 ms. |
+| 2,000 random places | 651 different ones, none more than 9 times. Each of 450 more had a hook: 431 written, 19 about music. |
+
+- **Hooks:** 695 of the 1,698 suggested places have one (41%): 661 written, 34 about music. None was left out by the check,
+  and no place is waiting to be read.
+- **The writing:** 710 first drafts. The second reading kept 577 as they were, corrected 60, dropped 73 and added 12. Dylan
+  read 10 random ones and found all 10 good.
+
 Inspect the results as the pipeline's user, so that no query runs with an administrator's rights. Inside the container it
 needs no password either:
 
@@ -1095,7 +1108,7 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   than 25% and ends the run. The same holds for releases.
 - **No history sentence is published.** In two samples of 20 picks 12 and 14 were good, and 16 are needed (ADR 0007). The
   written hooks took their place (ADR 0011).
-- **Most suggested places have no main hook,** because their summary gives no reason to go. They remain as pages, neighbors
+- **Most suggested places have no main hook** (1,003 of 1,698 on 2026-12-26), because their summary gives no reason to go. They remain as pages, neighbors
   and ends of trails, but a random suggestion shows one only if its range has no place with a hook.
 - **A closing date is known only where MusicBrainz has one** (`curated.venue_end`). Such a place is not suggested and has no
   main hook, but its music moments remain. The API does not show the date, because it was wrong for 2 of the 7 places

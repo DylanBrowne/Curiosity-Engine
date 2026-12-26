@@ -12,6 +12,11 @@
 
 Dylan approved the three choices below and tasks 1 to 4 on 2026-12-26, with subagents for the writing.
 
+*Result, 2026-12-26.* 661 written hooks are live, 39% of the suggested places instead of the half this plan expected: in doubt
+there is none. Dylan found 10 of 10 random ones good. Changed on the way: the check `written_hooks` names the places that
+nobody has read yet instead of only counting them. The final review found that a change of white space alone removed a hook,
+and that the documents claimed more for the check than it does. Both are fixed.
+
 | Question | Chosen | Not chosen |
 |---|---|---|
 | Who writes? | Subagents with Claude Opus 5.6, about 100 places each; another one compares every hook with its source | The main session alone: nobody would check it, and its context fills up on the way |
