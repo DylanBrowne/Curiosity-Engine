@@ -208,6 +208,17 @@ public final class GraphFixture {
                 .update();
     }
 
+    /**
+     * Changes one text column of a feature, such as {@code addr_street}; {@code value} may be null. The column name
+     * goes into the statement as it is, so it must come from a test and never from data.
+     */
+    public void osmValue(String featureId, String column, String value) {
+        jdbc.sql("update curated.osm_feature set " + column + " = :value where feature_id = :featureId")
+                .param("featureId", featureId)
+                .param("value", value)
+                .update();
+    }
+
     /** {@code showVisit} may be true only for the main link. */
     public void osmLink(String qid, String featureId, boolean main, boolean showVisit) {
         jdbc.sql("""
@@ -229,6 +240,14 @@ public final class GraphFixture {
                 .param("region", regionCode)
                 .param("extract", rawExtract())
                 .param("snapshotAt", snapshotAt.atOffset(ZoneOffset.UTC))
+                .update();
+    }
+
+    /** Extracts are added with one and the same address. */
+    public void osmExtractUrl(String regionCode, String sourceUrl) {
+        jdbc.sql("update curated.osm_extract set source_url = :url where region_code = :region")
+                .param("region", regionCode)
+                .param("url", sourceUrl)
                 .update();
     }
 

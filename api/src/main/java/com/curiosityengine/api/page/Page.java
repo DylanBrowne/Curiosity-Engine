@@ -17,5 +17,6 @@ public record Page(
         List<Moment> music,
         List<Book> books,
         Location location,
+        Visit visit,
         Source source) {
 }

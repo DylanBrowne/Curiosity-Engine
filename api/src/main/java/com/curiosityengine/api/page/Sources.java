@@ -10,7 +10,8 @@ final class Sources {
 
     private static final Map<String, String> LICENSE_ADDRESSES = Map.of(
             "CC0-1.0", "https://creativecommons.org/publicdomain/zero/1.0/",
-            "CC-BY-SA-4.0", "https://creativecommons.org/licenses/by-sa/4.0/");
+            "CC-BY-SA-4.0", "https://creativecommons.org/licenses/by-sa/4.0/",
+            "ODbL-1.0", "https://www.openstreetmap.org/copyright");
 
     private Sources() {
     }
@@ -29,6 +30,11 @@ final class Sources {
 
     static Source openLibrary(String url, String license) {
         return of("Open Library", url, license);
+    }
+
+    /** OpenStreetMap asks for this wording and for a link to its copyright page, which stands for the license. */
+    static Source openStreetMap(String url, String license) {
+        return of("© OpenStreetMap contributors", url, license);
     }
 
     /** A picture has a license of its own, whose name and address its record holds. */

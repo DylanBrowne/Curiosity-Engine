@@ -10,8 +10,11 @@ public class PageService {
 
     private final ContentRepository content;
 
-    PageService(ContentRepository content) {
+    private final VisitRepository visits;
+
+    PageService(ContentRepository content, VisitRepository visits) {
         this.content = content;
+        this.visits = visits;
     }
 
     /** @throws ItemNotFoundException if the graph has no item with this ID */
@@ -29,6 +32,7 @@ public class PageService {
                 content.music(qid),
                 content.books(qid),
                 item.location(),
+                visits.visit(qid).orElse(null),
                 item.source());
     }
 }

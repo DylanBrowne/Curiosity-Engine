@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.curiosityengine.api.support.ApiTestBase;
+import java.time.Instant;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,9 @@ class ItemPageIT extends ApiTestBase {
         graph.musicMomentDate("Q1", 3, null, null);
         graph.book("OL1W", "A book");
         graph.bookLink("Q1", "OL1W", "about_place", 1);
+        graph.osmFeature("n1", "https://hall.example/");
+        graph.osmLink("Q1", "n1", true, true);
+        graph.osmExtract("test", Instant.parse("2026-12-01T20:00:00Z"));
 
         mvc.perform(get("/api/v1/items/Q1"))
                 .andExpect(status().isOk())
@@ -154,6 +158,26 @@ class ItemPageIT extends ApiTestBase {
                             }
                           ],
                           "location": {"lat": 47.6, "lon": -122.3},
+                          "visit": {
+                            "name": "A name",
+                            "address": {
+                              "houseNumber": "1",
+                              "street": "Main Street",
+                              "unit": null,
+                              "city": "Seattle",
+                              "state": "WA",
+                              "postcode": "98101"
+                            },
+                            "website": "https://hall.example/",
+                            "wheelchair": "yes",
+                            "snapshotAt": "2026-12-01T20:00:00Z",
+                            "source": {
+                              "name": "© OpenStreetMap contributors",
+                              "url": "https://www.openstreetmap.org/node/1",
+                              "license": "ODbL-1.0",
+                              "licenseUrl": "https://www.openstreetmap.org/copyright"
+                            }
+                          },
                           "source": {
                             "name": "Wikidata",
                             "url": "https://www.wikidata.org/wiki/Q1",
@@ -182,6 +206,7 @@ class ItemPageIT extends ApiTestBase {
                           "music": [],
                           "books": [],
                           "location": {"lat": 47.6, "lon": -122.3},
+                          "visit": null,
                           "source": {
                             "name": "Wikidata",
                             "url": "https://www.wikidata.org/wiki/Q1",
@@ -199,7 +224,8 @@ class ItemPageIT extends ApiTestBase {
         String body = mvc.perform(get("/api/v1/items/Q1")).andReturn().getResponse().getContentAsString();
 
         assertThat(JsonMapper.shared().readTree(body).propertyNames()).containsExactly("qid", "kind", "label",
-                "description", "hook", "summary", "image", "music", "books", "location", "source");
+                "description", "hook", "summary", "image", "music", "books", "location", "visit",
+                "source");
     }
 
     @Test
