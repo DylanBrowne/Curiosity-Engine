@@ -49,6 +49,21 @@ These are Claude's readings of the rule, from 1,624 places:
 check the counts, because no program looks at a number in words ("two islands"). Of 710 hooks about one in five was corrected
 or dropped.
 
+## Places without a hook: which stay?
+
+A place without a hook can still come up, as a lesser-known one (ADR 0012). The column `suggest` says so: `yes` or `no`.
+
+**The question:** can you legally go there or see it, and is it somewhere to go at all?
+
+- **In doubt about the interest: `yes`.** The text may only say little about a gem. A tavern, a park, a church, a bridge, a lake, a
+  sculpture or a mine on public land stays, even if nothing more is said.
+- **In doubt about the access: `no`.** Nobody is sent to a place they may not enter.
+- **`yes` for abandoned places on public land,** for private ones with tours, reservations or guests, and for what can be seen from
+  the street. Never for a place one would have to trespass to see.
+- **`no` for what is no destination:** offices, apartments, plain neighborhoods and towns, hospitals, schools and school
+  buildings, stations and tunnels one only rides through, services for people in need, organizations, areas on a map, and
+  whatever is closed or gone.
+
 ## Result of the trial
 
 Dylan read 20 hooks of random new places on 2026-12-24 and found 19 good. The gate was 16.

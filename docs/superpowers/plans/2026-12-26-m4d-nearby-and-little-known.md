@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-24-m4-api-design.md`, sections 3, 6 and 7. This plan changes them; each change becomes a dated note there. The decisions go into ADR 0012 (Task 1).
 
-**Status: a draft for Dylan.** Two questions are open, at the end of the next section.
+**Status:** Dylan approved tasks 1 to 5 on 2026-12-26, with reading 2 below, and without the places that have no photo (Task 5, step 2): those come later.
 
 ## Why
 
@@ -36,7 +36,7 @@ Dylan tried random suggestions on 2026-12-26 and got Wedgwood Rock. Its `nearby`
 - **`connected` stays complete.** An architect's page still lists the school they built: that is a fact about the architect, not a suggestion.
 - **Trails** no longer pass through a school, a closed or gone place, or one that is no destination. 73 of 2,955 trails do today, and at least 1,009 of 1,020 pages keep one.
 
-### Open: what does "closer first, but random" mean?
+### What does "closer first, but random" mean?
 
 Both readings, tried on the live data:
 
@@ -45,13 +45,13 @@ Both readings, tried on the live data:
 | **1. Fill up:** everything within 1 km first, then 2 km, … | The same 8 places every time, all within 2 km | Changes, but never anything beyond 1 km |
 | **2. One of each step:** one at random from the first km, one from the second, … up to 5 km, then again from the first | Cowen Park Bridge 1.6 km, University Heights Center 2.1, Yesler Creek 2.7, Meany Hall 3.0, Taproot Theatre 4.6 … and others the next time | Bell Street Park 0.7 km, Kinnear Park 1.4, Pioneer Square Habitat Beach 2.3, Wing Luke Museum 3.2, Jack Block Park 4.5 … |
 
-**Recommended: 2.** At 802 of the 1,698 suggested places, 8 or more others lie within 1 km, so with reading 1 the 5 km would never be used there. The cost: right next to a place there is less to choose from than there could be. The tasks below describe reading 2; reading 1 changes one line.
+**Dylan chose 2:** not everyone should have the same experience from the same place, and more places are no help if all of them are close by and none is of interest. At 802 of the 1,698 suggested places, 8 or more others lie within 1 km, so with reading 1 the 5 km would never be used there. The cost: right next to a place there is less to choose from than there could be. The tasks below describe reading 2; reading 1 changes one line.
 
-### Open: read the places without a photo now, or later?
+### Read the places without a photo now, or later?
 
 1,169 places have a text but no photo and pass all other rules. Somebody has to read them first, half as much text as last time: about 12 subagents that write and 12 that read again, on Dylan's Claude plan. Among them are Blakely Harbor with its mill ruins, 44 lakes, 39 restaurants, 36 parks, 30 mountains, 17 islands and 17 sculptures. But also about 220 settlements, 36 radio stations and 24 voting districts, most of which will be sorted out.
 
-**Recommended: now,** as a task of its own (Task 5). It can also wait: until then these places are "not read yet" and do not come up, as today.
+**Dylan chose later.** Until then these places are "not read yet" and do not come up, as today.
 
 ## Global Constraints
 
@@ -144,7 +144,7 @@ A value other than `yes` or `no`, and a hook with `no`, stop the program and nam
 ### Task 5: Reading
 
 - [ ] **Step 1: Sort the 1,002 places without a hook** into `yes` and `no` by the rule of Task 1, each with its text. A second reader checks every one. About 4 and 4 subagents.
-- [ ] **Step 2: The 1,169 places without a photo** (if Dylan says now): hook or reason, and `yes` or `no`. About 12 and 12 subagents, one batch as a trial first.
+- [ ] **Step 2, later: the 1,169 places without a photo:** hook or reason, and `yes` or `no`. About 12 and 12 subagents, one batch as a trial first.
 - [ ] **Step 3: Build the file.** The program's own checks accept every line.
 - [ ] **Step 4: Rehearsal** on a copy of the live database: `build-graph`, the number of suggestions, every page, 450 random answers, the `nearby` lists of all suggested places (no school, nothing off limits, how many are empty). If the number of suggestions falls by more than 20%, Dylan hears of it before the run.
 - [ ] **Step 5: Commit** `feat(m4): which places without a hook are worth a visit`.
