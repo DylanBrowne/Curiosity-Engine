@@ -19,6 +19,7 @@ record Link(
         String direction,
         @Schema(requiredMode = REQUIRED, description = "The item that the link leads to.")
         SmallItem item,
-        @Schema(requiredMode = REQUIRED, description = "Where the link comes from.")
+        @Schema(requiredMode = REQUIRED, description = "Where the link comes from. It does not cover the name and "
+                + "description of `item`: the page's `source` does.")
         Source source) {
 }

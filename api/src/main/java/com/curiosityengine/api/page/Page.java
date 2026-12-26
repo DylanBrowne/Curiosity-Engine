@@ -8,7 +8,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The page of a place or topic, with its fields in the order a page should show them. A part we do not have is null, a
- * list is empty. {@code source} covers what comes from Wikidata itself: the names, the description and the position.
+ * list is empty. {@code source} covers all that comes from Wikidata: the names and descriptions, also of the items that
+ * the page only names, the position, and the distances to the places nearby.
  */
 public record Page(
         @Schema(requiredMode = REQUIRED, description = "The Wikidata ID of the item, a Q and a number.")
@@ -20,8 +21,8 @@ public record Page(
         String label,
         @Schema(requiredMode = REQUIRED, description = "A short description from Wikidata. Null if it has none.")
         @Nullable String description,
-        @Schema(requiredMode = REQUIRED, description = "The one sentence that is the reason to go. Null if we have "
-                + "none.")
+        @Schema(requiredMode = REQUIRED, description = "The one or two sentences that are the reason to go. Null if "
+                + "we have none.")
         @Nullable Hook hook,
         @Schema(requiredMode = REQUIRED, description = "The introduction from Wikipedia. Null if we have none.")
         @Nullable Summary summary,
@@ -30,7 +31,7 @@ public record Page(
         @Nullable Image image,
         @Schema(requiredMode = REQUIRED, description = "Up to 3 musical things that happened here, best first.")
         List<Moment> music,
-        @Schema(requiredMode = REQUIRED, description = "Up to 5 books about a town or county, or by a person, best "
+        @Schema(requiredMode = REQUIRED, description = "Up to 5 books about the area, or up to 3 by the person, best "
                 + "first.")
         List<Book> books,
         @Schema(requiredMode = REQUIRED, description = "Where the place is. Null for a topic.")
@@ -49,6 +50,8 @@ public record Page(
         @Schema(requiredMode = REQUIRED, description = "Up to 5 ways of 2 or 3 links to places worth visiting, best "
                 + "first.")
         List<Trail> trails,
-        @Schema(requiredMode = REQUIRED, description = "Covers the Wikidata parts: names, description and location.")
+        @Schema(requiredMode = REQUIRED, description = "Covers all that comes from Wikidata: the names and "
+                + "descriptions of this item and of those in `connected`, `nearby` and `trails`, the location, and the "
+                + "distances in `nearby`, which are computed from locations.")
         Source source) {
 }

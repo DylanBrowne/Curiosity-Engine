@@ -24,7 +24,9 @@ class OpenApiConfiguration {
 
             Distances are straight lines, not ways by road.
 
-            Every part of a page names its source and license. A client must show them.
+            Every part of a page names its source and license. The names and descriptions of items, locations and the \
+            distances in `nearby` are from Wikidata and covered by the page's `source`; other parts have their own. \
+            A client must show them.
 
             `visit` holds everything that comes from OpenStreetMap, under the ODbL:
             [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). `snapshotAt` says how old \

@@ -14,8 +14,8 @@ record Book(
         List<String> authors,
         @Schema(requiredMode = REQUIRED, description = "The year the book was first published. Null if not known.")
         @Nullable Integer firstPublishYear,
-        @Schema(requiredMode = REQUIRED, description = "`about_place` for a book about the town or county of this "
-                + "page, `written_by` for a book by its person.")
+        @Schema(requiredMode = REQUIRED, description = "`about_place` for a book about this place (a town, county or "
+                + "other area), `written_by` for a book by the person of this page.")
         String relation,
         @Schema(requiredMode = REQUIRED, description = "Where the facts about the book come from.")
         Source source) {

@@ -171,6 +171,17 @@ class OpenApiIT extends ApiTestBase {
         assertThat(text).doesNotContain("@");
     }
 
+    /** Neighbors and linked items have no source of their own, so a client must read whom to credit for them. */
+    @Test
+    void saysWhoIsCreditedForNamesAndNeighbors() throws Exception {
+        JsonNode docs = apiDocs();
+        String source = docs.path("components").path("schemas").path("Page").path("properties").path("source")
+                .path("description").asString("");
+
+        assertThat(docs.path("info").path("description").asString("")).contains("`nearby`", "Wikidata", "`source`");
+        assertThat(source).contains("Wikidata", "`connected`", "`nearby`", "`trails`");
+    }
+
     @Test
     void browserPageOpens() throws Exception {
         String page = mvc.perform(get("/swagger-ui.html"))
