@@ -213,6 +213,7 @@ class ItemPageIT extends ApiTestBase {
                               "distanceMeters": 111
                             }
                           ],
+                          "trails": [],
                           "source": {
                             "name": "Wikidata",
                             "url": "https://www.wikidata.org/wiki/Q1",
@@ -245,6 +246,7 @@ class ItemPageIT extends ApiTestBase {
                           "connected": [],
                           "connectedTotal": 0,
                           "nearby": [],
+                          "trails": [],
                           "source": {
                             "name": "Wikidata",
                             "url": "https://www.wikidata.org/wiki/Q1",
@@ -263,7 +265,7 @@ class ItemPageIT extends ApiTestBase {
 
         assertThat(JsonMapper.shared().readTree(body).propertyNames()).containsExactly("qid", "kind", "label",
                 "description", "hook", "summary", "image", "music", "books", "location", "visit",
-                "connected", "connectedTotal", "nearby", "source");
+                "connected", "connectedTotal", "nearby", "trails", "source");
     }
 
     @Test

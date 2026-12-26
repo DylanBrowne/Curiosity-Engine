@@ -14,10 +14,13 @@ public class PageService {
 
     private final EdgeRepository edges;
 
-    PageService(ContentRepository content, VisitRepository visits, EdgeRepository edges) {
+    private final TrailRepository trails;
+
+    PageService(ContentRepository content, VisitRepository visits, EdgeRepository edges, TrailRepository trails) {
         this.content = content;
         this.visits = visits;
         this.edges = edges;
+        this.trails = trails;
     }
 
     /** @throws ItemNotFoundException if the graph has no item with this ID */
@@ -40,6 +43,7 @@ public class PageService {
                 connected.links(),
                 connected.total(),
                 edges.nearby(qid),
+                trails.trails(qid),
                 item.source());
     }
 }

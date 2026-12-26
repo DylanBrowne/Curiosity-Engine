@@ -35,7 +35,8 @@ class LicenseBoundaryIT extends ApiTestBase {
             "/visit",
             "/music/*",
             "/books/*",
-            "/connected/*");
+            "/connected/*",
+            "/trails/*/steps/*");
 
     @BeforeEach
     void fullPage() {
@@ -55,6 +56,11 @@ class LicenseBoundaryIT extends ApiTestBase {
         graph.place("Q3", "A house", 47.601, -122.3);
         graph.edge("Q1", "Q3", "nearby", null, 111.0);
         markedFeature("Q3", "n3");
+        // A place two links away, so that the page has a trail.
+        graph.place("Q4", "A tower", 47.61, -122.3);
+        graph.edge("Q4", "Q2", "part_of", "P361", null);
+        graph.suggestion("Q4");
+        markedFeature("Q4", "n4");
         graph.osmExtract(MARKER + "-region", Instant.parse("2026-12-01T20:00:00Z"));
         graph.osmExtractUrl(MARKER + "-region", "https://" + MARKER + "-extract.example/");
     }
@@ -83,6 +89,7 @@ class LicenseBoundaryIT extends ApiTestBase {
         // Else their OpenStreetMap data could not leak, whatever the code did.
         assertThat(page.at("/connected/0/item/qid").asString()).isEqualTo("Q2");
         assertThat(page.at("/nearby/0/item/qid").asString()).isEqualTo("Q3");
+        assertThat(page.at("/trails/0/steps/1/item/qid").asString()).isEqualTo("Q4");
     }
 
     @Test

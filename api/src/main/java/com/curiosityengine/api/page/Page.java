@@ -21,5 +21,6 @@ public record Page(
         List<Link> connected,
         int connectedTotal,
         List<Neighbor> nearby,
+        List<Trail> trails,
         Source source) {
 }
