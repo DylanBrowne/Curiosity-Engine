@@ -874,6 +874,13 @@ M4 live run, part B, the API (2026-12-25, same extract):
   pictures under "Public domain" or "Attribution" have no address for the license text.
 - **Neighbors at 0 m:** 304 links join places less than half a meter apart, most of them with the very same coordinates.
 
+M4, the database users (2026-12-26, same extract):
+
+- **Takeover:** the backup restored with the same row counts in all 45 tables (53 MB). The script moved the tables to
+  `curiosity_pipeline`, and the counts stayed the same. The old public password is refused for every user.
+- **`build-graph` as `curiosity_pipeline`:** promoted, 1,698 suggestions. That is two fewer: the Navy supply ships USNS
+  Rainier and USNS Bridge are new on the list of exceptions. All 96 match an item.
+
 Inspect the results as the pipeline's user, so that no query runs with an administrator's rights. Inside the container it
 needs no password either:
 

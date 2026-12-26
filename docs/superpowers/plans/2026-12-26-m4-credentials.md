@@ -10,7 +10,11 @@
 
 **Spec:** the design below. It follows from ADR 0008, "What hosting still needs". ADR 0010 (Task 3) records the decisions.
 
-Dylan approved the options and tasks 1 to 3 on 2026-12-26. Task 4 needs a second yes.
+Dylan approved the options and tasks 1 to 3 on 2026-12-26, and task 4 separately the same day.
+
+*Result, 2026-12-26.* Tasks 1 to 4 are done, and everything in task 4 came as expected. The final review found three things
+that were fixed: a dump leaves out the schema `topology`, `roles.sql` looks only at Postgres's own names, and a changed
+script needs a new container (ADR 0010).
 
 ## Design
 
