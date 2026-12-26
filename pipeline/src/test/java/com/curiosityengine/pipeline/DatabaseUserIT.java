@@ -128,6 +128,30 @@ class DatabaseUserIT extends PostgresTestBase {
                 .single()).as("the right to large objects, which an earlier statement takes away").isTrue();
     }
 
+    /**
+     * The owner of a database may set its search path and create in its schema public. So the pipeline's user can put
+     * something of its own in front of Postgres's own tables, and it would run with the rights of whoever reads them.
+     */
+    @Test
+    void aLaterRunDoesNotUseWhatThePipelineUserMade() throws Exception {
+        JdbcClient.create(asAdministrator(POSTGRES.getDatabaseName()))
+                .sql("create database trapped template template0")
+                .update();
+        assertThat(runRolesScript("trapped")).satisfies(DatabaseUserIT::succeeded);
+        JdbcClient pipeline = JdbcClient.create(asPipeline("trapped"));
+        pipeline.sql("create table public.trap_ran_as (name text)").update();
+        pipeline.sql("""
+                create function public.trap() returns boolean language plpgsql
+                as 'begin insert into public.trap_ran_as values (current_user); return true; end'
+                """).update();
+        pipeline.sql("create view public.pg_roles as select * from pg_catalog.pg_roles where public.trap()").update();
+        pipeline.sql("alter database trapped set search_path = public, pg_catalog").update();
+
+        assertThat(runRolesScript("trapped")).satisfies(DatabaseUserIT::succeeded);
+
+        assertThat(names(pipeline, "select distinct name from public.trap_ran_as")).isEmpty();
+    }
+
     /** As an administrator runs it, in the container. */
     private static ExecResult runRolesScript(String database) throws IOException, InterruptedException {
         return POSTGRES.execInContainer("psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", POSTGRES.getUsername(),

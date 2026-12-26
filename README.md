@@ -113,10 +113,11 @@ The API has variables of its own, see [The API](#the-api).
 Until 2026-12-26 the pipeline worked as the superuser `curiosity`, with a default password that is public. This moves the
 tables to `curiosity_pipeline` and ends that password. No job and no API may run meanwhile.
 
-1. Make a backup. `pg_dump` writes the file inside the container, because `>` in PowerShell would change its bytes:
+1. Make a backup. `pg_dump` writes the file inside the container, because `>` in PowerShell would change its bytes. It
+   leaves out the schema `topology`, which the image puts into every new database and which would stop the loading:
 
    ```bash
-   docker compose exec postgres pg_dump -U curiosity -d curiosity -Fc -f curiosity.dump
+   docker compose exec postgres pg_dump -U curiosity -d curiosity -N topology -Fc -f curiosity.dump
    docker compose cp postgres:curiosity.dump ../curiosity.dump
    ```
 
@@ -873,7 +874,12 @@ M4 live run, part B, the API (2026-12-25, same extract):
   pictures under "Public domain" or "Attribution" have no address for the license text.
 - **Neighbors at 0 m:** 304 links join places less than half a meter apart, most of them with the very same coordinates.
 
-Inspect the results:
+Inspect the results as the pipeline's user, so that no query runs with an administrator's rights. Inside the container it
+needs no password either:
+
+```bash
+docker compose exec postgres psql -U curiosity_pipeline -d curiosity
+```
 
 ```sql
 -- latest runs

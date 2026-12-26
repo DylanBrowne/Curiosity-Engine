@@ -55,7 +55,12 @@ first start, an existing one once by hand, and the tests of both programs run it
 - **Whoever can start a command in the container is the administrator.** Postgres asks for no password there; that is how
   the image is set up. It is no new hole: whoever may use Docker on this computer can read the database's files anyway.
 - **The tests connect as the real users.** A migration that needs a superuser fails in the build and not on the day it
-  runs. Such a step belongs in `roles.sql`, and an administrator runs that again.
+  runs. Such a step belongs in `roles.sql`, and an administrator runs that again, after
+  `docker compose up -d --force-recreate`: a running container cannot read a file that was replaced (tried on Windows).
+- **An administrator does not look at data as `curiosity`.** Whoever owns a database can put a table or function of its
+  own in front of Postgres's own, and it runs with the rights of whoever uses it. In a test, a view made by the pipeline's
+  user ran as the superuser when `roles.sql` ran again. The script now looks only at Postgres's own names. A query typed
+  by hand has no such guard, so data is read as `curiosity_pipeline` (README).
 - **A new database gets a random administrator password** (`POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid`). The
   image refuses to start without one. The kernel gives a new value at each read, so nobody has ever seen it.
 - **The locks of V35 are closed before the migrations.** V35 takes large objects and temporary tables away from
@@ -69,7 +74,8 @@ first start, an existing one once by hand, and the tests of both programs run it
 
 - **A mistake in the pipeline can still delete data.** Its user owns the tables, so it may empty and drop them. Against that
   only a backup helps, and nothing makes one by itself yet.
-- **A dump holds no users.** So the script comes first and the dump second. A dump from before the takeover puts the tables
+- **A dump holds no users.** So the script comes first and the dump second. It leaves out the schema `topology`: the image
+  makes it in every new database, and a dump that brings it along is refused there. A dump from before the takeover puts the tables
   back under `curiosity`; then the script runs once more afterwards. The README has the commands.
 - **A host may give nobody a superuser.** Then parts of `roles.sql` do not work there, see ADR 0008.
 - **When to look again:** at option C, if somebody else than the pipeline runs the migrations, for example a deployment.

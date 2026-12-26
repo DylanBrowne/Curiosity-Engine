@@ -8,8 +8,9 @@
 What the API may suggest and show is decided by the pipeline, see [ADR 0009](0009-pipeline-decides-what-is-shown.md).
 
 *Note, 2026-12-26.* The pipeline is no superuser any more and has no default password, see
-[ADR 0010](0010-database-users.md). What this record says about its user describes the time before. The list of what
-hosting still needs is up to date.
+[ADR 0010](0010-database-users.md). What this record says about its user describes the time before. In a new database
+`docker/postgres/roles.sql` makes `curiosity_api` too, and V35 only gives it its tables. The list of what hosting still
+needs is up to date.
 
 ## Decision
 

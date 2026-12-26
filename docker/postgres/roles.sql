@@ -7,6 +7,10 @@
 
 begin;
 
+-- Only Postgres's own tables and functions. The pipeline's user owns the database, so on a later run it could have put
+-- something of its own in front of them, and that would run with the rights of a superuser.
+set local search_path = pg_catalog, pg_temp;
+
 do $$
 begin
     -- Runs the migrations and the jobs.
@@ -21,7 +25,7 @@ end
 $$;
 
 -- V5 asks for it, and only a superuser may install it.
-create extension if not exists postgis;
+create extension if not exists postgis schema public;
 
 -- By default everybody may store large objects, which are data outside every table. V35 takes that away too, but only a
 -- superuser can. The grant is for V35: to a user without any right on them, its revoke would be an error and not a warning.
