@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: curiosity-api
+  datasource:
+    url: ${CURIOSITY_DB_URL:jdbc:postgresql://localhost:5432/curiosity}
+    # The user that V35 makes, which can only read. Never the pipeline's user.
+    username: ${CURIOSITY_API_DB_USER:curiosity_api}
+    # No default. The program does not start without it.
+    password: ${CURIOSITY_API_DB_PASSWORD}
+    hikari:
+      # A request must not wait 30 seconds, the pool's default, for a database that is away.
+      connection-timeout: 3000
+      data-source-properties:
+        # Set for each session by the server. They are limits of this program, not of the user's rights.
+        options: -c default_transaction_read_only=on -c statement_timeout=2s
+  mvc:
+    problemdetails:
+      enabled: true
+
+# This computer only, until there is hosting.
+server:
+  address: 127.0.0.1
+  port: 8080
+
+logging:
+  level:
+    # Tomcat logs a whole request address that holds a forbidden character, and an address can hold a position.
+    org.apache.coyote.http11: warn

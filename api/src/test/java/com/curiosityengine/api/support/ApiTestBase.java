@@ -1,0 +1,77 @@
+package com.curiosityengine.api.support;
+
+import java.util.UUID;
+import org.flywaydb.core.Flyway;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
+
+/**
+ * Base class for the API's tests against a real PostgreSQL.
+ *
+ * <p>Two users on purpose. The pipeline's migrations and the test data go in as the container's own user. The API under
+ * test connects as {@code curiosity_api}, as it does outside the tests, so a right that is missing shows here. That is
+ * why there is no {@code @ServiceConnection}: it would hand the API the superuser.
+ *
+ * <p>The container is started once for the whole test JVM and never stopped by JUnit, because Spring caches the
+ * application context across test classes. A test class with settings of its own gets its own context with its own
+ * connection pool, and all of them stay open until the end, so the pools are kept small.
+ *
+ * <p>Tests share one database. A test that reads the graph calls {@code graph.clear()} and writes its own.
+ */
+@SpringBootTest(properties = "spring.datasource.hikari.maximum-pool-size=4")
+@AutoConfigureMockMvc
+public abstract class ApiTestBase {
+
+    /** Alpine PostGIS on Postgres 17; keep in sync with docker-compose.yml. */
+    private static final String IMAGE = "postgis/postgis:17-3.7-alpine";
+
+    private static final String API_USER = "curiosity_api";
+
+    /** Made for this run only. The role has no password until somebody sets one. */
+    private static final String API_PASSWORD = UUID.randomUUID().toString();
+
+    private static final PostgreSQLContainer POSTGRES =
+            new PostgreSQLContainer(DockerImageName.parse(IMAGE).asCompatibleSubstituteFor("postgres"));
+
+    /** Writes the test data, as the container's own user. */
+    protected static final GraphFixture graph;
+
+    static {
+        POSTGRES.start();
+        var owner = new DriverManagerDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+        Flyway.configure().dataSource(owner).load().migrate();
+        setPasswordOfTheApiUser(JdbcClient.create(owner));
+        graph = new GraphFixture(owner);
+    }
+
+    @Autowired
+    protected MockMvc mvc;
+
+    private static void setPasswordOfTheApiUser(JdbcClient owner) {
+        try {
+            // ALTER ROLE takes no parameters. A UUID has nothing to escape.
+            owner.sql("alter role " + API_USER + " password '" + API_PASSWORD + "'").update();
+        } catch (DataAccessException e) {
+            // Without the cause: Spring's message repeats the statement, so the password would reach the test report.
+            throw new IllegalStateException("Could not set the password of " + API_USER + ": "
+                    + e.getMostSpecificCause().getMessage());
+        }
+    }
+
+    @DynamicPropertySource
+    static void connectAsTheApiUser(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", () -> API_USER);
+        registry.add("spring.datasource.password", () -> API_PASSWORD);
+    }
+}
