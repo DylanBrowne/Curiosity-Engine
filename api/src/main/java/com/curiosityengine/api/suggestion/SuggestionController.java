@@ -24,8 +24,8 @@ class SuggestionController {
      * says how far away the reader is.
      */
     @Operation(summary = "A random place worth suggesting",
-            description = "Every suggested place in the range is equally likely, so a place can come again. "
-                    + "Without a position, any suggested place.")
+            description = "One of the suggested places in the range, or of all without a position. How it is picked "
+                    + "may change. The same place can come again.")
     @ApiResponse(responseCode = "200", description = "The place, and how far it is.")
     @ProblemAnswers
     @GetMapping("/api/v1/suggestions/random")

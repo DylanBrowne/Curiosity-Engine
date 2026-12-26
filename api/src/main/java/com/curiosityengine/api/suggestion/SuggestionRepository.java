@@ -13,11 +13,18 @@ import org.springframework.stereotype.Repository;
 @Repository
 class SuggestionRepository {
 
-    private static final String ANY = """
-            select qid, null::double precision as km
-            from curated.suggestion
-            order by random()
-            limit 1
+    /**
+     * How one of the places that fit is picked: by even chance, because nothing says yet which one is better. This is
+     * the only place that decides it. What a better pick needs to know about a place comes from the pipeline, as a
+     * column of {@code curated.suggestion} (ADR 0009).
+     */
+    private static final String PICK_ONE = " order by random() limit 1";
+
+    private static final String NO_DISTANCES = """
+            with d as (
+                select g.qid, null::double precision as km
+                from curated.suggestion g
+            )
             """;
 
     /** The longitude comes first in a point. */
@@ -39,21 +46,17 @@ class SuggestionRepository {
     record Pick(String qid, Double km) {
     }
 
-    /** One of the places in the range, each as likely as the others. Both ends belong to the range. */
+    /** One of the places in the range. Both ends belong to it. */
     Optional<Pick> random(Range range) {
-        String sql = ANY;
-        if (range.hasPosition()) {
-            List<String> ends = new ArrayList<>();
-            if (range.minKm() != null) {
-                ends.add("km >= :minKm");
-            }
-            if (range.maxKm() != null) {
-                ends.add("km <= :maxKm");
-            }
-            sql = DISTANCES + "select qid, km from d "
-                    + (ends.isEmpty() ? "" : "where " + String.join(" and ", ends))
-                    + " order by random() limit 1";
+        List<String> ends = new ArrayList<>();
+        if (range.minKm() != null) {
+            ends.add("km >= :minKm");
         }
+        if (range.maxKm() != null) {
+            ends.add("km <= :maxKm");
+        }
+        String sql = (range.hasPosition() ? DISTANCES : NO_DISTANCES) + "select qid, km from d"
+                + (ends.isEmpty() ? "" : " where " + String.join(" and ", ends)) + PICK_ONE;
         return query(sql, range)
                 .query((row, number) -> new Pick(row.getString("qid"), row.getObject("km", Double.class)))
                 .optional();

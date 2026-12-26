@@ -182,6 +182,14 @@ class OpenApiIT extends ApiTestBase {
         assertThat(source).contains("Wikidata", "`connected`", "`nearby`", "`trails`");
     }
 
+    /** How a place is picked will change. A client must not count on today's way. */
+    @Test
+    void doesNotPromiseHowAPlaceIsPicked() throws Exception {
+        String text = apiDocs().path("paths").path(RANDOM).path("get").path("description").asString("");
+
+        assertThat(text).contains("How it is picked may change").doesNotContain("likely");
+    }
+
     @Test
     void browserPageOpens() throws Exception {
         String page = mvc.perform(get("/swagger-ui.html"))
