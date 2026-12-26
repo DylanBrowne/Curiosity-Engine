@@ -658,7 +658,8 @@ wrong, and never holds SQL or your position.
 | 503 | The database is away or too slow, or no place can be suggested at all. |
 | 500 | Something else went wrong. The log says what. |
 
-One exception: an address with a character that is not allowed, such as `{`, gets a plain 400 page from the web server.
+One exception: an address with a character that is not allowed, such as `{`, or a request with more than 8 KB of address
+and headers gets a plain 400 page from the web server.
 
 **Your position is private.** The API neither stores nor logs it. That holds for the log levels as they are set. **Set
 no logger to `debug` or `trace` where others use the API,** also not with `debug: true`: whole addresses or the values

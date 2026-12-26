@@ -73,9 +73,15 @@ The API is different: it runs all the time and answers whoever asks.
 - **One request reads one state of the graph.** A build can replace the graph while a page is being read. So all queries
   of a request run in one `REPEATABLE READ` transaction (`@ReadsOneGraph`), and a page never mixes two builds. Neither
   side waits for the other, because the build deletes rows and does not truncate tables (ADR 0002).
-- **Random is even and has no memory.** Every suggested place in the range is equally likely, because we have no measure
-  yet of which one is better. The server does not remember what it has shown, because that would mean keeping something
-  about each reader, and the API stores nothing. So the same place can come twice: 1 in 6 where only six places fit.
+- **How a place is picked can change without a new API.** The address and the form of the answer say nothing about it,
+  and the documentation promises only a suggested place in the range. The code decides it in one line
+  (`SuggestionRepository.PICK_ONE`). What a better pick needs to know about a place, such as a weight, comes from the
+  pipeline as a column of `curated.suggestion` (ADR 0009): one migration and one changed query. A pick for one reader is
+  something else. It needs to know that reader, so it would be a request of its own next to this one.
+- **Today the pick is even and has no memory.** Every suggested place in the range is equally likely, because we have no
+  measure yet of which one is better. The server does not remember what it has shown, because that would mean keeping
+  something about each reader, and the API stores nothing. So the same place can come twice: 1 in 6 where only six
+  places fit.
   Most answers lie near Seattle, because most places do: 1,028 of the 1,719 are within 20 km of downtown. Whoever wants
   to go farther gives a `minKm`.
 - **The distance range does not use the position index of ADR 0002.** It measures the distance to every suggested place.
@@ -96,6 +102,12 @@ The API is different: it runs all the time and answers whoever asks.
   Postgres misjudges how few places are suggested; that was not checked again. The steady time should grow with the
   number of places. By that estimate it reaches about 50 ms at some 20,000, and then the index is worth another look.
   The index itself stays, because `build-graph` finds the `nearby` links with it.
+- **A client may send little, and may not go silent.** The address and the headers may have 8 KB together. No request has
+  a body. If one comes all the same, the connection is closed after its first piece; Tomcat would read up to 2 MB. A
+  client that is silent for 10 seconds in the middle of a request is given up; with Tomcat's own limit it would be 60.
+  Tests hold these limits (`RequestLimitsIT`). They do not end every misuse: a client that announces a body and sends
+  nothing still holds a thread for the 10 seconds, and one that sends a byte now and then is never silent. Against that
+  helps only what stands in front of the API: a rate limit, and a limit for the whole time of a request.
 - **The position of a reader is private.** It is used for the one query. It is not stored, not repeated in an error, and
   not logged as long as the log levels stay as they are set. That took work, because the libraries repeat what they are
   sent. A test found that an address Tomcat cannot decode (`?lat=…%zz`) had put the position into the log. It is a 400
@@ -116,20 +128,55 @@ The API is different: it runs all the time and answers whoever asks.
   index, if there are many more suggested places.
 - **This covers reading only.** Accounts and collections (M6) must write, and that needs a decision of its own.
 
+### The connection budget
+
+Postgres allows a fixed number of connections, and every running API keeps 10 (`maximum-pool-size`).
+
+| | Connections |
+|---|---|
+| Postgres allows (`max_connections`, its default) | 100 |
+| Reserved for superusers | 3 |
+| The pipeline, while a job runs (the pool's default) | 10 |
+| Kept free for an administrator and tools | 7 |
+| **Left for the API** | **80, so 8 running at once** |
+
+During an update the old and the new ones run side by side, so plan with 4. Then
+`alter role curiosity_api connection limit 80` makes sure that the API never takes the pipeline's. Whoever changes one of
+these numbers has to check the others.
+
+What happens when connections are short:
+
+- **More requests than connections:** a request waits up to 3 seconds for one, and then gets a 503. A page takes about
+  10 ms, so a connection is free again soon.
+- **More APIs than there is room for:** Postgres refuses the connections that are too many, and the API works on with the
+  ones it has. Tried with a pool of 4 and 20 readers at once: with 2 connections, all 100 requests were answered. With
+  none, all 100 got a 503, each after 3 seconds.
+- **A connection breaks:** the pool drops it and opens a new one. In the final review all were cut at once: one request
+  got a 503, and the next was fine.
+
 ### What hosting still needs
+
+**Before anybody else can reach the API,** these things from the lists below must be done: the pipeline's password
+and user, with the two locks that an administrator then has to close, the limit on connections, the rate limits, and the
+allowed origins.
 
 **The database**
 
-- A user for the pipeline that is no superuser. An administrator creates the PostGIS extension. The pipeline only owns
-  its schemas and may create the role `curiosity_api`.
-- A new password for the pipeline's user, because the default one is public.
+- A new password for the pipeline's user, first of all. The default one is public, and it stays in the Git history even
+  after it is deleted from the files. So a new password is what counts. After that, no file has a default one.
+- A user for the pipeline that is no superuser. Postgres does not let the first superuser of a server give that up, so
+  this is a new user that takes over the tables. An administrator creates the PostGIS extension and the role
+  `curiosity_api` before the first migration. Tried in a throwaway database: such a user can run all migrations, if the
+  order of the next points is kept.
 - A database that cannot be reached from the internet, and encrypted connections to it.
-- A limit on the connections of `curiosity_api`.
+- A limit on the connections of `curiosity_api`, from the budget above.
 - An administrator for two locks of V35. Only the owner of the database or a superuser can take the right to make
-  temporary tables away from everybody, and only a superuser the large object functions. For the pipeline user of the
-  first point, Postgres prints a warning and goes on: nothing fails, and both locks stay open. This was tried in a
-  throwaway database. So the administrator runs the two `revoke` statements of V35, and then checks that all four
-  answers are `false`:
+  temporary tables away from everybody, and only a superuser the large object functions. For a pipeline user that is
+  neither, Postgres prints a warning and goes on: nothing fails, and both locks stay open. If it owns the database, only
+  the functions stay open. Both were tried in a throwaway database. So the administrator runs the two `revoke`
+  statements of V35, and then checks that all four answers are `false`. This comes **after** the migrations. If the
+  functions are closed before, V35 fails with `permission denied for function lo_creat`, because the pipeline's user
+  then has no right to them at all:
 
   ```sql
   select has_database_privilege('curiosity_api', current_database(), 'temporary'),
@@ -149,7 +196,14 @@ The API is different: it runs all the time and answers whoever asks.
 
 **The web server**
 
-- Rate limits, and a decision about which other web addresses may call the API (CORS).
+- Rate limits, and a limit for the whole time of a request. They belong in front of the API, in the proxy or at the
+  host: with more than one API running, each would count for itself, and behind a proxy all requests seem to come from
+  the proxy.
+- The allowed origins (CORS): only the address of the web app. **This is no security boundary.** Browsers keep to it, and
+  every other program ignores it. It is no sign-in either. What protects the data is the database user, and what protects
+  the server are the limits.
+- A proxy in front must close an idle connection before the API does, which is after 60 seconds (`keep-alive-timeout`).
+  Else it may send a request over a connection that is just being closed.
 - A decision whether the documentation page stays public. Today it is always on.
 - `spring.web.resources.add-mappings` must not be set to `false`. Spring would then repeat unknown addresses in its
   answer and log them, and a mistyped address can hold a position.

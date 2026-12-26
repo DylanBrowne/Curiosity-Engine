@@ -8,6 +8,8 @@ spring:
     # No default. The program does not start without it.
     password: ${CURIOSITY_API_DB_PASSWORD}
     hikari:
+      # So many connections for each running API. ADR 0008 counts how many of them the database has room for.
+      maximum-pool-size: 10
       # A request must not wait 30 seconds, the pool's default, for a database that is away.
       connection-timeout: 3000
       # Start the pool even if the database is away. Else it is built anew for each request until a first connection
@@ -32,6 +34,16 @@ spring:
 server:
   address: 127.0.0.1
   port: 8080
+  # The address and the headers of a request together.
+  max-http-request-header-size: 8KB
+  tomcat:
+    # No request has a body. If one comes all the same, the connection is closed after its first piece, not after 2 MB.
+    max-swallow-size: 0
+    # How long a client may be silent in the middle of a request, or take nothing of an answer. Tomcat's own limit is 60
+    # seconds. A client that announces a body and sends none of it holds a thread that long.
+    connection-timeout: 10s
+    # The wait for the next request on an open connection, which holds no thread. Without this line it would be 10 too.
+    keep-alive-timeout: 60s
 
 # The documentation in the browser, made from the code.
 springdoc:

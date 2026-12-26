@@ -6,11 +6,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.zaxxer.hikari.HikariDataSource;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +32,15 @@ class DatabaseAwayIT {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private DataSource database;
+
+    /** ADR 0008 counts with this number: so many connections for each running API. */
+    @Test
+    void poolHasTheSizeOfTheConnectionBudget() throws Exception {
+        assertThat(database.unwrap(HikariDataSource.class).getHikariConfigMXBean().getMaximumPoolSize()).isEqualTo(10);
+    }
 
     @Test
     void databaseAwayIs503() throws Exception {
