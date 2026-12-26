@@ -29,12 +29,14 @@ Dylan tried random suggestions on 2026-12-26 and got Wedgwood Rock. Its `nearby`
 **My calls,** to be corrected if wrong:
 
 - **6 with a hook, 2 little-known.** One setting, `curiosity.api.little-known-share: 0.25`, for `nearby` and for random suggestions. If one group runs short, the other fills in.
-- **In doubt about the interest, a place stays. In doubt about the access, it goes.** The first is where gems are, the second is Dylan's "for sure".
+- **In doubt about the interest, a place stays.** That is where gems are. About the access Dylan decided later on 2026-12-26: likely open is enough, only what is surely not available goes.
 - **A place nobody has read yet is not suggested.** Today it is, without a hook. Without reading, nobody can say that one may go there.
 - **A new pick at each request.** Whoever opens a page again sees other neighbors. The page a client has loaded does not change.
 - **Each neighbor carries its hook,** so that the list gives reasons and not only names. Without one, a client can say that little is known about the place.
 - **`connected` stays complete.** An architect's page still lists the school they built: that is a fact about the architect, not a suggestion.
 - **Trails** no longer pass through a school, a closed or gone place, or one that is no destination. 73 of 2,955 trails do today, and at least 1,009 of 1,020 pages keep one.
+  *Changed while building:* a place that is no destination may still be a link on the way, only never the end. That estimate had left
+  those places out: of the 1,065 suggested places, 448 would have kept a trail instead of 561.
 
 ### What does "closer first, but random" mean?
 

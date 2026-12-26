@@ -21,11 +21,15 @@ class SuggestionRules {
         NOTHING_TO_SHOW, SCHOOL, GONE, CLOSED, EXCEPTION, NO_DESTINATION, NOT_READ;
 
         /**
-         * Whether nobody should be led to such a place, also not on the way to another one. Of the others the app only
-         * knows too little.
+         * Whether a trail must go around such a place. No trail ends at a place that any rule drops, but one that is no
+         * destination may link two others, as a library system links its libraries. Of the rest the app only knows too
+         * little.
          */
         boolean isToBeAvoided() {
-            return this != NOTHING_TO_SHOW && this != NOT_READ;
+            return switch (this) {
+                case SCHOOL, GONE, CLOSED, EXCEPTION -> true;
+                case NOTHING_TO_SHOW, NO_DESTINATION, NOT_READ -> false;
+            };
         }
 
         String dbValue() {

@@ -397,7 +397,7 @@ trail leads through a place on the list of exceptions. Every place keeps its pag
 `nearby`, which describe the surroundings as they are.
 
 *Note, 2026-12-26 (ADR 0012):* no longer so for `nearby`. It shows only places that may be suggested. Trails do not lead
-through a school, a gone or closed place or one that is no destination either. A photo is not needed any more to be
+through a school or a gone or closed place either. A photo is not needed any more to be
 suggested, but somebody must have read the place's text and found that one may go there.
 
 **Checks.** `build-graph` reports how many places each rule drops. If the number of suggestions falls by more than

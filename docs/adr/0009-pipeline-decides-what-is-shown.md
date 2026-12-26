@@ -12,7 +12,7 @@ stores the exceptions in `curated.suggestion_exception` (migration V34), because
 one. The list itself is still configuration, and every build fills the table anew.
 
 *Note, 2026-12-26.* A picture is no longer needed to be suggested, but somebody must have read the place's summary, and
-`curated.suggestion_exception` also holds the schools and the places that are gone, closed or no destination. See
+`curated.suggestion_exception` also holds the schools and the places that are gone or closed. See
 [ADR 0012](0012-nearby-and-little-known-places.md).
 
 ## Decision

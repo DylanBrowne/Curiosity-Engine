@@ -71,12 +71,12 @@ class SuggestionBuilderIT extends PostgresTestBase {
         showable("Q1005", 14.0, "");
         fixtures.venueEnd("Q1005", "1968", runId);
         showable("Q1006", 15.0, "");
-        showable("Q1008", 17.0, "");
+        showable("Q1008", 17.0, ""); // nor is being no destination: a library system may link two libraries
         showable("Q1099", 18.0, ""); // nor is not having been read
 
         SuggestionStats stats = rebuild().suggestions();
 
-        assertThat(exceptions()).containsExactly("Q1003", "Q1004", "Q1005", "Q1006", "Q1008");
+        assertThat(exceptions()).containsExactly("Q1003", "Q1004", "Q1005", "Q1006");
         assertThat(stats.exceptionsNotFound()).doesNotContain("Q1006").hasSize(properties.never().size() - 1);
     }
 

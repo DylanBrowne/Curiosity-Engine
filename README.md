@@ -22,7 +22,7 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
   attribution stored per record. Only allow-listed image licenses are kept.
 - An `enrich-music` job adds up to three music moments to a place from MusicBrainz, such as a session or
   a release recorded there. `build-graph` links the place to their artists.
-- `build-graph` also decides which places are worth suggesting (`curated.suggestion`) and gives about 40% of them
+- `build-graph` also decides which places are worth suggesting (`curated.suggestion`) and gives two thirds of them
   one or two sentences to show first, their main hook. Most hooks were written by AI from the place's Wikipedia summary.
 - An `enrich-books` job adds a few books from Open Library: books about a town or county, and books by the
   people that places link to.
@@ -592,7 +592,7 @@ place is in it if it passes seven rules, checked in this order:
 | 3 | the first "is", "are", "was" or "were" of its summary, outside parentheses, says that it is gone ("was a restaurant") and it is not on `still-there` | `gone` |
 | 4 | it has a closing date | `closed` |
 | 5 | it is on the `never` list | `exception` |
-| 6 | whoever read its summary found that one cannot go there or that it is no destination (`suggest` is `no` in the [file of written hooks](#written-hooks)) | `no_destination` |
+| 6 | whoever read its summary found that one surely cannot go there or that it is no destination (`suggest` is `no` in the [file of written hooks](#written-hooks)) | `no_destination` |
 | 7 | nobody has read its summary yet, and it has no music moment | `not_read` |
 
 So a place without a hook is suggested too, if somebody has read about it. The API gives these lesser-known places a share
@@ -620,7 +620,7 @@ An entry without a reason, or with a malformed ID, stops the program at start. S
 `never` and also on `open-schools` or `still-there`. The lists were made for Puget Sound.
 
 `build-graph` also stores in `curated.suggestion_exception` where nobody should be led: the entries of `never`, as far as
-they are in the graph, and every place that rules 2 to 6 leave out. The API needs them, because no trail may lead through
+they are in the graph, and every place that rules 2 to 5 leave out. The API needs them, because no trail may lead through
 one. If an entry of `never` matches no item, the check
 `suggestion_exceptions_found` warns and names it (10 at most). Otherwise a private home that Wikidata merged into another
 ID would come back without anyone knowing.
@@ -656,7 +656,7 @@ between them:
 | `hook` | One or two sentences, at most 160 characters. Empty if there is none. |
 | `based_on` | The exact words of the summary it rests on. Between two passages stands ` [...] `, with a space on each side. |
 | `no_hook_because` | The reason, if there is no hook. A line has either a hook or a reason. |
-| `suggest` | `yes` or `no`: whether one can legally go there or see it, and whether it is a destination at all. With a hook always `yes`. |
+| `suggest` | `yes` or `no`: whether one can, or likely can, legally go there or see it, and whether it is a destination at all. With a hook always `yes`. |
 | `written_by` | Who wrote or corrected it: the model, or a person. Never empty. |
 
 `build-graph` publishes a hook only if it still fits the place's current summary: the words it rests on must be there, word
@@ -1116,8 +1116,8 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   wrong feature whose name fits still passes. A number alone can make two names fit ("Fire Station No. 8" and
   "Pier 8"; on the 1,413 pairs of 2026-12-24 only two matches rested on that, both right). Showing opening
   hours is still a step of its own.
-- **A new region needs its own lists:** common name words, reviewed matches and suggestion exceptions. A
-  recently closed shop can still be suggested, because the rules only know what the texts say.
+- **A new region needs its own lists:** common name words, reviewed matches and suggestion exceptions, and somebody who
+  reads its places.
 - **Most streams have no outline.** OpenStreetMap maps a stream as a `waterway` relation, which osmium
   does not turn into a shape. Such a place still gets its link and visit info.
 - **A run killed during `enrich-osm` leaves files behind:** a `run-<id>` folder or `download.part` in the
@@ -1128,8 +1128,9 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   than 25% and ends the run. The same holds for releases.
 - **No history sentence is published.** In two samples of 20 picks 12 and 14 were good, and 16 are needed (ADR 0007). The
   written hooks took their place (ADR 0011).
-- **Most suggested places have no main hook** (1,003 of 1,698 on 2026-12-26), because their summary gives no reason to go. They are
+- **A third of the suggested places have no main hook** (370 of 1,065), because their summary gives no reason to go. They are
   the lesser-known places: one in four random suggestions, and 2 of 8 places nearby.
+- **A closed venue can still be suggested** if its Wikipedia article has not noticed. The rules know only what the texts say.
 - **A place nobody has read is not suggested.** On 2026-12-26 these are 1,169 places that have a summary but no picture.
 - **A closing date is known only where MusicBrainz has one** (`curated.venue_end`). Such a place is not suggested and has no
   main hook, but its music moments remain. The API does not show the date, because it was wrong for 2 of the 7 places
