@@ -57,6 +57,30 @@ park, offices, hotel, public-use airport). Apartment buildings stay: they are no
 
 The checks stay at 1,302 names fit, 74 confirmed and 37 rejected, and the music hooks at 34.
 
+## The live run
+
+*2026-12-25.* `enrich-osm`, then `build-graph`, on the live database. The numbers above were calculated with the extract of
+2026-12-22; this run downloaded the one of 2026-12-25.
+
+| | Calculated | Live |
+|---|---|---|
+| Names fit | 1,302 | 1,305 |
+| Confirmed by a decision | 74 | 74 |
+| Rejected by a decision | 37 | 37 |
+| Waiting for a review | 0 | 0 |
+| Places with visit info shown | 1,355 | 1,358 |
+| Places suggested | 1,719 | 1,719 |
+| Music hooks | 34 | 34, with the same texts |
+
+**The three more** are works of public art that had no visit info in the older extract: Olympic Iliad, Eye Benches I, II and
+III, and Love & Loss. Their names are the same on both sides, apart from a comma. No place lost its visit info.
+
+- **Hidden as intended:** no place on the `never` list is suggested or shows visit info. Capitol Cider and Raygun Lounge,
+  both rejected by a decision, show none either.
+- **All 111 decisions still apply.** Cascadia College is now linked to another feature, because the old one is gone from the
+  extract. The new one has the same name and address.
+- **Homes:** the query in the README returns the same 67 places as before the run, so there is no new one to judge.
+
 ## Where the rule lives
 
 All in `pipeline/src/main/java/com/curiosityengine/pipeline/`:

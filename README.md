@@ -615,7 +615,7 @@ The 142 findings: 66 `point_outside_outline`, 36 `claim_not_found`, 18 `too_far`
   [design](docs/superpowers/specs/2026-12-22-m3b-osm-design.md).
 - **Spot check against openstreetmap.org:** Seattle Central Library (opening hours), Gas Works Park (outline),
   Anderson Creek (a stream, no outline) and both corrected schools have the same version and tags there.
-- **Not tested live yet:** a run with a newer extract. Integration tests cover changed, moved and deleted features.
+- **Not tested live then:** a run with a newer extract. That came with M4, see below.
 
 M3c live runs (2026-12-23, Puget Sound):
 
@@ -633,6 +633,18 @@ M3c live runs (2026-12-23, Puget Sound):
 - **Books:** 346 books for 58 places and 68 people.
 - **History sentences: none is published.** Dylan read 20 random ones and found 12 good. After businesses and sports venues
   were left out, 14 of 20 new ones were good. The check asks for 16. See [ADR 0007](docs/adr/0007-story-picker-model.md).
+
+M4 live runs, part A (2026-12-25, Puget Sound, extract with data up to 2026-12-25 21:21 UTC):
+
+| Run | Result |
+|---|---|
+| `enrich-osm` | 1 min 50 s, with migrations V31 to V33 applied before it. The first run with a newer extract: 19 features new or changed. The name check: 1,305 fit, 74 confirmed, 37 rejected, 0 waiting for a review. |
+| `build-graph` | 7 s. All blocking checks passed. |
+
+- **Suggestions:** 1,719 of 8,253 places. Left out: 6,222 with nothing to show, 118 schools, 131 gone, 2 closed, 61 exceptions.
+- **Visit info:** shown for 1,358 places. The three more than calculated are explained in
+  [the name check, measured](docs/m4/osm-name-check.md#the-live-run).
+- **Music hooks:** 34.
 
 Inspect the results:
 
