@@ -30,6 +30,7 @@ public class QualityChecks {
     static final String SUGGESTION_COUNT_DROP = "suggestion_count_drop";
     static final String SUGGESTION_COVERAGE = "suggestion_coverage";
     static final String SUGGESTION_EXCEPTIONS_FOUND = "suggestion_exceptions_found";
+    static final String WRITTEN_HOOKS = "written_hooks";
 
     /** A topic linked from more than this many distinct items is a hub: probably too generic to be interesting. */
     static final int HUB_IN_DEGREE = 200;
@@ -39,6 +40,8 @@ public class QualityChecks {
     private static final int IMAGE_OFFENDERS_LISTED = 10;
 
     private static final int MISSING_EXCEPTIONS_LISTED = 10;
+
+    private static final int HOOK_PLACES_LISTED = 10;
 
     /** The license fields of one {@code curated.item_image} row. */
     record ImageRow(String qid, String licenseCode, boolean attributionRequired, String artist, String credit) {}
@@ -143,12 +146,14 @@ public class QualityChecks {
      */
     static QualityCheckResult reasonsCoverage(GraphStats stats) {
         ReasonStats reasons = stats.reasons();
-        String detail = ("places: moments=%s hook=%s (music=%d, history=%d) books=%s; topics: books=%s; "
+        int written = stats.writtenHooks().published();
+        String detail = ("places: moments=%s hook=%s (music=%d, history=%d, written=%d) books=%s; topics: books=%s; "
                 + "stories left out: unapproved=%d stale=%d").formatted(
                 share(reasons.placesWithMoments(), stats.places()),
-                share(reasons.musicHooks() + reasons.historyHooks(), stats.places()),
+                share(reasons.musicHooks() + reasons.historyHooks() + written, stats.places()),
                 reasons.musicHooks(),
                 reasons.historyHooks(),
+                written,
                 share(reasons.placesWithBooks(), stats.places()),
                 share(reasons.topicsWithBooks(), stats.topics()),
                 reasons.unapprovedStories(),
@@ -186,6 +191,31 @@ public class QualityChecks {
         return new QualityCheckResult(SUGGESTION_EXCEPTIONS_FOUND, Severity.WARNING, missing.isEmpty(), detail);
     }
 
+    /**
+     * Every written hook must still fit its summary, and somebody must have read every suggested place that has a
+     * summary and no other hook. An {@code ingest} can break both. Then there is a hook to write, but the graph is fine.
+     */
+    static QualityCheckResult writtenHooks(GraphStats stats) {
+        WrittenHookStats written = stats.writtenHooks();
+        String leftOut = written.leftOut().entrySet().stream()
+                .map(e -> e.getKey().name().toLowerCase(Locale.ROOT) + "=" + countAndNames(e.getValue()))
+                .collect(Collectors.joining(" "));
+        boolean passed = written.withoutLine().isEmpty()
+                && written.leftOut().values().stream().allMatch(List::isEmpty);
+        String detail = "published=%d; places nobody has read yet=%s; left out: %s".formatted(
+                written.published(), countAndNames(written.withoutLine()), leftOut);
+        return new QualityCheckResult(WRITTEN_HOOKS, Severity.WARNING, passed, detail);
+    }
+
+    private static String countAndNames(List<String> qids) {
+        if (qids.isEmpty()) {
+            return "0";
+        }
+        String more = qids.size() > HOOK_PLACES_LISTED ? ", ..." : "";
+        return qids.size() + " ("
+                + String.join(", ", qids.subList(0, Math.min(HOOK_PLACES_LISTED, qids.size()))) + more + ")";
+    }
+
     private static String share(int part, int whole) {
         String percent = whole == 0 ? "n/a" : String.format(Locale.ROOT, "%.1f%%", 100.0 * part / whole);
         return "%d/%d (%s)".formatted(part, whole, percent);
@@ -206,7 +236,8 @@ public class QualityChecks {
                 reasonsCoverage(stats),
                 suggestionCountDrop(baseline.suggestions(), stats.suggestions().suggested(), acceptDrop),
                 suggestionCoverage(stats),
-                suggestionExceptionsFound(stats));
+                suggestionExceptionsFound(stats),
+                writtenHooks(stats));
     }
 
     private List<ImageRow> imageRows() {

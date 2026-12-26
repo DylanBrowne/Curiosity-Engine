@@ -64,7 +64,7 @@ Curly and straight quotation marks and apostrophes are the same, long and short 
 2. **A summary changes** after the hook was written. Only a change of the words it rests on may remove it (Task 2: `staysWhenOtherWordsChange`, `isLeftOutWhenItsWordsChange`).
 3. **A place in the file that is not in the graph or not suggested** any more must neither fail the build nor get a hook (Task 2: `placeThatIsNotSuggestedGetsNone`).
 4. **A range with only a few places** must still answer if none of them has a hook (Task 3: `withoutAHookInTheRangeAnyPlaceComes`).
-5. **A new place** after a later `ingest` has no line. The build says how many (Task 2: `countsPlacesWithoutALine`).
+5. **A new place** after a later `ingest` has no line. The build names it (Task 2: `namesPlacesWithoutALine`).
 
 ---
 
@@ -85,14 +85,14 @@ Curly and straight quotation marks and apostrophes are the same, long and short 
 **Interfaces:**
 - V36: `curated.place_hook.kind` may be `written`, with the license `CC-BY-SA-4.0`. `curated.suggestion` gets `has_hook boolean not null default false`.
 - `record WrittenHook(String qid, String text, String basedOn)`; `text` is empty for a place without a hook.
-- `WrittenHookFile`, a component: `List<WrittenHook> hooks()`. Read once at the start from `curiosity.graph.written-hooks`.
+- `WrittenHookFile`, a component: `Optional<WrittenHook> line(String qid)`. Read once at the start from `curiosity.graph.written-hooks`.
 - `WrittenHookCheck.problem(WrittenHook hook, String label, String summary)` returns `Optional<Problem>`, with `enum Problem { QUOTE, NUMBER, NAME }`.
-- `record WrittenHookStats(int published, SortedMap<Problem, Integer> leftOut, int withoutLine)`, part of `ReasonStats`. `withoutLine` counts the suggested places that have a summary, no music hook and no line in the file.
+- `record WrittenHookStats(int published, SortedMap<Problem, List<String>> leftOut, List<String> withoutLine)`, part of `GraphStats`. `withoutLine` has the suggested places that have a summary, no other hook and no line in the file.
 - `HookBuilder.rebuild()` publishes the written hooks after the music hooks and fills `has_hook` last.
-- The quality check `written_hooks`: a warning if a hook was left out or a place has no line, else informational. It never blocks.
+- The quality check `written_hooks`: a warning that names the hooks left out and the places without a line, 10 at most for each case. It never blocks.
 - `PostgresTestBase` points `curiosity.graph.written-hooks` to an empty test file, so that no test depends on real hooks.
 
-- [ ] **Step 1: Failing tests** for the check (each problem, curly quotes, `'s`, first words, 1906 is not 190), the file (each mistake in the form, and the real file loads), and the build: `writtenHookIsPublished`, `musicHookWins`, `placeThatIsNotSuggestedGetsNone`, `isLeftOutWhenItsWordsChange`, `staysWhenOtherWordsChange`, `countsPlacesWithoutALine`, `suggestionKnowsWhetherItHasAHook`.
+- [ ] **Step 1: Failing tests** for the check (each problem, curly quotes, `'s`, first words, 1906 is not 190), the file (each mistake in the form, and the real file loads), and the build: `writtenHookIsPublished`, `musicHookWins`, `placeThatIsNotSuggestedGetsNone`, `isLeftOutWhenItsWordsChange`, `staysWhenOtherWordsChange`, `namesPlacesWithoutALine`, `suggestionKnowsWhetherItHasAHook`.
 - [ ] **Step 2: Implement** until they pass.
 - [ ] **Step 3: All tests,** then commit `feat(m4): build-graph checks and publishes written hooks`.
 
@@ -100,7 +100,7 @@ Curly and straight quotation marks and apostrophes are the same, long and short 
 
 **Files:** `SuggestionRepository`, `Hook`, `Sources`, `GraphFixture`, `RandomSuggestionIT`, `ItemPageIT`, `OpenApiIT`; notes in ADR 0008; README.
 
-- [ ] **Step 1: Failing tests:** `placesWithAHookComeFirst`, `withoutAHookInTheRangeAnyPlaceComes`, `placesWithAHookAreEquallyLikely`; a page with a `written` hook names Wikipedia, the article and CC BY-SA 4.0; the documentation of `kind` tells a client to say that AI wrote it.
+- [ ] **Step 1: Failing tests:** `placesWithAHookComeFirstAndAreEquallyLikely`, `withoutAHookInTheRangeAnyPlaceComes`; a page with a `written` hook names Wikipedia, the article and CC BY-SA 4.0; the documentation of `kind` tells a client to say that AI wrote it.
 - [ ] **Step 2: Implement:** `PICK_ONE = " order by has_hook desc, random() limit 1"`.
 - [ ] **Step 3: All tests,** then commit `feat(m4): the API shows written hooks and suggests places with one first`.
 

@@ -35,10 +35,11 @@ import org.testcontainers.utility.MountableFile;
  *
  * <p>The story picker and its approval are blanked here, because these properties outrank the environment and
  * {@code application.yml}. Neither a variable set for a real run nor a committed approval may switch on the paid
- * picker, or approve one, in a test.
+ * picker, or approve one, in a test. The file of written hooks is an empty one, so that no test depends on real hooks.
  */
 @SpringBootTest(properties = {"curiosity.cli.enabled=false", "spring.datasource.hikari.maximum-pool-size=4",
-        "curiosity.stories.model=", "curiosity.stories.approved-picker="})
+        "curiosity.stories.model=", "curiosity.stories.approved-picker=",
+        "curiosity.graph.written-hooks=classpath:hooks/no-hooks.tsv"})
 public abstract class PostgresTestBase {
 
     /** Alpine PostGIS on Postgres 17; keep in sync with docker-compose.yml. */
