@@ -29,6 +29,7 @@ public class QualityChecks {
     static final String REASONS_COVERAGE = "reasons_coverage";
     static final String SUGGESTION_COUNT_DROP = "suggestion_count_drop";
     static final String SUGGESTION_COVERAGE = "suggestion_coverage";
+    static final String SUGGESTION_EXCEPTIONS_FOUND = "suggestion_exceptions_found";
 
     /** A topic linked from more than this many distinct items is a hub: probably too generic to be interesting. */
     static final int HUB_IN_DEGREE = 200;
@@ -36,6 +37,8 @@ public class QualityChecks {
     private static final int HUB_LISTED = 10;
 
     private static final int IMAGE_OFFENDERS_LISTED = 10;
+
+    private static final int MISSING_EXCEPTIONS_LISTED = 10;
 
     /** The license fields of one {@code curated.item_image} row. */
     record ImageRow(String qid, String licenseCode, boolean attributionRequired, String artist, String credit) {}
@@ -163,6 +166,26 @@ public class QualityChecks {
         return new QualityCheckResult(SUGGESTION_COVERAGE, Severity.INFO, true, detail);
     }
 
+    /**
+     * Every exception must match an item: if Wikidata merges one into another ID, the place would come back without
+     * anyone knowing. {@code suggestion_coverage} counts each place under the first rule that drops it, so the detail
+     * also says how many entries of the list an earlier rule dropped. An exception that is a topic counts as found,
+     * but under neither of the two numbers, because the rules read places only.
+     */
+    static QualityCheckResult suggestionExceptionsFound(GraphStats stats) {
+        SuggestionStats suggestions = stats.suggestions();
+        List<String> missing = suggestions.exceptionsNotFound();
+        String detail = "listed=%d found=%d; left out by this list=%d, by an earlier rule=%d".formatted(
+                suggestions.exceptionsListed(), suggestions.exceptionsListed() - missing.size(),
+                suggestions.dropped().get(SuggestionRules.DroppedBy.EXCEPTION),
+                suggestions.exceptionsDroppedEarlier());
+        if (!missing.isEmpty()) {
+            detail += "; not in the graph: " + String.join(", ",
+                    missing.subList(0, Math.min(MISSING_EXCEPTIONS_LISTED, missing.size())));
+        }
+        return new QualityCheckResult(SUGGESTION_EXCEPTIONS_FOUND, Severity.WARNING, missing.isEmpty(), detail);
+    }
+
     private static String share(int part, int whole) {
         String percent = whole == 0 ? "n/a" : String.format(Locale.ROOT, "%.1f%%", 100.0 * part / whole);
         return "%d/%d (%s)".formatted(part, whole, percent);
@@ -182,7 +205,8 @@ public class QualityChecks {
                 osmCoverage(stats),
                 reasonsCoverage(stats),
                 suggestionCountDrop(baseline.suggestions(), stats.suggestions().suggested(), acceptDrop),
-                suggestionCoverage(stats));
+                suggestionCoverage(stats),
+                suggestionExceptionsFound(stats));
     }
 
     private List<ImageRow> imageRows() {

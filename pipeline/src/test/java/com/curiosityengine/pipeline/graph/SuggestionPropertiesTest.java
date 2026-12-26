@@ -84,10 +84,12 @@ class SuggestionPropertiesTest {
         assertThat(props.schoolTypes()).hasSize(13).doesNotHaveDuplicates();
         assertThat(props.openSchools()).hasSize(5).containsKey("Q85812269");
         assertThat(props.stillThere()).containsOnlyKeys("Q261208", "Q7587814", "Q7749676");
-        // The appendix names 35 places, and the final review added 40 homes and places the public cannot use.
+        // The appendix names 35 places, the final review added 40 homes and places the public cannot use, and M4
+        // added 18 sites on active military bases and a Navy ship in service.
         // "Q400" in it is the aircraft of the incident, not an ID.
-        assertThat(props.never()).hasSize(75).containsKeys("Q2616580", "Q56050557", "Q65085828")
+        assertThat(props.never()).hasSize(94).containsKeys("Q2616580", "Q56050557", "Q65085828")
                 .containsKeys("Q61725817", "Q371973", "Q4972252")
+                .containsKeys("Q579941", "Q587557")
                 .doesNotContainKey("Q400");
     }
 
