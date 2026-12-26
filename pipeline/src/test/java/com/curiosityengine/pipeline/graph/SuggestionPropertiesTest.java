@@ -87,9 +87,9 @@ class SuggestionPropertiesTest {
         // The appendix names 35 places, the final review added 40 homes and places the public cannot use, and M4
         // added 18 sites on active military bases and a Navy ship in service.
         // "Q400" in it is the aircraft of the incident, not an ID.
-        assertThat(props.never()).hasSize(94).containsKeys("Q2616580", "Q56050557", "Q65085828")
+        assertThat(props.never()).hasSize(96).containsKeys("Q2616580", "Q56050557", "Q65085828")
                 .containsKeys("Q61725817", "Q371973", "Q4972252")
-                .containsKeys("Q579941", "Q587557")
+                .containsKeys("Q579941", "Q587557", "Q7866689", "Q11334753")
                 .doesNotContainKey("Q400");
     }
 
