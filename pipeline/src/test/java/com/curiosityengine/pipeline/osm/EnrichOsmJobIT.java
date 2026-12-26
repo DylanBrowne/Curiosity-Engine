@@ -50,7 +50,7 @@ import org.springframework.util.FileSystemUtils;
 /**
  * End to end: real job, real Postgres, a fake download server, and {@link FakeExtractFilter} in place of
  * osmium. An "extract" is a text file with the snapshot time and the features in it. All of them are
- * invented. The two spies do what the real beans do unless a test makes one fail.
+ * invented. The three spies do what the real beans do unless a test makes one fail.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class EnrichOsmJobIT extends PostgresTestBase {
@@ -91,6 +91,8 @@ class EnrichOsmJobIT extends PostgresTestBase {
             registry.add("curiosity.regions." + code + ".tile-degrees", () -> "1");
         }
         registry.add("curiosity.regions." + REGION + ".osm-extract-url", () -> SERVER.uri(LATEST).toString());
+        // Every test place is labeled "Label <QID>", so this is a word that does not tell them apart.
+        registry.add("curiosity.regions." + REGION + ".common-name-words", () -> "label");
         registry.add("curiosity.osm.cache-dir", () -> cacheDir().toString());
         registry.add("curiosity.http.min-delay-ms", () -> "0");
     }
@@ -109,6 +111,7 @@ class EnrichOsmJobIT extends PostgresTestBase {
 
     @MockitoSpyBean PipelineRunRepository runs;
     @MockitoSpyBean QualityCheckRepository qualityChecks;
+    @MockitoSpyBean VisitChecker visitChecker;
     @Autowired EnrichOsmJob job;
     @Autowired JdbcClient jdbc;
 
@@ -330,6 +333,33 @@ class EnrichOsmJobIT extends PostgresTestBase {
         assertThat(rows(everyPlace)).isEqualTo(before).hasSize(3);
     }
 
+    @Test
+    void nameMismatchIsAFindingAndHidden(CapturedOutput output) {
+        place("Q8801", "n8801");
+        place("Q8802", "n8802");
+        staging.wikipediaTitle("Q8802", "Invented Bakery (Nowhere)");
+        publish("261221",
+                feature("n8801", 1, HERE, "wikidata", "Q8801", "name", "Label",
+                        "website", "https://example.org/a"),
+                feature("n8802", 1, HERE, "wikidata", "Q8802", "name", "Invented Bakery",
+                        "website", "https://example.org/b"));
+
+        EnrichResult result = job.run(REGION, false);
+
+        assertThat(rows("select concat_ws('|', qid, visit_check) from staging.osm_link order by 1"))
+                .containsExactly("Q8801|to_review", "Q8802|names_fit");
+        assertThat(rows("select concat_ws('|', qid, kind, detail) from ops.osm_finding where run_id = "
+                + result.runId())).containsExactly("Q8801|name_mismatch|ours \"Label Q8801\", OpenStreetMap "
+                        + "\"Label\"; named by both; 0 m apart");
+        assertThat(checks(result.runId())).as("a place with hidden visit info still counts as shown")
+                .containsExactly("osm_link_count_drop|BLOCKING|t|current=0 next=2 min=0");
+        assertThat(output).contains("visit info checks: {names_fit=1, to_review=1}")
+                // None of the shipped decisions is about a place of this test.
+                .containsPattern("WARN.*Run " + result.runId() + ": \\d+ decisions in curiosity\\.osm\\.name-review"
+                        + " match no main link")
+                .doesNotContain("Label", "Invented Bakery");
+    }
+
     // --- a run that fails ------------------------------------------------------------------------
 
     @Test
@@ -421,6 +451,22 @@ class EnrichOsmJobIT extends PostgresTestBase {
         assertThat(stagedOsmRows()).isEqualTo(before);
         assertThat(cachedNames()).as("both extracts and no run folder")
                 .containsExactly(cachedExtracts("261221", "261222"));
+    }
+
+    @Test
+    void failureWhileCheckingNamesDoesNotQuoteAFeature() {
+        List<String> before = seedOnePlace();
+        publish("261222", feature("w8801", 4, MOVED_BLOCK, "name", "Invented Secret"));
+        doThrow(new IllegalStateException("cannot check Invented Secret"))
+                .when(visitChecker).check(any(), any(), any(), any());
+
+        assertThatThrownBy(() -> job.run(REGION, false))
+                .cause().as("there was something to leak").hasMessageContaining("Invented Secret");
+
+        assertThat(errorMessage()).isEqualTo("java.lang.IllegalStateException: checking names failed"
+                + " (IllegalStateException); the log has the details");
+        assertThat(latestRun()).containsEntry("status", "FAILED").containsEntry("enriched", 0);
+        assertThat(stagedOsmRows()).isEqualTo(before);
     }
 
     @Test

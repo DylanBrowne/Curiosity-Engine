@@ -6,14 +6,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Builds the whole graph each time, because the order of the two builders' steps matters. */
+@TestPropertySource(properties = "curiosity.suggestions.never.Q1006=an invented private home")
 class OsmLayerBuilderIT extends PostgresTestBase {
 
     private static final String REGION = "osm-layer-test";
@@ -36,6 +39,7 @@ class OsmLayerBuilderIT extends PostgresTestBase {
     void setUp() {
         fixtures = new StagingFixtures(jdbc);
         fixtures.clearAll();
+        currentExtract = 0;
         runId = runs.start("build-graph", null);
     }
 
@@ -56,6 +60,8 @@ class OsmLayerBuilderIT extends PostgresTestBase {
         fixtures.osmLink("Q1", "w10", true, runId);
         fixtures.osmLink("Q1", "r20", false, runId);
         fixtures.osmLink("Q2", "w10", true, runId); // the main feature of two places
+        fixtures.visitCheck("Q1", "names_fit");
+        fixtures.visitCheck("Q2", "confirmed");
         jdbc.sql("""
                 update staging.osm_link set found_by = array['wikidata_claim'], distance_m = null
                 where feature_id = 'r20'
@@ -215,22 +221,93 @@ class OsmLayerBuilderIT extends PostgresTestBase {
     }
 
     @Test
-    void visitInfoCountsAnyFieldOfTheMainFeature() {
-        stageExtracts();
-        List<String> assignments = List.of("opening_hours = '24/7'", "website = 'https://example.org'",
-                "wheelchair = 'no'", "addr_housenumber = '12'", "addr_street = 'Made-up Street'", "addr_unit = 'B'",
-                "addr_city = 'Nowhere'", "addr_state = 'WA'", "addr_postcode = '00000'");
-        for (int i = 1; i <= assignments.size(); i++) {
-            feature("n" + i, POINT);
-            jdbc.sql("update staging.osm_feature set " + assignments.get(i - 1) + " where feature_id = :f")
-                    .param("f", "n" + i).update();
-            placeWithMain("Q" + i, "n" + i);
-        }
-        feature("n100", POINT);
-        placeWithMain("Q100", "n100"); // a name is not visit info
-        fixtures.osmLink("Q100", "n1", false, runId); // opening hours, but not on the main feature
+    void visitInfoCountsTheLinksThatMayBeShown() {
+        checkedPlace("Q1", "w10", "names_fit");
+        checkedPlace("Q2", "w20", "confirmed");
+        feature("w30", AREA);
+        placeWithMain("Q3", "w30"); // a main link without a check is not counted
+        fixtures.osmLink("Q3", "w10", false, runId); // shown for Q1, but not Q3's main feature
 
-        assertThat(rebuild()).isEqualTo(new OsmStats(10, 0, 9));
+        assertThat(rebuild()).isEqualTo(new OsmStats(3, 3, 2));
+    }
+
+    @Test
+    void namesThatFitAreShown() {
+        checkedPlace("Q1", "w10", "names_fit");
+
+        rebuild();
+
+        assertThat(shown()).containsExactly("Q1-w10-true");
+    }
+
+    @Test
+    void confirmedIsShown() {
+        checkedPlace("Q1", "w10", "confirmed");
+
+        rebuild();
+
+        assertThat(shown()).containsExactly("Q1-w10-true");
+    }
+
+    @Test
+    void toReviewAndRejectedAreHidden() {
+        checkedPlace("Q1", "w10", "to_review");
+        checkedPlace("Q2", "w20", "rejected");
+
+        rebuild();
+
+        assertThat(shown()).containsExactly("Q1-w10-false", "Q2-w20-false");
+    }
+
+    /** As after a build that runs before the next {@code enrich-osm}. */
+    @Test
+    void linkWithoutACheckIsHidden() {
+        stageExtracts();
+        feature("w10", AREA);
+        feature("w20", AREA);
+        placeWithMain("Q1", "w10");
+        fixtures.osmLink("Q1", "w20", false, runId);
+
+        rebuild();
+
+        assertThat(shown()).containsExactly("Q1-w10-false", "Q1-w20-false");
+    }
+
+    @Test
+    void placeOnTheNeverListIsHidden() {
+        checkedPlace("Q1006", "w10", "confirmed");
+        checkedPlace("Q2", "w20", "names_fit");
+
+        OsmStats stats = rebuild();
+
+        assertThat(shown()).containsExactly("Q1006-w10-false", "Q2-w20-true");
+        assertThat(stats.placesWithVisitInfo()).isEqualTo(1);
+    }
+
+    @Test
+    void emptyNeverListHidesNothing() {
+        checkedPlace("Q1006", "w10", "names_fit");
+        rebuild();
+        OsmLayerBuilder layer = new OsmLayerBuilder(jdbc,
+                new SuggestionProperties(List.of("Q3914"), Map.of(), Map.of(), Map.of()));
+
+        tx.executeWithoutResult(status -> {
+            layer.clear();
+            layer.rebuild();
+        });
+
+        assertThat(shown()).containsExactly("Q1006-w10-true");
+    }
+
+    @Test
+    void hiddenVisitInfoIsNotCounted() {
+        checkedPlace("Q1", "w10", "names_fit");
+        checkedPlace("Q2", "w20", "to_review");
+        jdbc.sql("update staging.osm_feature set website = 'https://example.org'").update();
+
+        OsmStats stats = rebuild();
+
+        assertThat(stats).isEqualTo(new OsmStats(2, 2, 1));
     }
 
     @Test
@@ -248,6 +325,7 @@ class OsmLayerBuilderIT extends PostgresTestBase {
         assertRejected("update curated.osm_link set license = 'CC0-1.0'", "osm_link_license_check");
         assertRejected("update curated.osm_extract set license = 'CC0-1.0'", "osm_extract_license_check");
         assertRejected("update curated.osm_link set is_main = true", "osm_link_one_main");
+        assertRejected("update curated.osm_link set show_visit = true where not is_main", "osm_link_shows_main_only");
     }
 
     private void assertRejected(String sql, String constraint) {
@@ -272,6 +350,20 @@ class OsmLayerBuilderIT extends PostgresTestBase {
     private void placeWithMain(String qid, String featureId) {
         place(qid);
         fixtures.osmLink(qid, featureId, true, runId);
+    }
+
+    /** A place whose main feature is an area of its own, with the given result of the name check. */
+    private void checkedPlace(String qid, String featureId, String check) {
+        if (currentExtract == 0) {
+            stageExtracts();
+        }
+        feature(featureId, AREA);
+        placeWithMain(qid, featureId);
+        fixtures.visitCheck(qid, check);
+    }
+
+    private List<String> shown() {
+        return rows("select qid || '-' || feature_id || '-' || show_visit from curated.osm_link order by 1");
     }
 
     private OsmStats rebuild() {

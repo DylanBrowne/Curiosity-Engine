@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  */
 final class FilterPatterns {
 
-    private static final Pattern FEATURE_ID = Pattern.compile("[nwr][1-9][0-9]*");
+    static final Pattern FEATURE_ID = Pattern.compile("[nwr][1-9][0-9]*");
 
     private FilterPatterns() {}
 

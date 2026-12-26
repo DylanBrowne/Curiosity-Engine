@@ -21,26 +21,30 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
 - An `enrich` job adds each item's English Wikipedia intro and a Commons image, with license and
   attribution stored per record. Only allow-listed image licenses are kept.
 - An `enrich-music` job adds up to three music moments to a place from MusicBrainz, such as a session or
-  a release recorded there. `build-graph` links the place to their artists and picks one sentence to show
-  first.
+  a release recorded there. `build-graph` links the place to their artists.
+- `build-graph` also decides which places are worth suggesting (`curated.suggestion`) and gives some of them
+  one sentence to show first, their main hook.
 - An `enrich-books` job adds a few books from Open Library: books about a town or county, and books by the
   people that places link to.
 - A `pick-stories` job lets a language model, Claude Haiku, pick the one sentence of a place's Wikipedia summary that
   makes it worth a visit. **Off for now:** its picks are shown only once a person finds 16 of 20 good, and two samples had
   12 and 14.
 - An `enrich-osm` job links places to OpenStreetMap by ID for outlines, opening hours, website, address
-  and wheelchair access, and reports where OpenStreetMap and Wikidata disagree. That data stays in its
-  own tables because of its license.
+  and wheelchair access, and reports where OpenStreetMap and Wikidata disagree. It also checks that a
+  linked feature has the place's name: in doubt, its address and website are not to be shown. That data
+  stays in its own tables because of its license.
 - It is tested against real PostGIS with Testcontainers and a local fake server for Wikidata,
   Wikipedia, Commons, MusicBrainz, Open Library and the OpenStreetMap download.
 
-The graph holds 8,253 Puget Sound places and 458 topics (2026-12-23). The
+The graph holds 8,253 Puget Sound places and 536 topics (2026-12-24). The
 [roadmap](docs/superpowers/plans/2026-12-19-m1-pipeline-foundation.md) shows every milestone and its status.
 
 - Design: [`docs/superpowers/specs/2026-12-19-curiosity-engine-design.md`](docs/superpowers/specs/2026-12-19-curiosity-engine-design.md)
 - M2 (curated graph) design: [`docs/superpowers/specs/2026-12-20-m2-curated-graph-design.md`](docs/superpowers/specs/2026-12-20-m2-curated-graph-design.md)
 - M3 (enrichment) design: [`docs/superpowers/specs/2026-12-22-m3-enrichment-design.md`](docs/superpowers/specs/2026-12-22-m3-enrichment-design.md)
 - M3b (OpenStreetMap) design: [`docs/superpowers/specs/2026-12-22-m3b-osm-design.md`](docs/superpowers/specs/2026-12-22-m3b-osm-design.md)
+- M4 (the API) design: [`docs/superpowers/specs/2026-12-24-m4-api-design.md`](docs/superpowers/specs/2026-12-24-m4-api-design.md).
+  Only its first part, the pipeline's decisions about what to show, is built.
 - Architecture decisions: [`docs/adr/`](docs/adr/)
 
 OpenStreetMap data is © OpenStreetMap contributors, available under the
@@ -110,6 +114,8 @@ Nothing enforces it, but each step reads what an earlier one wrote:
 - **If you upgrade a database from M3, run `ingest` once before `enrich-osm`,** even if it already holds
   places. That fills the new table of OpenStreetMap IDs that Wikidata claims. Without it, `enrich-osm`
   still works but only logs a warning and misses the places that only Wikidata links.
+- **If you upgrade a database from M3c, run `enrich-osm` before `build-graph`.** The links that are already
+  there have no name check yet, so a build alone marks no visit info as fit to show.
 - `build-graph` copies enrichment staging into `curated`. If you `ingest` and then `build-graph`
   without the jobs in between, the graph is rebuilt from fresh places
   but the music, books, summaries, images, history sentences and OpenStreetMap data are whatever the last
@@ -323,7 +329,8 @@ The job then:
    if Geofabrik has nothing newer, and checks its MD5;
 2. runs osmium in a container to narrow the extract down to features that may be ours;
 3. stores each linked feature in `raw.osm_feature`, only if it changed;
-4. links, measures distances with PostGIS, records findings and picks one main feature per place;
+4. links, measures distances with PostGIS, picks one main feature per place, checks its name and records
+   findings;
 5. checks that at least 80% of the places that show a link now would still show one
    (`osm_link_count_drop`), and writes staging only then.
 
@@ -348,8 +355,12 @@ Settings (`curiosity.osm.*`), all with defaults:
 | `filter-timeout` | `15m` | Limit for the filter. If you kill the job, the container may run on until this limit. |
 | `max-distance-m` | `10000` | A point or outline farther than this from the Wikidata point is held back. |
 | `outline-tolerance-m` | `250` | A Wikidata point farther than this outside the outline is reported. It is also the limit for "near" when the main feature is picked. |
+| `generic-name-words` | a list in `application.yml` | Words that many places have in their name, such as `park`. Two names that share only these do not fit, unless the two names are the same. |
+| `name-review` | `classpath:osm/name-review.tsv` | The file with a person's decisions about matches. |
 
-A region needs `osm-extract-url` in its config (`curiosity.regions.<code>`).
+A region needs `osm-extract-url` in its config (`curiosity.regions.<code>`). Its `common-name-words` lists
+words that many of its places have in their name, such as `seattle`, so that they do not tell one place from
+another. Write the words of both lists in lower case, without accents.
 
 To use an osmium installed on the host, set `filter-command` to run
 [`docker/osmium/filter-extract.sh`](docker/osmium/filter-extract.sh) directly. It takes two arguments: the
@@ -365,10 +376,74 @@ curiosity:
 After a successful run the job deletes the older extracts it downloaded for the same area. It knows them by
 the `.md5` file it writes beside each download. An extract without that file is never deleted.
 
+#### The name check: whose visit info may be shown
+
+A linked feature can be a neighbour or the business that came after, and a wrong address is worse than a
+missing one. So `enrich-osm` checks each main feature that has a street, website or wheelchair access, in
+this order:
+
+1. **A person's decision** in [`name-review.tsv`](pipeline/src/main/resources/osm/name-review.tsv):
+   `show` or `hide`, stored as `confirmed` or `rejected`. A decision whose feature has another name by now is
+   void, and the link goes to review. So does a link without a decision of its own whose place has a `hide` for
+   another feature, so that a `hide` is not lost when the place gets a new feature. A `show` for another feature
+   changes nothing. The run warns how many decisions match no main link.
+2. **The names fit** (`names_fit`): they are the same, or every telling word of the shorter one is in the
+   longer one. Compared are our label and Wikipedia title with the feature's current names (`name`,
+   `alt_name`, `official_name`, `short_name` and the like).
+3. **Everything else** is `to_review`, with a `name_mismatch` finding. That both sides name the feature, that
+   it is close or that an old name fits is only told to the reviewer.
+
+The result is in `staging.osm_link.visit_check`. `build-graph` sets `curated.osm_link.show_visit` to true
+only for `names_fit` and `confirmed`, and never for a place on the `never` list of the
+[suggestion rules](#suggestions-and-main-hooks-build-graph). **Anything that shows visit info must ask
+`show_visit`:** `curated.osm_feature` holds all the columns either way. Why:
+[ADR 0009](docs/adr/0009-pipeline-decides-what-is-shown.md).
+
+To review:
+
+1. List what waits, the strongest cases first:
+
+   ```sql
+   select f.qid, f.feature_id, f.detail
+   from ops.osm_finding f
+   left join staging.osm_link l on l.qid = f.qid and l.feature_id = f.feature_id
+   where f.kind = 'name_mismatch' and f.run_id = (select max(run_id) from ops.osm_finding)
+   order by cardinality(l.found_by) desc nulls last, l.distance_m nulls last, f.qid;
+   ```
+
+2. Add a line to `name-review.tsv`: nine fields separated by tabs, named in its first line. `decision` is
+   `show` or `hide`, and `reason` must not be empty. `osm_name` must be the feature's name exactly as the
+   finding quotes it (empty for `no name`), or the decision is void. For a void decision, change its old line:
+   a second line for the same place and feature is an error.
+   A wrong feature whose name fits is not listed in step 1. It can be hidden with a `hide` line all the same; its
+   `osm_name` is `staging.osm_feature.name`.
+3. Run `enrich-osm`, then `build-graph`.
+
+**Homes are kept out by hand.** The check asks whether place and feature are the same, never whether someone lives
+there. So a house or a landing place goes on the `never` list unless its text says that it is public today (museum,
+park, offices, hotel, public-use airport). Apartment buildings stay: they are not one person's home. The list hides
+only the places somebody put on it, so someone has to look for new houses and landing places. Do it after an `ingest`
+that adds places, once all later jobs up to `build-graph` have run, and again after each later `enrich` or
+`enrich-music` with its `build-graph`: a new place is suggested only once it has a summary with a picture, or a music
+moment. This query only reads. It lists the suggested or shown places that sound like a home; those already on the
+list are neither, so they do not appear. It knows only these words, so it can miss a home with an unusual name:
+
+```sql
+select i.qid, i.label, i.description
+from curated.item i
+where (exists (select 1 from curated.suggestion s where s.qid = i.qid)
+       or exists (select 1 from curated.osm_link l where l.qid = i.qid and l.show_visit))
+  and concat_ws(' ', i.label, i.description)
+      ~* '\m(house|home|residence|mansion|cottage|villa|farm|cabin|gated|heliport|airfield|airport)\M'
+order by i.label;
+```
+
+A mistake in the file stops the program at start, whichever job was asked for, and names the line.
+
 #### Findings
 
 A finding is a disagreement for a person to look at. It never fails a run. Two kinds also hold the link
-back, so it does not reach `curated`.
+back, so it does not reach `curated`. One hides only its visit info.
 
 | Kind | Meaning | Link shown? |
 |---|---|---|
@@ -377,6 +452,7 @@ back, so it does not reach `curated`.
 | `point_outside_outline` | The Wikidata point is more than 250 m outside the outline | yes, unless one of the first two also applies |
 | `different_feature` | Wikidata names one feature, and the tag for this item is on another | yes, unless one of the first two also applies |
 | `claim_not_found` | The feature Wikidata names is not in the extract, or has no tags | there is none |
+| `name_mismatch` | The main feature has visit info, but its names do not fit, a decision about it is void, or the place has a `hide` for another feature | yes, but its visit info is hidden |
 
 ```sql
 -- the latest findings, with links to both sites
@@ -397,6 +473,7 @@ from OSM into Wikidata would put ODbL data into a CC0 database.
 © OpenStreetMap contributors, available under the
 [Open Database License (ODbL)](https://www.openstreetmap.org/copyright). Everything from OSM, or computed
 with it, is in tables named `osm_*`, and every row carries its license. The other tables hold no OSM data.
+The review file `name-review.tsv` holds OpenStreetMap names, so it is under the ODbL too.
 See [ADR 0004](docs/adr/0004-osm-odbl-boundary.md) and [ADR 0005](docs/adr/0005-osm-extract-and-osmium.md).
 
 This exports all of it, for anyone who asks for the data:
@@ -413,6 +490,51 @@ PostGIS database with these schemas:
 create extension if not exists postgis;
 create schema raw; create schema staging; create schema curated; create schema ops;
 ```
+
+### Suggestions and main hooks: `build-graph`
+
+The app should put forward only places worth a visit. `build-graph` writes them to `curated.suggestion`. A
+place is in it if it passes five rules, checked in this order:
+
+| Rule | A place is left out if | Counted as |
+|---|---|---|
+| 1 | it has neither a summary with a picture nor a music moment | `nothing_to_show` |
+| 2 | it is a school below college level and not on `open-schools` | `school` |
+| 3 | the first "is", "are", "was" or "were" of its summary, outside parentheses, says that it is gone ("was a restaurant") and it is not on `still-there` | `gone` |
+| 4 | it has a closing date | `closed` |
+| 5 | it is on the `never` list | `exception` |
+
+Settings (`curiosity.suggestions.*` in [`application.yml`](pipeline/src/main/resources/application.yml)):
+
+| Setting | Meaning |
+|---|---|
+| `school-types` | Wikidata types of schools below college level. Must not be empty. |
+| `open-schools` | Schools that stay, because anyone can go to their events or classes. |
+| `still-there` | Places that stay although their summary reads as gone. |
+| `never` | Places that are never suggested, such as private homes. Their visit info is not shown either. |
+
+**To add an exception,** add the place's Wikidata ID with a reason to the list, then run `build-graph`:
+
+```yaml
+curiosity:
+  suggestions:
+    never:
+      Q123: "Example House: a private home"   # an invented entry
+```
+
+An entry without a reason, or with a malformed ID, stops the program at start. So does a place that is on
+`never` and also on `open-schools` or `still-there`. The lists were made for Puget Sound.
+
+**Main hooks** (`curated.place_hook`) go to suggested places only:
+
+- a release or session by an artist whose item has an English Wikipedia article. The artist with the most
+  sitelinks wins, then the moment ranked first. Events are no hooks.
+- else the place's history sentence, if it has one (none is published now).
+
+If the record names the exact day, the hook reads "<artist> played here on 4 October 1992.", and for a
+release it adds that you can still hear the show on it. The moment's own sentence stays if there is no exact
+day, at a recording studio or radio station (`curiosity.graph.studio-types`), and for a release that was only
+partly recorded there.
 
 ### Live runs
 
@@ -493,7 +615,7 @@ The 142 findings: 66 `point_outside_outline`, 36 `claim_not_found`, 18 `too_far`
   [design](docs/superpowers/specs/2026-12-22-m3b-osm-design.md).
 - **Spot check against openstreetmap.org:** Seattle Central Library (opening hours), Gas Works Park (outline),
   Anderson Creek (a stream, no outline) and both corrected schools have the same version and tags there.
-- **Not tested live yet:** a run with a newer extract. Integration tests cover changed, moved and deleted features.
+- **Not tested live then:** a run with a newer extract. That came with M4, see below.
 
 M3c live runs (2026-12-23, Puget Sound):
 
@@ -511,6 +633,18 @@ M3c live runs (2026-12-23, Puget Sound):
 - **Books:** 346 books for 58 places and 68 people.
 - **History sentences: none is published.** Dylan read 20 random ones and found 12 good. After businesses and sports venues
   were left out, 14 of 20 new ones were good. The check asks for 16. See [ADR 0007](docs/adr/0007-story-picker-model.md).
+
+M4 live runs, part A (2026-12-25, Puget Sound, extract with data up to 2026-12-25 21:21 UTC):
+
+| Run | Result |
+|---|---|
+| `enrich-osm` | 1 min 50 s, with migrations V31 to V33 applied before it. The first run with a newer extract: 19 features new or changed. The name check: 1,305 fit, 74 confirmed, 37 rejected, 0 waiting for a review. |
+| `build-graph` | 7 s. All blocking checks passed. |
+
+- **Suggestions:** 1,719 of 8,253 places. Left out: 6,222 with nothing to show, 118 schools, 131 gone, 2 closed, 61 exceptions.
+- **Visit info:** shown for 1,358 places. The three more than calculated are explained in
+  [the name check, measured](docs/m4/osm-name-check.md#the-live-run).
+- **Music hooks:** 34.
 
 Inspect the results:
 
@@ -557,9 +691,9 @@ from ops.pipeline_runs where job_name = 'enrich' order by id desc limit 3;
 select s.extract, i.license_code, i.attribution_required, i.artist
 from curated.item_summary s left join curated.item_image i using (qid) where s.qid = 'Q5317';
 
--- Space Needle: OpenStreetMap visit info and outline (ODbL)
+-- Space Needle: OpenStreetMap visit info and outline (ODbL). No row if its visit info may not be shown.
 select f.name, f.opening_hours, f.website, f.wheelchair, ST_NPoints(f.geom) as outline_points, f.osm_url, f.license
-from curated.osm_link l join curated.osm_feature f using (feature_id) where l.qid = 'Q5317' and l.is_main;
+from curated.osm_link l join curated.osm_feature f using (feature_id) where l.qid = 'Q5317' and l.show_visit;
 ```
 
 A transient blank extract stays until the article's next edit (see Known limitations). To force a
@@ -603,18 +737,24 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
       to the artists of its moments with a `recorded_here` edge.
     - It copies the history sentences of the approved picker into `curated.story_hook`, if the sentence is still in the
       summary.
-    - Each place that has one gets a main hook in `curated.place_hook`: its first release or session whose artist is in
-      the graph, else its history sentence, else its first music moment.
+    - It writes the places worth suggesting to `curated.suggestion`. Each of them that has one gets a main hook in
+      `curated.place_hook` (see [Suggestions and main hooks](#suggestions-and-main-hooks-build-graph)).
+    - It marks in `curated.osm_link.show_visit` whose visit info may be shown (see the
+      [name check](#the-name-check-whose-visit-info-may-be-shown)).
     - It also rebuilds `curated.book` and `curated.book_link` from book staging, for items in the graph.
     - Each place gets up to 8 `nearby` edges to places within 1.5 km, found with a PostGIS KNN query.
-    - Two blocking checks on the graph: the place count may not drop more than 20%, and at most 10% of links
-      from current places may point at a target that is not a curated item (rejected, missing or
-      redirected upstream, or not yet staged).
-    - A third blocking check, `image_license_allowed`: every curated image must have an allow-listed
+    - Blocking checks on the graph: the place count may not drop more than 20%, nor may the number of suggested
+      places (`suggestion_count_drop`; `--accept-drop` covers both), and at most 10% of links from current places
+      may point at a target that is not a curated item (rejected, missing or redirected upstream, or not yet
+      staged).
+    - Another blocking check, `image_license_allowed`: every curated image must have an allow-listed
       license and its required attribution.
-    - Warnings: isolated places, and hub topics. `enrichment_coverage` reports how many places and
+    - Warnings: isolated places, and hub topics.
+    - Reports, for information only: `enrichment_coverage` reports how many places and
       topics have a summary and an image. `osm_coverage` reports how many places have an OpenStreetMap
-      link, an outline and visit info. `reasons_coverage` reports how many places have a music moment, a
+      link, an outline and visit info that may be shown (a street, website or wheelchair access that passed the
+      name check, not on the `never` list). `suggestion_coverage` reports how many places are suggested and how
+      many each rule left out. `reasons_coverage` reports how many places have a music moment, a
       main hook and a book, and how many topics have a book.
     - If a blocking check fails, the build rolls back and the last good graph stays. The check
       results are recorded either way.
@@ -622,7 +762,8 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
     enrichment, [ADR 0003](docs/adr/0003-enrichment-sources-and-licensing.md). For OpenStreetMap, see
     [ADR 0004](docs/adr/0004-osm-odbl-boundary.md) and [ADR 0005](docs/adr/0005-osm-extract-and-osmium.md).
     For music and books, see [ADR 0006](docs/adr/0006-music-and-book-sources.md), and for history sentences
-    [ADR 0007](docs/adr/0007-story-picker-model.md).
+    [ADR 0007](docs/adr/0007-story-picker-model.md). For what is suggested and shown, see
+    [ADR 0009](docs/adr/0009-pipeline-decides-what-is-shown.md).
 
 ## Known limitations
 
@@ -654,9 +795,14 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   about 800 MB of temporary space and up to 1.3 GB of container memory. A bigger extract needs more.
 - **A feature that crosses the extract's border may have no outline.** Geofabrik cuts extracts at the
   state line.
-- **A few places still show the wrong OpenStreetMap feature.** A new business can carry the ID of the one it
-  replaced, and a wrong area beats a right feature that has no outline. This needs a rule of its own before
-  any page shows opening hours.
+- **A few places are still linked to the wrong OpenStreetMap feature.** A new business can carry the ID of
+  the one it replaced, and a wrong area beats a right feature that has no outline. The name check now hides
+  the visit info of such a feature if its names do not fit. Left: the link and outline are still there, and a
+  wrong feature whose name fits still passes. A number alone can make two names fit ("Fire Station No. 8" and
+  "Pier 8"; on the 1,413 pairs of 2026-12-24 only two matches rested on that, both right). Showing opening
+  hours is still a step of its own.
+- **A new region needs its own lists:** common name words, reviewed matches and suggestion exceptions. A
+  recently closed shop can still be suggested, because the rules only know what the texts say.
 - **Most streams have no outline.** OpenStreetMap maps a stream as a `waterway` relation, which osmium
   does not turn into a shape. Such a place still gets its link and visit info.
 - **A run killed during `enrich-osm` leaves files behind:** a `run-<id>` folder or `download.part` in the
@@ -666,9 +812,9 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
 - **A small region has no room for a skipped venue.** With three or fewer venues, one skipped venue is more
   than 25% and ends the run. The same holds for releases.
 - **No history sentence is published.** In two samples of 20 picks 12 and 14 were good, and 16 are needed (ADR 0007). So only
-  the 58 places with a music moment have a main hook.
-- **A place that has closed can still show its main hook,** the Kingdome for example. `curated.venue_end` holds the closing
-  date where MusicBrainz has one, so a page must show both.
+  a suggested place with a music moment can have a main hook: 34 places, measured read-only on 2026-12-24.
+- **A closing date is known only where MusicBrainz has one** (`curated.venue_end`). Such a place is not suggested and has no
+  main hook, but its music moments remain, so a page must show the date with them.
 - **A book subject is a loose match.** A town's list can hold novels set there and census reports.
 - **An author name that contains `|` is treated as spam and ignored.** A work with no other author name is
   left out.

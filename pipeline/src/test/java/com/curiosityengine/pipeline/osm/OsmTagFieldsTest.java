@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class OsmTagFieldsTest {
@@ -68,5 +69,33 @@ class OsmTagFieldsTest {
         assertThat(OsmTagFields.from(Map.of())).isEqualTo(empty);
         assertThat(OsmTagFields.from(Map.of("name", "   ", "opening_hours", "", "addr:city", "\t")))
                 .isEqualTo(empty);
+    }
+
+    @Test
+    void currentNamesSplitAtSemicolons() {
+        assertThat(OsmTagFields.currentNames(Map.of(
+                "alt_name", " Second ; Third;; ", "name", "First", "official_name", "First", "bridge:name", "Span")))
+                .containsExactly("First", "Second", "Third", "Span");
+        assertThat(OsmTagFields.currentNames(Map.of("name", " ; "))).isEmpty();
+    }
+
+    @Test
+    void oldNameIsNotACurrentName() {
+        Map<String, String> tags = Map.of("name", "Now", "old_name", "Before; Earlier", "disused:name", "Closed");
+
+        assertThat(OsmTagFields.currentNames(tags)).containsExactly("Now");
+        assertThat(OsmTagFields.oldNames(tags)).containsExactly("Before", "Earlier", "Closed");
+    }
+
+    @Test
+    void openingHoursAloneAreNoVisitInfo() {
+        assertThat(OsmTagFields.from(Map.of("opening_hours", "24/7", "website", "www.a.org", "addr:city", "Faketown"))
+                .hasVisitInfo()).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"website, https://a.org", "wheelchair, no", "addr:street, Nowhere Road"})
+    void websiteWheelchairOrStreetIsVisitInfo(String key, String value) {
+        assertThat(OsmTagFields.from(Map.of(key, value)).hasVisitInfo()).isTrue();
     }
 }

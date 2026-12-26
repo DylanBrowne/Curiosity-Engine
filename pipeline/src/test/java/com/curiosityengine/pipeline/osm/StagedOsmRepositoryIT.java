@@ -66,10 +66,10 @@ class StagedOsmRepositoryIT extends PostgresTestBase {
         OsmFeature unlinked = feature("n30", "{\"type\":\"Point\",\"coordinates\":[-122.3,47.6]}", Map.of());
 
         int changed = repo.replace(REGION, extract1, byId(library, stream, unlinked), List.of(
-                new OsmLink(key("Q1", "w10"), foundBy(FoundBy.WIKIDATA_CLAIM, FoundBy.OSM_TAG), true, 12.5, null),
-                new OsmLink(key("Q1", "r20"), foundBy(FoundBy.OSM_TAG), false, null, null),
+                new OsmLink(key("Q1", "w10"), foundBy(FoundBy.WIKIDATA_CLAIM, FoundBy.OSM_TAG), true, 12.5, null, null),
+                new OsmLink(key("Q1", "r20"), foundBy(FoundBy.OSM_TAG), false, null, null, null),
                 new OsmLink(key("Q2", "w10"), foundBy(FoundBy.WIKIDATA_CLAIM), false, 0.0,
-                        FindingKind.ID_DISAGREEMENT)), run1);
+                        FindingKind.ID_DISAGREEMENT, null)), run1);
 
         assertThat(changed).as("two features and three links").isEqualTo(5);
         assertThat(rows("""
@@ -103,8 +103,8 @@ class StagedOsmRepositoryIT extends PostgresTestBase {
                 feature("r20", null, Map.of()));
         List<OsmLink> links = List.of(
                 new OsmLink(key("Q1", "w10"), foundBy(FoundBy.WIKIDATA_CLAIM, FoundBy.OSM_TAG), true,
-                        1234.56789123 / 7, null),
-                new OsmLink(key("Q1", "r20"), foundBy(FoundBy.OSM_TAG), false, null, null));
+                        1234.56789123 / 7, null, null),
+                new OsmLink(key("Q1", "r20"), foundBy(FoundBy.OSM_TAG), false, null, null, null));
         repo.replace(REGION, extract1, features, links, run1);
         jdbc.sql("update staging.osm_feature set updated_at = now() - interval '1 day'").update();
         jdbc.sql("update staging.osm_link set updated_at = now() - interval '1 day'").update();
@@ -145,8 +145,8 @@ class StagedOsmRepositoryIT extends PostgresTestBase {
         OsmFeature closed = feature("w10", BLOCK, Map.of());
         OsmFeature open = feature("w10", BLOCK, Map.of("opening_hours", "24/7"));
         // Only the reason differs, because any other difference would hide a comparison that fails on null.
-        OsmLink shown = new OsmLink(link, foundBy(FoundBy.OSM_TAG), false, 20_000.0, null);
-        OsmLink heldBack = new OsmLink(link, foundBy(FoundBy.OSM_TAG), false, 20_000.0, FindingKind.TOO_FAR);
+        OsmLink shown = new OsmLink(link, foundBy(FoundBy.OSM_TAG), false, 20_000.0, null, null);
+        OsmLink heldBack = new OsmLink(link, foundBy(FoundBy.OSM_TAG), false, 20_000.0, FindingKind.TOO_FAR, null);
         String values = """
                 select concat_ws('|', coalesce(f.opening_hours, 'no hours'), coalesce(l.held_back_reason, 'shown'))
                 from staging.osm_feature f join staging.osm_link l on l.feature_id = f.feature_id""";
@@ -159,6 +159,81 @@ class StagedOsmRepositoryIT extends PostgresTestBase {
 
         assertThat(repo.replace(REGION, extract2, byId(closed), List.of(shown), run2)).isEqualTo(2);
         assertThat(rows(values)).containsExactly("no hours|shown");
+    }
+
+    @Test
+    void writesTheCheck() {
+        place("Q1", REGION);
+        Map<String, OsmFeature> features = byId(feature("w10", BLOCK, Map.of()), feature("w20", BLOCK, Map.of()),
+                feature("w30", BLOCK, Map.of()), feature("w40", BLOCK, Map.of()), feature("w50", BLOCK, Map.of()));
+        place("Q2", REGION);
+        place("Q3", REGION);
+        place("Q4", REGION);
+        place("Q5", REGION);
+
+        repo.replace(REGION, extract1, features, List.of(
+                main("Q1", "w10").withVisitCheck(VisitCheck.NAMES_FIT),
+                main("Q2", "w20").withVisitCheck(VisitCheck.CONFIRMED),
+                main("Q3", "w30").withVisitCheck(VisitCheck.TO_REVIEW),
+                main("Q4", "w40").withVisitCheck(VisitCheck.REJECTED),
+                main("Q5", "w50")), run1);
+
+        assertThat(rows("""
+                select concat_ws('|', qid, coalesce(visit_check, 'not checked')) from staging.osm_link
+                order by 1""")).containsExactly(
+                "Q1|names_fit", "Q2|confirmed", "Q3|to_review", "Q4|rejected", "Q5|not checked");
+    }
+
+    @Test
+    void linkThatIsNotMainCannotHaveACheck() {
+        place("Q1", REGION);
+        repo.replace(REGION, extract1, byId(feature("w10", BLOCK, Map.of())), List.of(other("Q1", "w10")), run1);
+
+        assertThatThrownBy(() -> jdbc.sql("update staging.osm_link set visit_check = 'names_fit'").update())
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("osm_link_checks_main_only");
+    }
+
+    @Test
+    void changedCheckIsAChange() {
+        place("Q1", REGION);
+        Map<String, OsmFeature> features = byId(feature("w10", BLOCK, Map.of()));
+        OsmLink unchecked = main("Q1", "w10");
+        repo.replace(REGION, extract1, features, List.of(unchecked), run1);
+        String check = "select coalesce(visit_check, 'not checked') from staging.osm_link";
+
+        // From null to a value, from one value to another, and back.
+        assertThat(repo.replace(REGION, extract2, features,
+                List.of(unchecked.withVisitCheck(VisitCheck.NAMES_FIT)), run2)).isEqualTo(1);
+        assertThat(rows(check)).containsExactly("names_fit");
+        assertThat(repo.replace(REGION, extract2, features,
+                List.of(unchecked.withVisitCheck(VisitCheck.REJECTED)), run2)).isEqualTo(1);
+        assertThat(rows(check)).containsExactly("rejected");
+        assertThat(repo.replace(REGION, extract2, features, List.of(unchecked), run2)).isEqualTo(1);
+        assertThat(rows(check)).containsExactly("not checked");
+    }
+
+    @Test
+    void placeNamesDropTheParentheses() {
+        place("Q1", REGION);
+        staging.wikipediaTitle("Q1", "Broadway Theatre (Tacoma, Washington)");
+        place("Q2", REGION);
+        staging.wikipediaTitle("Q2", "Label Q2 (Seattle)"); // the label once the parentheses are gone
+        place("Q3", REGION);
+        place("Q4", REGION);
+        staging.wikipediaTitle("Q4", "(Untitled)"); // nothing is left of it
+        place("Q5", REGION);
+        staging.wikipediaTitle("Q5", "The (Old) Mill"); // only a last part is dropped
+        place("Q6", REGION);
+        staging.retire("Q6");
+        place("Q7", OTHER_REGION);
+
+        assertThat(repo.placeNames(REGION)).isEqualTo(Map.of(
+                "Q1", List.of("Label Q1", "Broadway Theatre"),
+                "Q2", List.of("Label Q2"),
+                "Q3", List.of("Label Q3"),
+                "Q4", List.of("Label Q4"),
+                "Q5", List.of("Label Q5", "The (Old) Mill")));
     }
 
     @Test
@@ -323,15 +398,15 @@ class StagedOsmRepositoryIT extends PostgresTestBase {
     }
 
     private static OsmLink main(String qid, String featureId) {
-        return new OsmLink(key(qid, featureId), foundBy(FoundBy.OSM_TAG), true, 0.0, null);
+        return new OsmLink(key(qid, featureId), foundBy(FoundBy.OSM_TAG), true, 0.0, null, null);
     }
 
     private static OsmLink other(String qid, String featureId) {
-        return new OsmLink(key(qid, featureId), foundBy(FoundBy.OSM_TAG), false, 0.0, null);
+        return new OsmLink(key(qid, featureId), foundBy(FoundBy.OSM_TAG), false, 0.0, null, null);
     }
 
     private static OsmLink heldBack(String qid, String featureId) {
-        return new OsmLink(key(qid, featureId), foundBy(FoundBy.OSM_TAG), false, 20_000.0, FindingKind.TOO_FAR);
+        return new OsmLink(key(qid, featureId), foundBy(FoundBy.OSM_TAG), false, 20_000.0, FindingKind.TOO_FAR, null);
     }
 
     private static LinkKey key(String qid, String featureId) {

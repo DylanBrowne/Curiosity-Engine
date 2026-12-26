@@ -40,7 +40,8 @@ class OsmFindingRepositoryIT extends PostgresTestBase {
                         "Q1|w10|too_far|about too_far|ODbL-1.0",
                         "Q1|w10|point_outside_outline|about point_outside_outline|ODbL-1.0",
                         "Q1|w10|different_feature|about different_feature|ODbL-1.0",
-                        "Q1|w10|claim_not_found|about claim_not_found|ODbL-1.0");
+                        "Q1|w10|claim_not_found|about claim_not_found|ODbL-1.0",
+                        "Q1|w10|name_mismatch|about name_mismatch|ODbL-1.0");
     }
 
     @Test

@@ -6,7 +6,7 @@ package com.curiosityengine.pipeline.graph;
  *
  * @param placesWithLink      curated places with at least one link
  * @param placesWithOutline   curated places whose main feature is an area. A line or a point is no outline.
- * @param placesWithVisitInfo curated places whose main feature has opening hours, a website, wheelchair access
- *                            or any part of an address
+ * @param placesWithVisitInfo curated places whose main feature's visit info may be shown
+ *                            ({@code curated.osm_link.show_visit})
  */
 public record OsmStats(int placesWithLink, int placesWithOutline, int placesWithVisitInfo) {}

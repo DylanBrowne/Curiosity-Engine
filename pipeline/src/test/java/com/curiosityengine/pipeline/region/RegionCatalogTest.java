@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class RegionCatalogTest {
@@ -13,7 +14,8 @@ class RegionCatalogTest {
 
     private final RegionCatalog catalog = new RegionCatalog(new RegionProperties(Map.of(
             "puget-sound", new RegionProperties.RegionConfig(
-                    "Puget Sound, WA", new BoundingBox(46.90, -123.30, 48.45, -121.80), 0.25, EXTRACT, "(wash.)"))));
+                    "Puget Sound, WA", new BoundingBox(46.90, -123.30, 48.45, -121.80), 0.25, EXTRACT, "(wash.)",
+                    Set.of("seattle")))));
 
     @Test
     void returnsConfiguredRegion() {
@@ -25,6 +27,7 @@ class RegionCatalogTest {
         assertThat(region.tileDegrees()).isEqualTo(0.25);
         assertThat(region.osmExtractUrl()).isEqualTo(EXTRACT);
         assertThat(region.openLibraryPlaceSuffix()).isEqualTo("(wash.)");
+        assertThat(region.commonNameWords()).containsExactly("seattle");
     }
 
     @Test

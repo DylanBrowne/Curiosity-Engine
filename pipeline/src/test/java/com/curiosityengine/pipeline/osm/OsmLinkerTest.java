@@ -27,7 +27,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 class OsmLinkerTest {
 
     private final OsmLinker linker = new OsmLinker(new OsmProperties(Path.of("cache"), Duration.ofMinutes(1),
-            List.of("filter"), Duration.ofMinutes(1), 10000, 250));
+            List.of("filter"), Duration.ofMinutes(1), 10000, 250, Set.of(), null));
 
     private final Map<String, Set<String>> places = new LinkedHashMap<>();
     private final Map<String, OsmFeature> features = new LinkedHashMap<>();
@@ -41,7 +41,7 @@ class OsmLinkerTest {
         LinkResult result = link();
 
         assertThat(result.links()).containsExactly(
-                new OsmLink(key("Q1", "w5"), sorted(WIKIDATA_CLAIM, OSM_TAG), true, null, null));
+                new OsmLink(key("Q1", "w5"), sorted(WIKIDATA_CLAIM, OSM_TAG), true, null, null, null));
         assertThat(result.findings()).isEmpty();
     }
 

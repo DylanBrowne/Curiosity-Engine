@@ -1,0 +1,103 @@
+package com.curiosityengine.pipeline.graph;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy;
+import com.curiosityengine.pipeline.run.PipelineRunRepository;
+import com.curiosityengine.pipeline.support.PostgresTestBase;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Builds the whole graph each time, because the suggestions need what the other steps wrote. */
+@TestPropertySource(properties = "curiosity.suggestions.never.Q1006=an invented private home")
+class SuggestionBuilderIT extends PostgresTestBase {
+
+    @Autowired GraphBuilder builder;
+    @Autowired PipelineRunRepository runs;
+    @Autowired JdbcClient jdbc;
+    @Autowired TransactionTemplate tx;
+
+    private StagingFixtures fixtures;
+    private long runId;
+
+    @BeforeEach
+    void setUp() {
+        fixtures = new StagingFixtures(jdbc);
+        fixtures.clearAll();
+        runId = runs.start("build-graph", null);
+    }
+
+    @Test
+    void onlyPlacesThatPassAreSuggested() {
+        showable("Q1001", 10.0, "");
+        fixtures.place("Q1002", 11.0, 20.0, runId); // a summary and no picture is nothing to show
+        fixtures.summary("Q1002", "", runId);
+        showable("Q1003", 12.0, "");
+        jdbc.sql("update staging.place set instance_of = array['Q3914'] where qid = 'Q1003'").update();
+        showable("Q1004", 13.0, ". It was a theater.");
+        showable("Q1005", 14.0, "");
+        fixtures.venueEnd("Q1005", "1968", runId);
+        showable("Q1006", 15.0, "");
+        fixtures.place("Q1007", 16.0, 20.0, runId); // a moment alone is enough
+        fixtures.moment("Q1007", 1, "event", null, null, runId);
+
+        GraphStats stats = rebuild();
+
+        assertThat(suggested()).containsExactly("Q1001", "Q1007");
+        assertThat(stats.suggestions().suggested()).isEqualTo(2);
+        assertThat(stats.suggestions().dropped()).containsExactlyEntriesOf(new TreeMap<>(Map.of(
+                DroppedBy.NOTHING_TO_SHOW, 1, DroppedBy.SCHOOL, 1, DroppedBy.GONE, 1, DroppedBy.CLOSED, 1,
+                DroppedBy.EXCEPTION, 1)));
+    }
+
+    @Test
+    void topicIsNeverSuggested() {
+        showable("Q1001", 10.0, "");
+        fixtures.topic("Q2001", runId);
+        fixtures.link("Q1001", "P84", "Q2001");
+        fixtures.summary("Q2001", "", runId);
+        fixtures.image("Q2001", "pd", runId);
+
+        GraphStats stats = rebuild();
+
+        assertThat(suggested()).containsExactly("Q1001");
+        assertThat(stats.suggestions().dropped().values()).as("a topic is not left out either").containsOnly(0);
+    }
+
+    @Test
+    void retiredPlaceIsNeverSuggested() {
+        showable("Q1001", 10.0, "");
+        showable("Q1002", 11.0, "");
+        fixtures.retire("Q1002");
+        // It stays in the graph, as a topic.
+        fixtures.topic("Q1002", runId);
+        fixtures.link("Q1001", "P361", "Q1002");
+
+        GraphStats stats = rebuild();
+
+        assertThat(suggested()).containsExactly("Q1001");
+        assertThat(stats.suggestions().suggested()).isEqualTo(1);
+    }
+
+    /** A place with a summary and a picture. */
+    private void showable(String qid, double lat, String summarySuffix) {
+        fixtures.place(qid, lat, 20.0, runId);
+        fixtures.summary(qid, summarySuffix, runId);
+        fixtures.image(qid, "pd", runId);
+    }
+
+    private GraphStats rebuild() {
+        return tx.execute(status -> builder.rebuild(runId));
+    }
+
+    private List<String> suggested() {
+        return jdbc.sql("select qid from curated.suggestion order by qid").query(String.class).list();
+    }
+}

@@ -10,6 +10,7 @@ import java.util.List;
  * @param instanceOf QIDs of the item's types (Wikidata P31), e.g. Q5 "human"
  * @param imageFile  Commons file name from Wikidata P18, without the {@code File:} prefix
  * @param externalIds the item's IDs in other catalogs (Open Library), without duplicates
+ * @param sitelinks  how many Wikipedias and sister sites have a page about the item, a measure of how well known it is
  */
 public record StagedTopic(
         String qid,
@@ -19,7 +20,8 @@ public record StagedTopic(
         List<String> instanceOf,
         String wikipediaEnTitle,
         String imageFile,
-        List<ExternalId> externalIds) {
+        List<ExternalId> externalIds,
+        int sitelinks) {
 
     public StagedTopic {
         instanceOf = List.copyOf(instanceOf);

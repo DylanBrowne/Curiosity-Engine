@@ -25,7 +25,7 @@ class WikidataTopicParserTest {
         StagedTopic topic = ((Parsed) parser.parse(json)).topic();
 
         assertThat(topic).isEqualTo(new StagedTopic("Q6256301", "John Graham Jr.", "en", "American architect",
-                java.util.List.of("Q5"), "John Graham Jr.", null, java.util.List.of()));
+                java.util.List.of("Q5"), "John Graham Jr.", null, java.util.List.of(), 1));
     }
 
     @Test
@@ -71,6 +71,26 @@ class WikidataTopicParserTest {
                 {"mainsnak":{"snaktype":"value","property":"P648","datavalue":{"value":"%s","type":"string"}},
                     "rank":"normal"}"""
                 .formatted(id);
+    }
+
+    @Test
+    void countsSitelinks() {
+        String json = """
+                {"type":"item","id":"Q9","labels":{"en":{"language":"en","value":"Band"}},"descriptions":{},
+                 "claims":{},"sitelinks":{"enwiki":{"site":"enwiki","title":"Band"},
+                    "dewiki":{"site":"dewiki","title":"Band"},"frwiki":{"site":"frwiki","title":"Band"}}}""";
+
+        assertThat(((Parsed) parser.parse(json)).topic().sitelinks()).isEqualTo(3);
+    }
+
+    /** Wikidata writes an empty object as an empty array. */
+    @Test
+    void itemWithoutPagesHasNone() {
+        String json = """
+                {"type":"item","id":"Q10","labels":{"en":{"language":"en","value":"Nobody"}},"descriptions":{},
+                 "claims":{},"sitelinks":[]}""";
+
+        assertThat(((Parsed) parser.parse(json)).topic().sitelinks()).isZero();
     }
 
     @Test

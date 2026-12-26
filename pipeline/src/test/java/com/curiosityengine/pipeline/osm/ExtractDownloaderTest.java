@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,8 @@ class ExtractDownloaderTest {
         downloader = new ExtractDownloader(
                 new HttpFetcher(new HttpProperties("TestAgent/1.0 (test)", 0, 3)),
                 new OsmProperties(
-                        cacheDir, Duration.ofSeconds(10), List.of("unused"), Duration.ofSeconds(10), 10000, 250));
+                        cacheDir, Duration.ofSeconds(10), List.of("unused"), Duration.ofSeconds(10), 10000, 250,
+                        Set.of(), null));
         server.on(LATEST, r -> Response.status(301).withHeader("Location", server.uri(DATED).toString()));
         server.on(DATED + ".md5", r -> Response.ok(CONTENT_MD5 + "  " + DATED_NAME + "\n"));
         server.on(DATED, r -> r.method().equals("HEAD") ? Response.status(200) : Response.ok(CONTENT));

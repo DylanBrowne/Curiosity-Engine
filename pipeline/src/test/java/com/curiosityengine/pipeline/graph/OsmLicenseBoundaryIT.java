@@ -49,7 +49,7 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
         storeOsmDataThatDiffers();
         rebuild();
         SortedMap<String, List<String>> withOsm = nonOsmTables();
-        assertThat(osmLinks()).as("links in the build with OpenStreetMap data").isEqualTo(4);
+        assertThat(osmLinks()).as("links in the build with OpenStreetMap data").isEqualTo(5);
 
         removeOsmData();
         rebuild();
@@ -63,15 +63,16 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
     }
 
     /**
-     * Two places about 110 m apart, so they are neighbors, and a topic. Q9101 has no description, Wikipedia
+     * Places about 110 m apart, so they are neighbors, and a topic. Q9101 has no description, Wikipedia
      * title, summary, image, music, history hook or book, so a value that only fills a gap would show. Q9102 has them
-     * all, so a value that is changed would show.
+     * all, so a value that is changed would show. Q9106 can be suggested, which Q9102 cannot, because it has closed.
      */
     private void stageWikidataPlaces() {
         fixtures.place("Q9101", 47.6, -122.3, runId);
         fixtures.place("Q9102", 47.601, -122.3, runId);
         fixtures.topic("Q9103", runId);
         fixtures.link("Q9101", "P84", "Q9103");
+        fixtures.wikipediaTitle("Q9103", "Title Q9103"); // an artist people know, so Q9106 gets a hook
         jdbc.sql("update staging.place set description = 'invented place' where qid = 'Q9102'").update();
         fixtures.wikipediaTitle("Q9102", "Title Q9102");
         fixtures.summary("Q9102", "", runId);
@@ -82,11 +83,17 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
         fixtures.book("OL1W", runId);
         fixtures.bookLink("Q9102", "OL1W", "about_place", 1);
         fixtures.bookLink("Q9103", "OL1W", "written_by", 1);
+        fixtures.place("Q9106", 47.602, -122.3, runId);
+        fixtures.summary("Q9106", "", runId);
+        fixtures.image("Q9106", "cc-by-sa-4.0", runId);
+        fixtures.artistMoment("Q9106", "Q9103", runId);
     }
 
     /**
      * One row or more in every table outside {@code curated} that holds OpenStreetMap data or something computed
-     * with it, because a leak could start from any of them. Both places have rows of each kind.
+     * with it, because a leak could start from any of them. Q9101 and Q9102 have rows of most kinds. Q9106, the only
+     * place that is suggested, has a main feature with visit info, which the name check rejected and reported, so a
+     * leak that drops the place or changes it for any of that would show.
      */
     private void storeOsmDataThatDiffers() {
         long extract = fixtures.osmExtract(REGION, "2026-12-01", runId);
@@ -98,6 +105,13 @@ class OsmLicenseBoundaryIT extends PostgresTestBase {
                 "MULTIPOLYGON(((-122.3 47.6004,-122.299 47.6004,-122.299 47.6005,-122.3 47.6004)))", extract, runId);
         fixtures.osmLink("Q9101", "n9101", true, runId);
         fixtures.osmLink("Q9102", "w9104", true, runId);
+        fixtures.osmFeature("n9106", "POINT(-122.3 47.602)", extract, runId);
+        fixtures.osmLink("Q9106", "n9106", true, runId);
+        fixtures.visitCheck("Q9106", "rejected");
+        jdbc.sql("""
+                insert into ops.osm_finding (run_id, qid, feature_id, kind, detail)
+                values (:r, 'Q9106', 'n9106', 'name_mismatch', 'invented finding')
+                """).param("r", runId).update();
         // Shown, but not the main feature.
         fixtures.osmFeature("w9102", "MULTIPOLYGON(((-122.3 47.555,-122.299 47.555,-122.299 47.556,-122.3 47.555)))",
                 extract, runId);

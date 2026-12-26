@@ -25,9 +25,152 @@ curiosity:
       osm-extract-url: https://download.geofabrik.de/north-america/us/washington-latest.osm.pbf
       # What Open Library adds to a place name in its subjects, for example "tacoma (wash.)".
       open-library-place-suffix: "(wash.)"
+      # Words that many places here have in their name. They do not tell one place from another.
+      common-name-words: [
+        seattle, tacoma, washington, bellevue, everett, olympia, kirkland, redmond, bremerton, renton, puget, sound,
+        king, county, pierce, snohomish, kitsap, thurston
+      ]
+  osm:
+    # What a person decided about matches whose names do not settle them. Holds OpenStreetMap names, so it is under the
+    # ODbL (docs/m4/osm-name-check.md).
+    name-review: classpath:osm/name-review.tsv
+    # Words that many places have in their name, such as "park". Two names that share only these do not fit.
+    generic-name-words: [
+      park, parks, school, schools, high, middle, elementary, junior, senior, hotel, inn, motel, church, cathedral,
+      chapel, temple, library, branch, museum, gallery, theatre, theater, cinema, cinemas, cafe, restaurant, bar, grill,
+      tavern, pub, bakery, coffee, pizza, house, home, mansion, residence, building, tower, towers, block, hall, center,
+      centre, plaza, square, station, fire, engine, police, hospital, medical, clinic, college, university, campus,
+      academy, institute, airport, airfield, field, seaplane, base, lake, creek, river, bay, island, beach, point,
+      trail, trailhead, mountain, forest, state, national, county, city, town, village, wildlife, area, natural,
+      preserve, reserve, recreation, cemetery, memorial, bridge, ferry, terminal, marina, port, harbor, garden, gardens,
+      community, district, neighborhood, market, shop, store, company, club, public, north, south, east, west,
+      northeast, northwest, southeast, southwest, new, old, historic, lighthouse, light, street, avenue, way, road,
+      first, second, third, st, ave, art, arts, apartments, condominiums, office, offices
+    ]
   graph:
     nearby-k: 8
     nearby-radius-m: 1500
+    # Wikidata types (P31) of places where music is recorded and not played to an audience. A hook there says that an
+    # artist recorded, not that they played.
+    studio-types:
+      - Q746369 # recording studio
+      - Q14350  # radio station
+  suggestions:
+    # Which places the app may put forward by itself. In doubt a place is left out. The lists were made for Puget Sound.
+    # Wikidata types (P31) of schools below college level, which are dropped.
+    school-types:
+      - Q9826     # high school
+      - Q3914     # school
+      - Q9842     # primary school
+      - Q149566   # middle school
+      - Q1244442  # school building
+      - Q423208   # private school
+      - Q428602   # university-preparatory school
+      - Q1138671  # Catholic school
+      - Q22713629 # girls' school
+      - Q6190035  # Jewish day school
+      - Q1308121  # one-room school
+      - Q14551995 # Waldorf school
+      - Q269770   # boarding school
+    # Schools that stay, because anyone of any age can go to their events or classes.
+    open-schools:
+      Q21070919: "Nihon Go Gakko, Seattle: Japanese classes for children and adults, in a community center"
+      Q5350989: "El Centro de la Raza: cultural center in a former school"
+      Q65120585: "Vincent School: used as a community center"
+      Q5315114: "Dungeness School: run by the local museum"
+      Q85812269: "University Heights Center: community center in a former school"
+    # Places that stay although their summary says "was".
+    still-there:
+      Q261208: "Fort Casey: clearly still stands"
+      Q7587814: "St. Edward Seminary: clearly still stands"
+      Q7749676: "Majestic Bay Theaters: clearly still stands"
+    # Places that the other rules do not reliably catch.
+    never:
+      # A disaster, an attack or a death, not a place
+      Q2616580: "Suicide of Kurt Cobain: a death, not a place"
+      Q7959702: "Wah Mee massacre: an attack, not a place"
+      Q4626722: "2012 Seattle cafe shooting spree: an attack, not a place"
+      Q7442121: "Seattle Jewish Federation shooting: an attack, not a place"
+      Q56050557: "2018 Horizon Air Q400 incident: an incident, not a place"
+      Q63358338: "Seattle crane collapse: a disaster, not a place"
+      Q46014043: "2017 Washington train derailment: a disaster, not a place"
+      Q13381733: "I-5 Skagit River Bridge collapse: a disaster, not a place"
+      Q15978276: "Oso mudslide: a disaster, not a place"
+      # Its text says it is a private home today
+      Q85757593: "Dr. Trueblood House: a private home"
+      Q85759546: "Erick Gustave Sanders Mansion: a private home"
+      Q65043445: "Helmer and Selma Steen House: a private home"
+      Q65119141: "Harry Vanderbilt Wurdemann House: a private home"
+      Q6688413: "Louis and Ellen Olson House: a private home"
+      Q137604945: "Luigi and Aurora Pagani House: a private home"
+      Q6823823: "Methodist Episcopal Church of Port Hadlock: a private home"
+      Q85791726: "Pacific Coast Company House No. 75: a private home"
+      Q7376624: "Rucker House: a private home"
+      Q28457850: "Sam Hill House: a private home"
+      Q60521333: "Engine House No. 8: a private home"
+      Q7832594: "Trafton School: a private home"
+      # A detention center
+      Q7060017: "Northwest Detention Center: a detention center"
+      Q5440193: "Federal Detention Center, SeaTac: a detention center"
+      # The public cannot get in
+      Q124166450: "Lake Burien: surrounded by private property"
+      Q3568128: "Wild Waves Theme Park: closed on 1 November 2026"
+      Q5430151: "Fairfax Bridge: closed in 2025"
+      Q4972252: "Broadmoor: a gated community"
+      Q14713923: "The Highlands: a gated community"
+      # Gone, but its first sentence does not say so
+      Q7442111: "Seattle Hotel: gone"
+      Q28448684: "Firland Sanatorium: gone"
+      Q5026948: "Camp 6 Logging Museum: gone"
+      Q122943681: "Statue of Christopher Columbus: gone"
+      Q1231675: "Dix: a sunken steamer"
+      # Neither a college nor open to everyone
+      Q16254912: "Ramtha's School of Enlightenment: neither a college nor open to everyone"
+      Q14713887: "School of Visual Concepts: neither a college nor open to everyone"
+      # Not a place to go to
+      Q7971552: "Washington's 43rd legislative district: not a place to go to"
+      # A service for people in need, not a sight
+      Q65085828: "Aurora Commons: a drop-in center for homeless people, not a sight"
+      # A house or a farm, and nothing in its text says that visitors are welcome
+      Q371973: "Bill Gates's house: a private home"
+      Q59855710: "1438 Northwest 46th Street: a house, nothing says that visitors are welcome"
+      Q125414971: "Ballard-Howe House: a house, nothing says that visitors are welcome"
+      Q30603563: "Egan House: a house that was put up for sale in 2024"
+      Q28404701: "Hill-Crest: an official residence"
+      Q7192392: "Pierre P. Ferry House: a house, nothing says that visitors are welcome"
+      Q7360266: "Roland Hartley House: a house, nothing says that visitors are welcome"
+      Q7411763: "Samuel Hyde House: a house, nothing says that visitors are welcome"
+      Q5036420: "Capt. Enoch S. Fowler House: a house, nothing says that visitors are welcome"
+      Q5036584: "Captain Calvin and Pamela Hale House: a house, nothing says that visitors are welcome"
+      Q134961166: "Charles W. Orton House: a house, nothing says that visitors are welcome"
+      Q65062192: "Colvos Store: a residence and shop, nothing says that visitors are welcome"
+      Q5582114: "Gontmakher Mansion: a house, nothing says that visitors are welcome"
+      Q5902850: "Horatio and Laura Allen Farm: a farm with its farmhouse, nothing says that visitors are welcome"
+      Q65051449: "James G. Eddy House and Grounds: a house, nothing says that visitors are welcome"
+      Q126735381: "Jesse C. Bowles House: a house, nothing says that visitors are welcome"
+      Q6548364: "Lilly Kirk House: a house, nothing says that visitors are welcome"
+      Q6799930: "McAlmond House: a house, nothing says that visitors are welcome"
+      Q7060753: "Norvell House: a house, nothing says that visitors are welcome"
+      Q7105887: "Oscar Blomeen House: a house, nothing says that visitors are welcome"
+      Q7321017: "Rhodes House: a house, nothing says that visitors are welcome"
+      Q7321082: "Rhodesleigh: a house, nothing says that visitors are welcome"
+      Q126728621: "Richard A. Ballinger House: a house, nothing says that visitors are welcome"
+      Q7563440: "Sorenson House: a house, nothing says that visitors are welcome"
+      Q7653136: "Swalwell Cottage: a house, nothing says that visitors are welcome"
+      Q14713927: "Tracy House: a house, nothing says that visitors are welcome"
+      Q8017784: "William Ross Rust House: a house, nothing says that visitors are welcome"
+      Q65073942: "William and Estella Adair Farm: a dairy farm, nothing says that visitors are welcome"
+      # A landing place, and nothing says that the public can use it
+      Q61725817: "Don Johnson Home heliport: a heliport, nothing says that the public can use it"
+      Q61725825: "Evans Heliport: a heliport, nothing says that the public can use it"
+      Q61725941: "East Gig Harbor heliport: a heliport, nothing says that the public can use it"
+      Q61726001: "Streamline heliport: a heliport, nothing says that the public can use it"
+      Q61726026: "Ware Mountain heliport: a heliport, nothing says that the public can use it"
+      Q61726123: "Graves Field Heliport: a heliport, nothing says that the public can use it"
+      Q61726227: "Haley heliport: a heliport, nothing says that the public can use it"
+      Q49750214: "Rocky Bay Airport: an airfield, nothing says that the public can use it"
+      Q61726021: "First Air Field Aerodrome: an airfield, nothing says that the public can use it"
+      Q29641461: "Frontier Airpark: a private airport with homes"
   stories:
     # The model that picks the history sentences; pick-stories needs it. Not set here, because every run costs money:
     # give it with the run.

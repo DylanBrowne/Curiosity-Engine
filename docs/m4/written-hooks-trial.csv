@@ -1,0 +1,43 @@
+nr,qid,place,hook,source_text,no_hook_because,dylan
+1,Q125905642,Drip Tea,Try the Bearyaki here: a bear-shaped waffle with soft-serve ice cream.,"signature Bearyaki, a bear-shaped taiyaki (waffle) with soft-serve ice cream",,good
+2,Q49313591,Totem Lake,"A park surrounds this two-acre lake completely, and the Cross Kirkland Corridor trail runs along its edge.","A 17.2-acre (7.0 ha) park completely surrounds the lake, bordered by the Cross Kirkland Corridor linear park and trail.",,good
+3,Q90871623,Pine Street,,,"a street, nothing to do or see in the text",
+4,Q55622606,McLane Creek,Need a walk in any season? Several hiking trails here are open all year.,Several trails maintained by the Washington State Department of Natural Resources are available year-round for public hiking use.,,good
+5,Q7059464,Northgate Mall,"America's first postwar shopping mall opened here in 1950, and today the Seattle Kraken hockey team practices in the same complex.",Northgate opened in 1950 and was the first shopping mall to be built in the post-war United States. [...] the practice facilities for the Seattle Kraken of the National Hockey League,,good
+6,Q5902850,Horatio and Laura Allen Farm,,,"private farm, no sign that visitors are welcome",
+7,Q28125011,Ford Motor Company Assembly Plant,,,government offices,
+8,Q114451594,Palisade,,,the text names only the kind of food,
+9,Q3097125,Skagit Transportation Center,,,a bus and train station,
+10,Q7589959,St. Mark's Greenbelt,"From the Lefler House parking lot, a trail loops through these woods between Capitol Hill and the freeway.",The greenbelt helps buffer the noise from I-5 from Capitol Hill. [...] A trail entrance at the Lefler House parking lot leads through the green belt looping back to the other end of the parking lot.,,good
+11,Q8017784,William Ross Rust House,,,"a home, no sign that visitors are welcome",
+12,Q59155611,Wallingford Fire and Police Station,"This 1913 station was built for horse-drawn fire engines, with the police in the southern third of the same building.","which occupied the southern third of the building [...] It was built in 1913, then modified in 1921 when horse-drawn equipment was retired",,good
+13,Q1507715,Ruston,,,"mostly residential, nothing to go for in the text",
+14,Q104881824,Mottman Building,,,nothing to go for in the text,
+15,Q65085828,Aurora Commons,,,"a drop-in center for people without a home, never to be suggested",
+16,Q1001828,Port Townsend,"Victorian buildings, independent boatbuilders and far less rain than its neighbors: this town sits in the rain shadow of the Olympic Mountains.","the city is known for the many Victorian buildings remaining from its late 19th-century heyday, numerous annual cultural events, and as a maritime center for independent boatbuilders [...] significantly drier than the surrounding region due to being in the rainshadow of the Olympic Mountains",,good
+17,Q17041179,Olympia Brewery,At the base of Tumwater Falls stands the 1906 brewery where Olympia Beer was once made.,is a historic brewery located at the base of Tumwater Falls [...] The brewery was once the manufacturing site for Olympia Beer.,,good
+18,Q119557867,Kelly-Springfield Motor Truck Co. Building,,,offices,
+19,Q21015941,Cirrus,,,apartments,
+20,Q7896583,University of Washington Tacoma,,,nothing to go for in the text,
+21,Q49568673,Sylvester Park,,,nothing to go for in the text,
+22,Q918673,Camano Island,"You can drive to this island: one bridge leads there, and two state parks wait on the other side.",The island has one road connection to the mainland [...] Camano Island is home to two state parks,,good
+23,Q120969065,Serafina,,,the text names only the kind of food,
+24,Q25000324,Martha Lake Airport Park,"Once a private airport, now a park with a skate park and a large boulder, left by a glacier, that people climb.","It was originally a private-use airport [...] a skate park [...] A large glacial erratic on the property, one of several in the county, is used for bouldering (rock climbing).",,good
+25,Q1508281,Cathcart,,,nothing to go for in the text,
+26,Q3095725,Edmonds station,,,a train station,
+27,Q1508050,Edgewood,,,nothing to go for in the text,
+28,Q7341109,Robe Canyon Historic Trail Park,"Hike along the Stillaguamish River, past railroad tunnels and river beaches.","wilderness area along the Stillaguamish River and features railroad tunnels, river beaches, and hiking trails",,good
+29,Q119459067,Wisteria Park,"Look for the bonsho, a temple bell, in this park across from the Seattle Betsuin Buddhist Temple.",The private parkland is across from the Seattle Betsuin Buddhist Temple and has a bonsho (temple bell).,,good
+30,Q4708507,Alaska Building,"Step into the marble lobby of what was, in 1904, the tallest building in Washington.","completed in 1904 [...] it was the tallest building in the state of Washington [...] The original exterior of the structure was maintained, as were the marble lobby",,good
+31,Q69764569,International District/Chinatown Branch Library,,,nothing to go for in the text,
+32,Q24260675,Uncle Ike's Pot Shop,,,a cannabis shop,
+33,Q7283086,Raging River,,,"mostly private land, nothing to go for in the text",
+34,Q1011748,Gig Harbor,Stroll a historic waterfront of boutiques and restaurants in the town that calls itself “the Maritime City”.,"Gig Harbor bills itself as ""the Maritime City"" [...] historic waterfront that includes boutiques and fine dining",,good
+35,Q5147721,Colman Dock,Step on a ferry here and ride to Bainbridge Island or Bremerton.,The terminal serves two routes to Bainbridge Island and Bremerton,,bad
+36,Q5416988,Everett Carnegie Library,,,"offices, nothing to go for in the text",
+37,Q5035914,Capitol Peak,"On a clear day you can see Mount Rainier, Mount St. Helens and Mount Adams from this summit, and a road leads to the top.","There is a partially paved road to the summit [...] Looking to the east is a view of Mount Rainier, Mount St. Helens, and Mount Adams",,good
+38,Q122222960,Taqwsheblu Vi Hilbert Ethnobotanical Garden,"This garden honors Vi Hilbert, an Upper Skagit elder who worked to keep the Lushootseed language alive.","The garden is named after Vi Hilbert, a Native American tribal elder of the Upper Skagit, and commemorates her work to document and preserve the Lushootseed language.",,good
+39,Q23132549,International Fountain,See the fountain that two architects from Tokyo designed for the Seattle World's Fair.,designed by Tokyo-based architects Kazuyuki Matsushita and Hideki Shimizu during 1961–1962 for the Century 21 Exposition (also known as the Seattle World's Fair),,good
+40,Q7048344,Nolte State Park,"Walk all the way around Deep Lake, then fish from the pier or rest on the beach.","The lake has a public fishing pier, beach area, and a hiking trail around the lake.",,good
+41,Q988204,Maple Valley,,,"a commuter town, nothing to go for in the text",
+42,Q7875250,USS Wampanoag,"This Navy tug from World War II still cruises Puget Sound, and it is often open for tours.",Comanche is frequently open for tours. [...] makes cruises on the Puget Sound [...] She was awarded one battle star for her service during World War II.,,good

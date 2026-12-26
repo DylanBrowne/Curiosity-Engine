@@ -71,10 +71,12 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(run.regionCode()).isNull();
         assertThat(results(result.runId())).containsOnlyKeys(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
-                "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage");
+                "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage",
+                "suggestion_count_drop", "suggestion_coverage");
         assertThat(result.checks()).extracting(QualityCheckResult::name).containsExactly(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
-                "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage");
+                "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage",
+                "suggestion_count_drop", "suggestion_coverage");
         String summary = jdbc.sql("select detail from ops.quality_check_result "
                 + "where run_id = :r and check_name = 'summary'")
                 .param("r", result.runId()).query(String.class).single();
@@ -97,7 +99,7 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(run.status()).isEqualTo(RunStatus.FAILED);
         assertThat(run.errorMessage()).contains("place_count_drop");
         assertThat(results(second.runId())).containsEntry("place_count_drop", false);
-        assertThat(results(second.runId())).hasSize(9);
+        assertThat(results(second.runId())).hasSize(11);
     }
 
     @Test
@@ -113,6 +115,27 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(second.promoted()).isTrue();
         assertThat(curatedPlaces()).isEqualTo(7);
         assertThat(runs.find(second.runId()).orElseThrow().status()).isEqualTo(RunStatus.SUCCEEDED);
+    }
+
+    @Test
+    void buildThatLosesSuggestionsIsNotPromoted() {
+        places(10);
+        for (int i = 0; i < 10; i++) {
+            fixtures.summary("Q" + (5000 + i), "", ingestRun);
+            fixtures.image("Q" + (5000 + i), "pd", ingestRun);
+        }
+        job.run(false);
+        List<String> before = curatedRows("suggestion");
+        assertThat(before).hasSize(10);
+        // The places stay, so only the suggestions drop.
+        jdbc.sql("delete from staging.item_image where qid in ('Q5000', 'Q5001', 'Q5002')").update();
+
+        BuildResult second = job.run(false);
+
+        assertThat(second.promoted()).isFalse();
+        assertThat(curatedRows("suggestion")).isEqualTo(before);
+        assertThat(runs.find(second.runId()).orElseThrow().errorMessage())
+                .isEqualTo("blocked by: suggestion_count_drop");
     }
 
     @Test
@@ -238,11 +261,14 @@ class BuildGraphJobIT extends PostgresTestBase {
         fixtures.osmFeature("w1", "MULTIPOLYGON(((20 10,20.001 10,20.001 10.001,20 10)))", extract, ingestRun);
         fixtures.osmFeature("n2", "POINT(20 11)", extract, ingestRun);
         fixtures.osmFeature("w3", "LINESTRING(20 12,20.001 12)", extract, ingestRun);
-        jdbc.sql("update staging.osm_feature set opening_hours = '24/7' where feature_id in ('n2', 'w3')").update();
+        jdbc.sql("update staging.osm_feature set website = 'https://example.org' where feature_id in ('n2', 'w3')")
+                .update();
         fixtures.osmLink("Q5000", "w1", true, ingestRun);
         fixtures.osmLink("Q5001", "n2", true, ingestRun);
         fixtures.osmLink("Q5002", "w3", true, ingestRun);
         fixtures.heldBackOsmLink("Q5003", "w1", ingestRun);
+        fixtures.visitCheck("Q5001", "names_fit");
+        fixtures.visitCheck("Q5002", "confirmed");
 
         BuildResult result = job.run(false);
 
@@ -258,10 +284,13 @@ class BuildGraphJobIT extends PostgresTestBase {
     @Test
     void reasonsCoverageIsRecorded() {
         places(4);
-        fixtures.moment("Q5000", 1, "release", "mbid-a", null, ingestRun);
+        fixtures.topic("Q6001", ingestRun);
+        fixtures.wikipediaTitle("Q6001", "Title Q6001"); // an artist people know, so both places get a hook
+        fixtures.moment("Q5000", 1, "release", "mbid-a", "Q6001", ingestRun);
         fixtures.moment("Q5000", 2, "session", "mbid-b", null, ingestRun);
         fixtures.moment("Q5001", 1, "event", null, null, ingestRun);
-        fixtures.topic("Q6001", ingestRun);
+        fixtures.moment("Q5001", 2, "release", "mbid-a", "Q6001", ingestRun);
+        fixtures.moment("Q5002", 1, "event", null, null, ingestRun); // a moment, but no hook
         fixtures.topic("Q6002", ingestRun); // a topic without books
         fixtures.link("Q5000", "P84", "Q6001");
         fixtures.link("Q5000", "P149", "Q6002");
@@ -280,7 +309,7 @@ class BuildGraphJobIT extends PostgresTestBase {
                 """).param("r", result.runId()).query().singleRow())
                 .containsEntry("severity", "INFO").containsEntry("passed", true)
                 .containsEntry("detail",
-                        "places: moments=2/4 (50.0%) hook=2/4 (50.0%) (music=2, history=0) books=1/4 (25.0%);"
+                        "places: moments=3/4 (75.0%) hook=2/4 (50.0%) (music=2, history=0) books=1/4 (25.0%);"
                         + " topics: books=1/2 (50.0%); stories left out: unapproved=0 stale=0");
     }
 
@@ -323,8 +352,9 @@ class BuildGraphJobIT extends PostgresTestBase {
     void blockedBuildKeepsTheMusicAndBookLayers() {
         places(10);
         fixtures.topic("Q6001", ingestRun);
+        fixtures.wikipediaTitle("Q6001", "Title Q6001");
         fixtures.artistMoment("Q5000", "Q6001", ingestRun);
-        fixtures.venueEnd("Q5000", "1968", ingestRun);
+        fixtures.venueEnd("Q5001", "1968", ingestRun); // another place: a closed one gets no hook
         fixtures.book("OL1W", ingestRun);
         fixtures.bookLink("Q5000", "OL1W", "about_place", 1);
         job.run(false);
@@ -360,6 +390,7 @@ class BuildGraphJobIT extends PostgresTestBase {
     void blockedBuildKeepsTheHistoryLayer() {
         places(10);
         fixtures.summary("Q5005", ". A ship sank here.", ingestRun);
+        fixtures.image("Q5005", "pd", ingestRun); // a summary and a picture make the place one to suggest
         fixtures.storyHook("Q5005", "A ship sank here.", "test-model", 1, ingestRun);
         job.run(false);
         List<String> before = curatedHistoryRows();

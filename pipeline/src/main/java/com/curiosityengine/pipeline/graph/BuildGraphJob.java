@@ -58,7 +58,8 @@ public class BuildGraphJob {
     }
 
     /**
-     * @param acceptDrop let the build pass the place-count-drop check (an intentional shrink)
+     * @param acceptDrop let the build pass the place-count-drop and suggestion-count-drop checks (an intentional
+     *                   shrink)
      * @throws RuntimeException whatever stopped the build, after it has been recorded as FAILED
      */
     public BuildResult run(boolean acceptDrop) {
@@ -69,8 +70,7 @@ public class BuildGraphJob {
             Long latestIngest = latestIngestRunId();
             AtomicReference<List<QualityCheckResult>> results = new AtomicReference<>();
             tx.executeWithoutResult(status -> {
-                int baseline = jdbc.sql("select count(*) from curated.item where kind = 'place'")
-                        .query(Integer.class).single();
+                Baseline baseline = baseline();
                 GraphStats stats = builder.rebuild(runId);
                 List<QualityCheckResult> found = checks.run(stats, baseline, acceptDrop, latestIngest);
                 results.set(found);
@@ -107,6 +107,16 @@ public class BuildGraphJob {
             log.error("Run {} failed{}", runId, promoted ? " (graph was promoted)" : "", e);
             throw e;
         }
+    }
+
+    /** The counts of the graph that is about to be replaced. */
+    private Baseline baseline() {
+        return new Baseline(count("select count(*) from curated.item where kind = 'place'"),
+                count("select count(*) from curated.suggestion"));
+    }
+
+    private int count(String sql) {
+        return jdbc.sql(sql).query(Integer.class).single();
     }
 
     private Long latestIngestRunId() {

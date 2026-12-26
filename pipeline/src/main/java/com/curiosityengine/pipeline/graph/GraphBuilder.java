@@ -9,11 +9,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Rebuilds the {@code curated} schema from {@code staging}, entirely in SQL: every step is one
- * set-based {@code insert ... select}, so no rows travel through Java. The OpenStreetMap layer has a
+ * Rebuilds the {@code curated} schema from {@code staging}. The steps are set-based SQL, so no rows travel through
+ * Java, except in {@link SuggestionBuilder}, whose rules are in Java. The OpenStreetMap layer has a
  * license of its own, so {@link OsmLayerBuilder} builds it and nothing here reads it (ADR 0004).
  * {@link MusicLayerBuilder} adds what MusicBrainz knows, {@link BookLayerBuilder} the books,
- * {@link StoryLayerBuilder} the approved history sentences, and {@link HookBuilder} each place's main hook.
+ * {@link StoryLayerBuilder} the approved history sentences, {@link SuggestionBuilder} the places that may be
+ * suggested, and {@link HookBuilder} each place's main hook.
  *
  * <p>{@link #rebuild} deliberately opens no transaction. It deletes the old graph and inserts the
  * new one, and those two halves only make sense together: the caller wraps them in one
@@ -29,17 +30,19 @@ public class GraphBuilder {
     private final MusicLayerBuilder musicLayer;
     private final BookLayerBuilder bookLayer;
     private final StoryLayerBuilder storyLayer;
+    private final SuggestionBuilder suggestions;
     private final HookBuilder hooks;
 
     public GraphBuilder(JdbcClient jdbc, GraphProperties props, OsmLayerBuilder osmLayer,
             MusicLayerBuilder musicLayer, BookLayerBuilder bookLayer, StoryLayerBuilder storyLayer,
-            HookBuilder hooks) {
+            SuggestionBuilder suggestions, HookBuilder hooks) {
         this.jdbc = jdbc;
         this.props = props;
         this.osmLayer = osmLayer;
         this.musicLayer = musicLayer;
         this.bookLayer = bookLayer;
         this.storyLayer = storyLayer;
+        this.suggestions = suggestions;
         this.hooks = hooks;
     }
 
@@ -54,6 +57,7 @@ public class GraphBuilder {
     public GraphStats rebuild(long runId) {
         // Everything that references items goes before them.
         hooks.clear();
+        suggestions.clear();
         musicLayer.clear();
         bookLayer.clear();
         storyLayer.clear();
@@ -73,8 +77,9 @@ public class GraphBuilder {
         musicLayer.rebuild();
         bookLayer.rebuild();
         storyLayer.rebuild(); // needs the summaries
+        SuggestionStats suggested = suggestions.rebuild(); // needs the summaries, images and music
         hooks.rebuild(); // last: it chooses from what the others wrote
-        return stats(osm);
+        return stats(osm, suggested);
     }
 
     private void insertPlaces(long runId) {
@@ -163,7 +168,7 @@ public class GraphBuilder {
                 """).param("radius", props.nearbyRadiusM()).param("k", props.nearbyK()).update();
     }
 
-    private GraphStats stats(OsmStats osm) {
+    private GraphStats stats(OsmStats osm, SuggestionStats suggestions) {
         Map<String, Integer> edgesByType = new LinkedHashMap<>();
         jdbc.sql("select edge_type, count(*) as n from curated.edge group by edge_type order by edge_type")
                 .query(rs -> {
@@ -217,7 +222,8 @@ public class GraphBuilder {
                 osm,
                 new ReasonStats(intOf(reasons, "places_with_moments"), intOf(reasons, "music_hooks"),
                         intOf(reasons, "places_with_books"), intOf(reasons, "topics_with_books"),
-                        intOf(reasons, "history_hooks"), stories.unapproved(), stories.stale()));
+                        intOf(reasons, "history_hooks"), stories.unapproved(), stories.stale()),
+                suggestions);
     }
 
     private static int intOf(Map<String, Object> row, String column) {

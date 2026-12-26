@@ -41,12 +41,13 @@ class StagedTopicRepositoryIT extends PostgresTestBase {
 
     @Test
     void upsertUpdatesChangedTopic() {
-        topics.upsert(new StagedTopic(QID, "Style", "en", null, List.of("Q1"), null, null, List.of()), runId);
+        topics.upsert(new StagedTopic(QID, "Style", "en", null, List.of("Q1"), null, null, List.of(), 0), runId);
         long secondRun = runs.start("test", "topic-test-region");
 
         // null -> value must count as a change (is distinct from, not <>)
-        assertThat(topics.upsert(new StagedTopic(QID, "Style", "en", "a style", List.of("Q1"), null, null, List.of()),
-                secondRun)).isTrue();
+        StagedTopic described =
+                new StagedTopic(QID, "Style", "en", "a style", List.of("Q1"), null, null, List.of(), 0);
+        assertThat(topics.upsert(described, secondRun)).isTrue();
 
         var row = jdbc.sql("select description, source_run_id from staging.topic where qid = :q").param("q", QID)
                 .query().singleRow();
@@ -66,7 +67,23 @@ class StagedTopicRepositoryIT extends PostgresTestBase {
 
     private static StagedTopic withImage(StagedTopic t, String file) {
         return new StagedTopic(t.qid(), t.label(), t.labelLang(), t.description(), t.instanceOf(),
-                t.wikipediaEnTitle(), file, t.externalIds());
+                t.wikipediaEnTitle(), file, t.externalIds(), t.sitelinks());
+    }
+
+    @Test
+    void changedSitelinksIsAChange() {
+        topics.upsert(withSitelinks(topic("Band"), 3), runId);
+        long secondRun = runs.start("test", "topic-test-region");
+
+        assertThat(topics.upsert(withSitelinks(topic("Band"), 4), secondRun)).isTrue();
+        assertThat(topics.upsert(withSitelinks(topic("Band"), 4), secondRun)).isFalse();
+        assertThat(jdbc.sql("select sitelinks from staging.topic where qid = :q").param("q", QID)
+                .query(Integer.class).single()).isEqualTo(4);
+    }
+
+    private static StagedTopic withSitelinks(StagedTopic t, int sitelinks) {
+        return new StagedTopic(t.qid(), t.label(), t.labelLang(), t.description(), t.instanceOf(),
+                t.wikipediaEnTitle(), t.imageFile(), t.externalIds(), sitelinks);
     }
 
     @Test
@@ -104,10 +121,10 @@ class StagedTopicRepositoryIT extends PostgresTestBase {
 
     private static StagedTopic withExternalIds(String... values) {
         List<ExternalId> ids = Arrays.stream(values).map(v -> new ExternalId("P648", v)).toList();
-        return new StagedTopic(QID, "Author", "en", null, List.of("Q5"), null, null, ids);
+        return new StagedTopic(QID, "Author", "en", null, List.of("Q5"), null, null, ids, 0);
     }
 
     private static StagedTopic topic(String label) {
-        return new StagedTopic(QID, label, "en", "a person", List.of("Q5"), "Wiki Title", null, List.of());
+        return new StagedTopic(QID, label, "en", "a person", List.of("Q5"), "Wiki Title", null, List.of(), 0);
     }
 }

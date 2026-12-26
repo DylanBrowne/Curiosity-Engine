@@ -8,6 +8,13 @@ import org.springframework.stereotype.Component;
  * {@code curated}. It is the only class of the build that reads staging's OpenStreetMap tables, and it writes
  * no other table. That keeps the ODbL to those tables (ADR 0004).
  *
+ * <p>Every feature is copied with all its columns, but a linked feature can be a neighbour or a tenant of the place,
+ * and a wrong address is worse than a missing one. So a reader has to ask {@code curated.osm_link.show_visit} before
+ * it shows a feature's address, website, opening hours or wheelchair access. The column is true only for a main link
+ * whose name check ({@code visit_check}) trusts it, of a place that is not on the {@code never} list of
+ * {@link SuggestionProperties}. The list hides the visit info of the places somebody put on it, such as private
+ * homes. A home that nobody has put on it, and whose name fits, is marked as fit to show.
+ *
  * <p>Like {@link GraphBuilder}, which calls it, it opens no transaction. Both steps run in the transaction of
  * the build, so a rejected build brings the previous layer back together with the previous graph.
  */
@@ -20,15 +27,17 @@ class OsmLayerBuilder {
      * chosen with this, so that they always agree.
      */
     private static final String SHOWN_LINKS = """
-            select l.qid, l.feature_id, l.found_by, l.is_main, l.distance_m, l.license
+            select l.qid, l.feature_id, l.found_by, l.is_main, l.distance_m, l.visit_check, l.license
             from staging.osm_link l
             join curated.item i on i.qid = l.qid and i.kind = 'place'
             where l.held_back_reason is null
             """;
 
     private final JdbcClient jdbc;
+    private final SuggestionProperties suggestions;
 
-    OsmLayerBuilder(JdbcClient jdbc) {
+    OsmLayerBuilder(JdbcClient jdbc, SuggestionProperties suggestions) {
+        this.suggestions = suggestions;
         this.jdbc = jdbc;
     }
 
@@ -74,10 +83,17 @@ class OsmLayerBuilder {
                 """.formatted(SHOWN_LINKS)).update();
     }
 
+    /** A link without a check is hidden: {@code null in (...)} is null, which the column does not take. */
     private void insertLinks() {
         jdbc.sql("""
-                insert into curated.osm_link (qid, feature_id, found_by, is_main, distance_m, license)
-                """ + SHOWN_LINKS).update();
+                insert into curated.osm_link (qid, feature_id, found_by, is_main, distance_m, license, show_visit)
+                select shown.qid, shown.feature_id, shown.found_by, shown.is_main, shown.distance_m, shown.license,
+                       coalesce(shown.visit_check in ('names_fit', 'confirmed'), false)
+                           and shown.qid <> all(cast(:never as text[]))
+                from (%s) shown
+                """.formatted(SHOWN_LINKS))
+                .param("never", suggestions.never().keySet().toArray(String[]::new))
+                .update();
     }
 
     /** Staging only has the ID of each region's snapshot. Its address and time are in raw. */
@@ -95,10 +111,7 @@ class OsmLayerBuilder {
         return jdbc.sql("""
                 select count(distinct l.qid) as with_link,
                        count(*) filter (where l.is_main and ST_Dimension(f.geom) = 2) as with_outline,
-                       count(*) filter (where l.is_main and coalesce(
-                               f.opening_hours, f.website, f.wheelchair, f.addr_housenumber, f.addr_street,
-                               f.addr_unit, f.addr_city, f.addr_state, f.addr_postcode) is not null)
-                           as with_visit_info
+                       count(*) filter (where l.show_visit) as with_visit_info
                 from curated.osm_link l
                 join curated.osm_feature f on f.feature_id = l.feature_id
                 """).query((rs, n) -> new OsmStats(rs.getInt("with_link"), rs.getInt("with_outline"),

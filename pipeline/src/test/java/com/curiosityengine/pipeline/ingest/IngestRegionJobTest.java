@@ -30,7 +30,7 @@ class IngestRegionJobTest {
     @Test
     void originalErrorSurvivesWhenRecordingTheFailureAlsoFails() {
         RegionCatalog regions = mock(RegionCatalog.class);
-        when(regions.get("r")).thenReturn(new Region("r", "R", new BoundingBox(10, 10, 11, 11), 1, null, null));
+        when(regions.get("r")).thenReturn(new Region("r", "R", new BoundingBox(10, 10, 11, 11), 1, null, null, null));
         WikidataClient wikidata = mock(WikidataClient.class);
         UpstreamException upstream = new UpstreamException(URI.create("http://wdqs"), 503, "unavailable", null);
         when(wikidata.discover(any())).thenThrow(upstream);

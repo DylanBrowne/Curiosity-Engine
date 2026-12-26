@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
  * Pure rules, no I/O.
  *
  * <p>The minimum is {@code ceil(0.8 × current)} in integer arithmetic, the same rule as the
- * place-count check of {@code build-graph}, so the 80% boundary is exact. A check passes when
+ * place-count and suggestion-count checks of {@code build-graph}, so the 80% boundary is exact. A check passes when
  * nothing is staged yet (the first run). The only override is the {@code --accept-drop} flag of the
  * run; there is deliberately no configuration that disables the guard. When the override is what
  * let a check pass, its detail says so, and the run log keeps that record.

@@ -3,25 +3,38 @@ package com.curiosityengine.pipeline.graph;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 
 class GraphPropertiesTest {
 
     @Test
     void acceptsPositiveValues() {
-        assertThat(new GraphProperties(8, 1500)).isEqualTo(new GraphProperties(8, 1500.0));
+        assertThat(new GraphProperties(8, 1500, List.of())).isEqualTo(new GraphProperties(8, 1500.0, List.of()));
+    }
+
+    @Test
+    void studioTypesAreEmptyIfNotSet() {
+        var bound = new Binder(new MapConfigurationPropertySource(Map.of("curiosity.graph.nearby-k", "3")))
+                .bind("curiosity.graph", GraphProperties.class).get();
+
+        assertThat(bound.studioTypes()).isEmpty();
     }
 
     @Test
     void rejectsNonPositiveK() {
-        assertThatThrownBy(() -> new GraphProperties(0, 1500)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> new GraphProperties(0, 1500, List.of())).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("nearby-k");
     }
 
     @Test
     void rejectsNonPositiveRadius() {
-        assertThatThrownBy(() -> new GraphProperties(8, 0)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> new GraphProperties(8, 0, List.of())).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("nearby-radius-m");
-        assertThatThrownBy(() -> new GraphProperties(8, Double.NaN)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new GraphProperties(8, Double.NaN, List.of()))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

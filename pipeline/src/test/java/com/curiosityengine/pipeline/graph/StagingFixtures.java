@@ -1,8 +1,11 @@
 package com.curiosityengine.pipeline.graph;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.curiosityengine.pipeline.raw.RawOsmRepository;
 import java.net.URI;
 import java.time.Instant;
+import java.time.LocalDate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -18,7 +21,8 @@ public class StagingFixtures {
     }
 
     public void clearAll() {
-        // Curated hooks, stories, music, books, enrichment and OpenStreetMap links first: they reference curated.item.
+        // What references curated.item goes before it: hooks, stories, music, books, enrichment, OpenStreetMap links
+        // and suggestions.
         jdbc.sql("delete from curated.place_hook").update();
         jdbc.sql("delete from curated.story_hook").update();
         jdbc.sql("delete from staging.story_hook").update();
@@ -37,6 +41,7 @@ public class StagingFixtures {
         jdbc.sql("delete from staging.osm_feature").update();
         jdbc.sql("delete from staging.osm_extract").update();
         jdbc.sql("delete from curated.edge").update();
+        jdbc.sql("delete from curated.suggestion").update();
         jdbc.sql("delete from curated.item").update();
         jdbc.sql("delete from staging.book_link").update(); // references staging.book
         jdbc.sql("delete from staging.book").update();
@@ -111,6 +116,28 @@ public class StagingFixtures {
                 .param("text", "Moment " + position + " of " + qid + ".")
                 .param("url", "https://musicbrainz.org/" + kind + "/" + qid + "-" + position)
                 .param("r", runId).update();
+    }
+
+    /** Same as {@link #moment}, but the record names the single day it happened. */
+    public void moment(String qid, int position, String kind, String artistMbid, String artistQid, LocalDate day,
+            long runId) {
+        moment(qid, position, kind, artistMbid, artistQid, runId);
+        jdbc.sql("""
+                update staging.music_moment set happened_on = :day, happened_year = :year
+                where qid = :q and position = :position
+                """).param("day", day).param("year", day.getYear()).param("q", qid).param("position", position)
+                .update();
+    }
+
+    /** Sets how many Wikipedias and sister sites have a page about a staged topic. */
+    public void sitelinks(String qid, int count) {
+        jdbc.sql("update staging.topic set sitelinks = :n where qid = :q").param("n", count).param("q", qid).update();
+    }
+
+    /** Sets the Wikidata types (P31) of a staged place. */
+    public void placeTypes(String qid, String... types) {
+        jdbc.sql("update staging.place set instance_of = :types where qid = :q")
+                .param("types", types).param("q", qid).update();
     }
 
     /** Stages the date a venue closed: a year, a month or a day. */
@@ -196,6 +223,13 @@ public class StagingFixtures {
     /** Stages a shown link that an OpenStreetMap tag gave. {@code main} makes it the place's main feature. */
     public void osmLink(String qid, String featureId, boolean main, long runId) {
         osmLink(qid, featureId, main, null, runId);
+    }
+
+    /** Records what the name check of {@code enrich-osm} said about the place's main link. */
+    public void visitCheck(String qid, String check) {
+        int updated = jdbc.sql("update staging.osm_link set visit_check = :check where qid = :q and is_main")
+                .param("check", check).param("q", qid).update();
+        assertThat(updated).as("main links of %s", qid).isEqualTo(1);
     }
 
     /** Stages a link that is held back for being too far away. */

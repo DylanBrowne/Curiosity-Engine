@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.curiosityengine.pipeline.enrich.EnrichProperties;
 import com.curiosityengine.pipeline.enrich.LicensePolicy;
 import com.curiosityengine.pipeline.graph.QualityChecks.ImageRow;
+import com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
@@ -15,6 +17,7 @@ class QualityChecksTest {
 
     private static final OsmStats NO_OSM = new OsmStats(0, 0, 0);
     private static final ReasonStats NO_REASONS = new ReasonStats(0, 0, 0, 0, 0, 0, 0);
+    private static final SuggestionStats NO_SUGGESTIONS = suggestions(0, 0, 0, 0, 0, 0);
 
     /** The default allow-list (PD, CC0, CC BY, CC BY-SA, ported versions included). */
     private final LicensePolicy policy = new LicensePolicy(new EnrichProperties(800, List.of(
@@ -46,6 +49,54 @@ class QualityChecksTest {
     @Test
     void acceptDropOverrides() {
         assertThat(QualityChecks.placeCountDrop(1000, 100, true).passed()).isTrue();
+    }
+
+    @Test
+    void firstBuildWithSuggestionsPasses() {
+        QualityCheckResult result = QualityChecks.suggestionCountDrop(0, 0, false);
+
+        assertThat(result.passed()).isTrue();
+        assertThat(result.name()).isEqualTo("suggestion_count_drop");
+        assertThat(result.severity()).isEqualTo(Severity.BLOCKING);
+    }
+
+    @Test
+    void suggestionDropAtExactly80PercentPasses() {
+        assertThat(QualityChecks.suggestionCountDrop(1000, 800, false).passed()).isTrue();
+    }
+
+    @Test
+    void suggestionDropBelow80PercentBlocks() {
+        QualityCheckResult result = QualityChecks.suggestionCountDrop(1000, 799, false);
+
+        assertThat(result.passed()).isFalse();
+        assertThat(result.detail()).isEqualTo("baseline=1000 current=799 min=800 acceptDrop=false");
+    }
+
+    @Test
+    void acceptDropLetsSuggestionsPass() {
+        assertThat(QualityChecks.suggestionCountDrop(1000, 100, true).passed()).isTrue();
+    }
+
+    @Test
+    void suggestionCoverageSaysWhatWasLeftOut() {
+        GraphStats stats = new GraphStats(30, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS,
+                suggestions(7, 6, 5, 4, 3, 2));
+
+        QualityCheckResult result = QualityChecks.suggestionCoverage(stats);
+
+        assertThat(result.name()).isEqualTo("suggestion_coverage");
+        assertThat(result.severity()).isEqualTo(Severity.INFO);
+        assertThat(result.passed()).isTrue();
+        assertThat(result.detail()).isEqualTo(
+                "suggested=7; left out: nothing_to_show=6 school=5 gone=4 closed=3 exception=2");
+    }
+
+    private static SuggestionStats suggestions(int suggested, int nothingToShow, int school, int gone, int closed,
+            int exception) {
+        return new SuggestionStats(suggested, new TreeMap<>(Map.of(
+                DroppedBy.NOTHING_TO_SHOW, nothingToShow, DroppedBy.SCHOOL, school, DroppedBy.GONE, gone,
+                DroppedBy.CLOSED, closed, DroppedBy.EXCEPTION, exception)));
     }
 
     @Test
@@ -103,7 +154,7 @@ class QualityChecksTest {
 
     @Test
     void enrichmentCoverageIsInfoAndReportsShares() {
-        GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 4, 3, 3, 2, 1, 1, NO_OSM, NO_REASONS);
+        GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 4, 3, 3, 2, 1, 1, NO_OSM, NO_REASONS, NO_SUGGESTIONS);
 
         QualityCheckResult result = QualityChecks.enrichmentCoverage(stats);
 
@@ -116,7 +167,7 @@ class QualityChecksTest {
 
     @Test
     void enrichmentCoverageOnEmptyGraph() {
-        GraphStats stats = new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS);
+        GraphStats stats = new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS, NO_SUGGESTIONS);
 
         assertThat(QualityChecks.enrichmentCoverage(stats).detail()).isEqualTo(
                 "places: summary=0/0 (n/a) image=0/0 (n/a); topics: summary=0/0 (n/a) image=0/0 (n/a)");
@@ -125,7 +176,7 @@ class QualityChecksTest {
     @Test
     void osmCoverageReportsShares() {
         GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, new OsmStats(4, 3, 1),
-                NO_REASONS);
+                NO_REASONS, NO_SUGGESTIONS);
 
         QualityCheckResult result = QualityChecks.osmCoverage(stats);
 
@@ -137,7 +188,7 @@ class QualityChecksTest {
 
     @Test
     void osmCoverageOnEmptyGraph() {
-        GraphStats stats = new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS);
+        GraphStats stats = new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS, NO_SUGGESTIONS);
 
         QualityCheckResult result = QualityChecks.osmCoverage(stats);
 
@@ -148,7 +199,7 @@ class QualityChecksTest {
     @Test
     void reasonsCoverageReportsShares() {
         GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM,
-                new ReasonStats(3, 2, 4, 1, 3, 6, 5));
+                new ReasonStats(3, 2, 4, 1, 3, 6, 5), NO_SUGGESTIONS);
 
         QualityCheckResult result = QualityChecks.reasonsCoverage(stats);
 
@@ -162,7 +213,7 @@ class QualityChecksTest {
 
     @Test
     void reasonsCoverageOnEmptyGraph() {
-        GraphStats stats = new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS);
+        GraphStats stats = new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS, NO_SUGGESTIONS);
 
         QualityCheckResult result = QualityChecks.reasonsCoverage(stats);
 

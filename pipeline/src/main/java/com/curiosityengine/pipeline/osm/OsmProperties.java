@@ -3,8 +3,10 @@ package com.curiosityengine.pipeline.osm;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.core.io.Resource;
 
 /**
  * Settings for the {@code enrich-osm} job ({@code curiosity.osm.*}).
@@ -19,6 +21,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param outlineToleranceM how far outside a feature's outline, in metres, its place may lie before
  *                          the two are reported as disagreeing. It also breaks a tie for the main feature:
  *                          if outline and sources do not decide, one within this distance is preferred.
+ * @param genericNameWords  words that many places have in their name, such as {@code park}, so that two names which
+ *                          share only these do not mean the same place
+ * @param nameReview        the file with what a person decided about matches, one line for each place and feature
  */
 @ConfigurationProperties("curiosity.osm")
 record OsmProperties(
@@ -31,7 +36,9 @@ record OsmProperties(
         }) List<String> filterCommand,
         @DefaultValue("15m") Duration filterTimeout,
         @DefaultValue("10000") double maxDistanceM,
-        @DefaultValue("250") double outlineToleranceM) {
+        @DefaultValue("250") double outlineToleranceM,
+        Set<String> genericNameWords,
+        Resource nameReview) {
 
     OsmProperties {
         requirePositive("download-timeout", downloadTimeout);
@@ -42,6 +49,7 @@ record OsmProperties(
         requirePositive("filter-timeout", filterTimeout);
         requirePositive("max-distance-m", maxDistanceM);
         requirePositive("outline-tolerance-m", outlineToleranceM);
+        genericNameWords = genericNameWords == null ? Set.of() : Set.copyOf(genericNameWords);
     }
 
     private static void requirePositive(String setting, Duration value) {

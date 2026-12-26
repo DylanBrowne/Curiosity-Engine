@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
@@ -161,7 +162,8 @@ class OsmiumFilterTest {
     }
 
     private static OsmiumFilter filter(Duration timeout, Duration grace, List<String> command) {
-        return new OsmiumFilter(new OsmProperties(CACHE, Duration.ofMinutes(1), command, timeout, 10000, 250), grace);
+        return new OsmiumFilter(
+                new OsmProperties(CACHE, Duration.ofMinutes(1), command, timeout, 10000, 250, Set.of(), null), grace);
     }
 
     /** A killed program can take a moment to disappear. One that was not killed hangs for minutes. */
