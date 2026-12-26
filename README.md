@@ -606,7 +606,8 @@ curl "http://127.0.0.1:8080/api/v1/suggestions/random?lat=47.608&lon=-122.335&mi
 ```
 
 The random request takes a position (`lat` and `lon`, both or neither) and with it a range (`minKm`, `maxKm`, or one of
-them). It answers `{ "distanceKm": 7.5, "place": { the page } }`; without a position `distanceKm` is `null`.
+them). It answers, for example, `{ "distanceKm": 12.3, "place": { the page } }`; without a position `distanceKm` is
+`null`.
 
 An example of a page, shortened. It is from a test (`ItemPageIT`), so the place is invented:
 
@@ -638,15 +639,15 @@ wrong, and never holds SQL or your position.
 | Status | When |
 |---|---|
 | 400 | The ID is not a Q and a number, or the position or range makes no sense. |
-| 404 | There is no such item, or no place in the range. Then the text says how far away the closest one is. |
+| 404 | There is nothing at this address, no such item, or no place in the range. For a range, the text says how far away the place closest to the range is; with only `minKm`, that is the farthest one. |
 | 503 | The database is away or too slow, or no place can be suggested at all. |
 | 500 | Something else went wrong. The log says what. |
 
 One exception: an address with a character that is not allowed, such as `{`, gets a plain 400 page from the web server.
 
-**Your position is private.** The API neither stores nor logs it. That holds for the log levels as they are set. **Do
-not turn on debug logging for the web** (`logging.level.web`, `logging.level.org.springframework.web` or `debug: true`)
-where others use the API: Spring then logs whole addresses, position included.
+**Your position is private.** The API neither stores nor logs it. That holds for the log levels as they are set. **Set
+no logger to `debug` or `trace` where others use the API,** also not with `debug: true`: whole addresses or the values
+of a query then go to the log, position included.
 
 **When to restart it.** Not after an ordinary `build-graph`: that replaces rows in one transaction, and the next request
 reads the new graph. But restart it after a migration that changes a column the API reads. A kept connection still has

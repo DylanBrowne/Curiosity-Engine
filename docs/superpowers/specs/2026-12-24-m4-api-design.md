@@ -157,9 +157,10 @@ place worth a small trip from downtown Seattle; 197 places fit. Within 2 km ther
 - The distance is a straight line, not the way by road, and the documentation says so. PostGIS measures it on the
   position we store, with the index that ADR 0002 planned for this.
 
-  *Note, 2026-12-25: without the index.* PostGIS measures the distance to every suggested place, which always takes
-  about 4 ms. With the index it takes 6 to 52 ms, because Postgres misjudges how few places are suggested. Worth another
-  look above some 20,000 suggested places, where it would take about 50 ms.
+  *Note, 2026-12-25: without the index.* PostGIS measures the distance to every suggested place, which took about 4 ms
+  for each of six ranges. With the index it took 1.4 to 52 ms: faster for a small range far from Seattle, slowest for a
+  small one in Seattle. The steady 4 ms is fast enough everywhere. ADR 0008 has the measurements, and says when to look
+  again.
 
 - If nothing lies in the range, the answer is 404 and says how far away the closest place is. It never widens the
   range silently. **(my call)**

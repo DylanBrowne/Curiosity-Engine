@@ -67,17 +67,32 @@ The API is different: it runs all the time and answers whoever asks.
   of a request run in one `REPEATABLE READ` transaction (`@ReadsOneGraph`), and a page never mixes two builds. Neither
   side waits for the other, because the build deletes rows and does not truncate tables (ADR 0002).
 - **Random is even and has no memory.** Every suggested place in the range is equally likely, because we have no measure
-  yet of which one is better. The server does not remember what it has shown, so the same place can come twice: 1 in 6
-  where only six places fit. Most answers lie near Seattle, because most places do: 1,028 of the 1,719 are within 20 km
-  of downtown. Whoever wants to go farther gives a `minKm`.
+  yet of which one is better. The server does not remember what it has shown, because that would mean keeping something
+  about each reader, and the API stores nothing. So the same place can come twice: 1 in 6 where only six places fit.
+  Most answers lie near Seattle, because most places do: 1,028 of the 1,719 are within 20 km of downtown. Whoever wants
+  to go farther gives a `minKm`.
 - **The distance range does not use the position index of ADR 0002.** It measures the distance to every suggested place.
-  Measured on the live database on 2026-12-25, that takes about 4 ms for 1,719 places, whatever the range. With the
-  index it took 6 to 52 ms, because Postgres misjudges how few places are suggested. The time grows with the number of
-  places: above some 20,000 it would be about 50 ms, and the index is worth another look. The index itself stays,
-  because `build-graph` finds the `nearby` links with it.
-- **The position of a reader is private.** It is used for the one query, and is not stored, not logged and not repeated
-  in an error. That took work, because the libraries repeat what they are sent. A test found that an address Tomcat
-  cannot decode (`?lat=…%zz`) had put the position into the log. It is a 400 now and is not logged.
+  Both ways were timed on the live database on 2026-12-25, read-only, with 1,719 suggested places and six ranges
+  (median of 20 runs each, planning included):
+
+  | Range | Every place measured | With the index |
+  |---|---|---|
+  | Downtown Seattle, 0 to 2 km | 4.2 ms | 52.2 ms |
+  | Downtown Seattle, 10 to 20 km | 3.7 ms | 5.3 ms |
+  | Downtown Seattle, 0 to 50 km | 4.1 ms | 7.3 ms |
+  | Downtown Seattle, 0 to 200 km | 4.0 ms | 6.2 ms |
+  | Port Townsend, 0 to 5 km | 3.7 ms | 1.6 ms |
+  | North Bend, 0 to 5 km | 3.7 ms | 1.4 ms |
+
+  So the index is not always slower: it wins for the two small ranges far from Seattle. But it saves about 2 ms
+  there and costs 48 ms in the worst case, and a steady 4 ms is fast enough everywhere. The plan names a cause, that
+  Postgres misjudges how few places are suggested; that was not checked again. The steady time should grow with the
+  number of places. By that estimate it reaches about 50 ms at some 20,000, and then the index is worth another look.
+  The index itself stays, because `build-graph` finds the `nearby` links with it.
+- **The position of a reader is private.** It is used for the one query. It is not stored, not repeated in an error, and
+  not logged as long as the log levels stay as they are set. That took work, because the libraries repeat what they are
+  sent. A test found that an address Tomcat cannot decode (`?lat=…%zz`) had put the position into the log. It is a 400
+  now and is not logged.
 
 ## Consequences
 
@@ -96,10 +111,24 @@ The API is different: it runs all the time and answers whoever asks.
 
 - A user for the pipeline that is no superuser. An administrator creates the PostGIS extension. The pipeline only owns
   its schemas and may create the role `curiosity_api`.
+- A new password for the pipeline's user, because the default one is public.
 - A database that cannot be reached from the internet, and encrypted connections to it.
 - A limit on the connections of `curiosity_api`.
-- A check with `has_function_privilege` that V35 really closed the large object functions. Changing them needs rights
-  that the owner of a hosted database may not have.
+- An administrator for two locks of V35. Only the owner of the database or a superuser can take the right to make
+  temporary tables away from everybody, and only a superuser the large object functions, unless somebody was given the
+  right to pass these on. For the pipeline user of the first point, Postgres prints a warning and goes on: nothing
+  fails, and both locks stay open. This was tried in a throwaway database. So the administrator runs the two `revoke`
+  statements of V35, and then checks that all four answers are `false`:
+
+  ```sql
+  select has_database_privilege('curiosity_api', current_database(), 'temporary'),
+         has_function_privilege('curiosity_api', 'lo_creat(integer)', 'execute'),
+         has_function_privilege('curiosity_api', 'lo_create(oid)', 'execute'),
+         has_function_privilege('curiosity_api', 'lo_from_bytea(oid, bytea)', 'execute');
+  ```
+
+  A host that gives nobody a superuser may leave the functions open. Then somebody has to decide whether that is
+  acceptable.
 - Two things V35 does not stop: the role may still connect to other databases on the same server, and it can change its
   own password.
 
@@ -113,7 +142,8 @@ The API is different: it runs all the time and answers whoever asks.
 **Logs without positions.** The position stands in the address of the request, so each of these could log it:
 
 - the access log of Tomcat, which is off by default, and the log of a proxy in front of it;
-- debug logging for the web in Spring (`logging.level.web`, `logging.level.org.springframework.web` or `debug: true`).
-  This was tried: it logs whole addresses;
+- the API itself, once loggers are set to `debug` or `trace`. Tried: at `debug` Spring logs whole addresses, and at
+  `trace` Spring's JDBC classes and the PostgreSQL driver log the values of a query. The rule is simple: no logger at
+  `debug` or `trace` where others use the API;
 - Postgres with `log_statement` or `log_min_duration_statement`. Both can log the values of a query
   ([documentation](https://www.postgresql.org/docs/17/runtime-config-logging.html)).
