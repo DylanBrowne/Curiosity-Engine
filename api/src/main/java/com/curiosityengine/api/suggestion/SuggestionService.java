@@ -1,6 +1,8 @@
 package com.curiosityengine.api.suggestion;
 
 import com.curiosityengine.api.ReadsOneGraph;
+import com.curiosityengine.api.error.NoPlaceInRangeException;
+import com.curiosityengine.api.error.NoSuggestionsException;
 import com.curiosityengine.api.page.PageService;
 import org.springframework.stereotype.Service;
 
@@ -33,7 +35,7 @@ class SuggestionService {
         if (range.hasEnds()) {
             var closest = suggestions.closest(range);
             if (closest.isPresent()) {
-                return new NoPlaceInRangeException(range, closest.get());
+                return new NoPlaceInRangeException(range.minKm(), range.maxKm(), closest.get());
             }
         }
         return new NoSuggestionsException();

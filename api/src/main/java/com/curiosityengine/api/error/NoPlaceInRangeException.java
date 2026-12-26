@@ -1,4 +1,4 @@
-package com.curiosityengine.api.suggestion;
+package com.curiosityengine.api.error;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -9,8 +9,8 @@ import java.math.RoundingMode;
  */
 public class NoPlaceInRangeException extends RuntimeException {
 
-    NoPlaceInRangeException(Range range, double closestKm) {
-        super(message(range.minKm(), range.maxKm(), closestKm));
+    public NoPlaceInRangeException(Double minKm, Double maxKm, double closestKm) {
+        super(message(minKm, maxKm, closestKm));
     }
 
     private static String message(Double minKm, Double maxKm, double closestKm) {

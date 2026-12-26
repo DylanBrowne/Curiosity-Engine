@@ -1,8 +1,5 @@
 package com.curiosityengine.api.error;
 
-import com.curiosityengine.api.suggestion.InvalidRangeException;
-import com.curiosityengine.api.suggestion.NoPlaceInRangeException;
-import com.curiosityengine.api.suggestion.NoSuggestionsException;
 import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

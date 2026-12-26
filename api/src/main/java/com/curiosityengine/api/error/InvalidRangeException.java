@@ -1,4 +1,4 @@
-package com.curiosityengine.api.suggestion;
+package com.curiosityengine.api.error;
 
 /** The position or the distance range of a request makes no sense. The message is shown to the reader. */
 public class InvalidRangeException extends RuntimeException {

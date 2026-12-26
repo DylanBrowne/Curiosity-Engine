@@ -1,5 +1,7 @@
 package com.curiosityengine.api.suggestion;
 
+import com.curiosityengine.api.error.InvalidRangeException;
+
 /**
  * Where a suggestion may lie: a position and a distance range from it, each of which may be left out. It checks itself,
  * so a range that makes no sense never reaches the database. A message names the parameter and never its value, which
