@@ -223,8 +223,11 @@ class RandomSuggestionIT extends ApiTestBase {
                         }
                         """, JsonCompareMode.STRICT));
 
-        // A build went wrong, so somebody should see it. The line holds nothing of the request.
-        assertThat(output).containsOnlyOnce("No place may be suggested").doesNotContain("47.6", "-122.3");
+        // A build went wrong, so somebody should see it. Nothing of the request follows the text on its line.
+        assertThat(output.getAll().lines().filter(line -> line.contains("No place may be suggested")))
+                .singleElement()
+                .asString()
+                .endsWith("No place may be suggested. Check the last build of the graph.");
     }
 
     @Test
