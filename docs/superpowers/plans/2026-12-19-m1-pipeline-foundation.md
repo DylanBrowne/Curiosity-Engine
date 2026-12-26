@@ -31,7 +31,7 @@
 | M3b phase 1 | OpenStreetMap by ID | Done, 2026-12-23 | Places linked to OpenStreetMap by ID in both directions, with outlines, visit info and cross-checks, in ODbL tables of their own (ADR 0004, 0005) |
 | M3b phase 2 | OpenStreetMap-only places | Later | Places that Wikidata does not have, matched by name and distance so that none is added twice |
 | M3c | Reasons to go: music and books | Done, 2026-12-23 | Music moments from MusicBrainz and books from Open Library, as short true reasons to visit (ADR 0006). History sentences picked by a language model are built but not published: they missed the check twice (ADR 0007) |
-| M4 | API | **In progress:** parts A and B of three (pipeline, API, written hooks). A is done, 2026-12-25. B is built, but not merged and not run live yet | The pipeline decides what is suggested and shown (ADR 0009). A read-only Spring Boot REST API with OpenAPI docs answers with item pages and random places worth suggesting, link-following via recursive SQL (ADR 0008) |
+| M4 | API | **In progress:** parts A and B of three (pipeline, API, written hooks). A is done, 2026-12-25. B is built and checked live, 2026-12-25, but not merged yet | The pipeline decides what is suggested and shown (ADR 0009). A read-only Spring Boot REST API with OpenAPI docs answers with item pages and random places worth suggesting, link-following via recursive SQL (ADR 0008) |
 | M5 | Discovery UI | Planned | React + TS single-page app: discovery → item page → follow links, plus an attribution component |
 | M6 | Accounts, collections, novelty | Planned | Login, collections, familiar/stretch/wildcard feed mix |
 | M7 | More regions + deploy + polish | Planned | Japan / Portugal / US Southwest added; hosted live |

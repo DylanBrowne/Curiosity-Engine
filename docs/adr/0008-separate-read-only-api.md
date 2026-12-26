@@ -29,7 +29,8 @@ The API is different: it runs all the time and answers whoever asks.
 - Following links while the reader waits is fast. Measured read-only on the live database on 2026-12-25, planning
   included, for all 8,789 items: the query for trails takes 3.1 ms on average, 95 of 100 take at most 4.4 ms, the
   slowest 9.9 ms. The exceptions were given as a list then, because their table comes with V34.
-- Whole pages have not been timed yet. That is part of the live run.
+- Whole pages are fast too. In the live run on 2026-12-25, all 8,789 were asked for, four at a time: half were answered
+  within 11 ms, 95 of 100 within 17 ms. The spec wants 50.
 
 ## Options
 
@@ -45,7 +46,7 @@ The API is different: it runs all the time and answers whoever asks.
 | | Option | Trade-off |
 |---|---|---|
 | **A (chosen)** | Read the tables for each request | A page always shows the last build, no fact is stored twice, and a change to the page needs no new build. The cost: 15 queries for each page (counted in the code; the number does not grow with the links), and the SQL that follows links is part of the API. |
-| B | `build-graph` also stores a finished page for each item | The least work per request. But the data is stored twice, and every change to the page needs a new build. It solves a speed problem that nobody has measured. |
+| B | `build-graph` also stores a finished page for each item | The least work per request. But the data is stored twice, and every change to the page needs a new build. It solves a speed problem that the measurements do not show. |
 
 ### A database user of its own: now or with hosting
 
@@ -111,8 +112,8 @@ The API is different: it runs all the time and answers whoever asks.
   build fills the list of exceptions, which no trail may lead through. Until the first such build is promoted, the list
   is empty: a build that is blocked or fails leaves the old graph, and the API runs on it and says nothing. So the setup
   goes on only once a build says that the graph was promoted (README).
-- **When to look again:** if the live run shows slow pages (the spec wants 95 of 100 within 50 ms), stored pages; if
-  there are many more suggested places, the index.
+- **When to look again:** at stored pages, if 95 of 100 pages no longer come within the 50 ms that the spec wants; at the
+  index, if there are many more suggested places.
 - **This covers reading only.** Accounts and collections (M6) must write, and that needs a decision of its own.
 
 ### What hosting still needs

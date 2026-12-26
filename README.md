@@ -589,9 +589,18 @@ this computer only. Why it is built like this: [ADR 0008](docs/adr/0008-separate
 **Start it:**
 
 ```bash
-read -rs CURIOSITY_API_DB_PASSWORD && export CURIOSITY_API_DB_PASSWORD   # type the password, it is not shown
+read -rsp "API password: " CURIOSITY_API_DB_PASSWORD && export CURIOSITY_API_DB_PASSWORD   # it is not shown
 ./gradlew :api:bootRun
 ```
+
+In PowerShell, one line after the other, because the first one waits for the password:
+
+```powershell
+$env:CURIOSITY_API_DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host "API password" -AsSecureString)).Password
+.\gradlew :api:bootRun
+```
+
+It is ready when the log says `Started ApiApplication`. Gradle then stays below 100%, because the program keeps running.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -777,7 +786,21 @@ M4 live runs, part A (2026-12-25, Puget Sound, extract with data up to 2026-12-2
   [the name check, measured](docs/m4/osm-name-check.md#the-live-run).
 - **Music hooks:** 34.
 
-M4 live run, part B, the API: not done yet. Its numbers follow here with the run.
+M4 live run, part B, the API (2026-12-25, same extract):
+
+| Run | Result |
+|---|---|
+| `build-graph` | 8 s, with migrations V34 and V35 applied before it. All blocking checks passed. |
+| All 8,789 pages, four at a time | 27 s, every answer a 200. Half within 11 ms, 95 of 100 within 17 ms (the goal was 50). The slowest took 367 ms in this first run after the start, and 40 ms in a second run. |
+| 2,000 random places | 1,144 different ones, none more than 6 times. No exception among them. |
+
+- **Suggestions:** 1,700, so 19 fewer: the military sites and the Navy ship that are new on the list of exceptions. All 94
+  entries were found; 80 places are left out by this list, 14 by an earlier rule.
+- **Trails:** 1,020 of the 1,700 suggested places have one (60%). None leads through an exception.
+- **Visit info:** on 1,356 pages. Two of the new exceptions had it before, and exceptions never show it.
+- **Sources:** every part of every page names its source and license. Only books, whose source names no license, and
+  pictures under "Public domain" or "Attribution" have no address for the license text.
+- **Neighbors at 0 m:** 304 links join places less than half a meter apart, most of them with the very same coordinates.
 
 Inspect the results:
 
