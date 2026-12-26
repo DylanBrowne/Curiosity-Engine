@@ -1,6 +1,6 @@
 # ADR 0008: The API is a program of its own that can only read
 
-- Status: Proposed, for Dylan to review
+- Status: Accepted by Dylan, 2026-12-26
 - Date: 2026-12-25
 - Spec: `docs/superpowers/specs/2026-12-24-m4-api-design.md`, sections 1 to 6 and 9
 - Plan: `docs/superpowers/plans/2026-12-25-m4b-api.md`. Numbers without another source are from there.
