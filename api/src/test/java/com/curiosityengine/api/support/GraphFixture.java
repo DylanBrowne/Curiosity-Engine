@@ -1,9 +1,12 @@
 package com.curiosityengine.api.support;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Writes a small curated graph for a test, one method for each table the API reads.
@@ -15,8 +18,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 public final class GraphFixture {
 
     private final JdbcClient jdbc;
+    private final TransactionTemplate transaction;
 
     GraphFixture(DataSource owner) {
+        this.transaction = new TransactionTemplate(new DataSourceTransactionManager(owner));
         this.jdbc = JdbcClient.create(owner);
     }
 
@@ -28,6 +33,11 @@ public final class GraphFixture {
                 "curated.item", "raw.osm_extract", "ops.pipeline_runs"}) {
             jdbc.sql("delete from " + table).update();
         }
+    }
+
+    /** Runs several of these methods as one change, as a build replaces the graph. */
+    public void inOneTransaction(Runnable writes) {
+        transaction.executeWithoutResult(status -> writes.run());
     }
 
     public void place(String qid, String label, double lat, double lon) {
@@ -51,6 +61,14 @@ public final class GraphFixture {
                 .param("qid", qid)
                 .param("label", label)
                 .param("run", run())
+                .update();
+    }
+
+    /** Items are added without a description. */
+    public void description(String qid, String description) {
+        jdbc.sql("update curated.item set description = :description where qid = :qid")
+                .param("qid", qid)
+                .param("description", description)
                 .update();
     }
 
@@ -91,6 +109,19 @@ public final class GraphFixture {
                 .param("qid", qid)
                 .param("position", position)
                 .param("artistQid", artistQid)
+                .update();
+    }
+
+    /** Changes when a moment happened: a single day, a year, or null for both if nobody knows. */
+    public void musicMomentDate(String qid, int position, LocalDate on, Integer year) {
+        jdbc.sql("""
+                        update curated.music_moment set happened_on = :on, happened_year = :year
+                        where qid = :qid and position = :position
+                        """)
+                .param("qid", qid)
+                .param("position", position)
+                .param("on", on)
+                .param("year", year)
                 .update();
     }
 

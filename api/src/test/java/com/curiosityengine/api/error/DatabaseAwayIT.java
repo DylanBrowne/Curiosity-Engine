@@ -1,0 +1,39 @@
+package com.curiosityengine.api.error;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+
+/** Its own database is a port where nothing listens. The program starts, and its first request finds out. */
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:postgresql://127.0.0.1:1/curiosity",
+        "spring.datasource.password=unused"
+})
+@AutoConfigureMockMvc
+class DatabaseAwayIT {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Test
+    void databaseAwayIs503() throws Exception {
+        long start = System.nanoTime();
+
+        mvc.perform(get("/api/v1/items/Q1"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentType("application/problem+json"))
+                .andExpect(jsonPath("$.detail")
+                        .value("The data cannot be read at the moment. Please try again."));
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(6));
+    }
+}
