@@ -1,6 +1,6 @@
 # ADR 0011: Hooks are written by AI in advance, and every build checks them
 
-- Status: Proposed. Dylan approved the three choices below on 2026-12-26.
+- Status: Accepted by Dylan, 2026-12-26
 - Date: 2026-12-26
 - Spec: `docs/superpowers/specs/2026-12-24-m4-api-design.md`, section 8, part 2
 - Plan: `docs/superpowers/plans/2026-12-26-m4c-written-hooks.md`
