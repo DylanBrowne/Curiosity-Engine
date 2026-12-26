@@ -5,8 +5,6 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -35,9 +33,7 @@ class TrailRepository {
     List<Trail> trails(String qid) {
         List<List<Step>> ways = ways(qid);
         List<Step> steps = ways.stream().flatMap(List::stream).toList();
-        Map<String, SmallItem> items = edges.smallItems(steps.stream().map(Step::to).distinct().toList())
-                .stream()
-                .collect(Collectors.toMap(SmallItem::qid, Function.identity()));
+        Map<String, SmallItem> items = edges.byQid(steps.stream().map(Step::to).distinct().toList());
         Map<EdgeRepository.Edge, Source> sources = edges.sources(steps.stream().map(Step::edge).toList());
         return ways.stream()
                 .map(way -> new Trail(way.stream()
@@ -112,20 +108,25 @@ class TrailRepository {
                           join on_the_way o on o.qid = m.qid
                           group by w.end_qid, w.path, w.how, w.depth, w.near
                         ),
+                        placed as materialized (
+                          select *,
+                                 row_number() over (order by near, widest, depth, path collate "C",
+                                                             how collate "C") as place
+                          from ranked
+                        ),
                         best as materialized (
                           select distinct on (end_qid) *
-                          from ranked
-                          order by end_qid, near, widest, depth, path collate "C", how collate "C"
+                          from placed
+                          order by end_qid, place
                         ),
                         numbered as materialized (
-                          select *, row_number() over (partition by path[2]
-                                                       order by near, widest, depth, path collate "C") as nth
+                          select *, row_number() over (partition by path[2] order by place) as nth
                           from best
                         )
                         select path, how
                         from numbered
                         where nth <= 2
-                        order by near, widest, depth, path collate "C"
+                        order by place
                         limit 5
                         """)
                 .param("qid", qid)

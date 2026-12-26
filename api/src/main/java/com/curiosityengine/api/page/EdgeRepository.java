@@ -147,7 +147,8 @@ class EdgeRepository {
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
-    private Map<String, SmallItem> byQid(List<String> qids) {
+    /** The same entries as {@link #smallItems}, each under its ID. */
+    Map<String, SmallItem> byQid(List<String> qids) {
         return smallItems(qids).stream().collect(Collectors.toMap(SmallItem::qid, Function.identity()));
     }
 }

@@ -188,6 +188,35 @@ class TrailsIT extends ApiTestBase {
     }
 
     @Test
+    void withoutNearbyComesBeforeSpecial() throws Exception {
+        // Two steps disagree: the way over Q2 is more special (1 link on Q2, 3 on Q8) but takes a nearby.
+        places("Q2", "Q8");
+        suggested("Q3", "Q9");
+        near("Q1", "Q2");
+        link("Q2", "Q3");
+        link("Q1", "Q8");
+        link("Q8", "Q9");
+        widen("Q8", 1);
+
+        assertThat(trails()).containsExactly("Q8 Q9", "Q2 Q3");
+    }
+
+    @Test
+    void specialComesBeforeShorter() throws Exception {
+        // Two steps disagree: the way over Q2 is shorter but less special (3 links on Q2, 2 on Q4 and Q5).
+        places("Q2", "Q4", "Q5");
+        suggested("Q3", "Q6");
+        link("Q1", "Q2");
+        link("Q2", "Q3");
+        widen("Q2", 1);
+        link("Q1", "Q4");
+        link("Q4", "Q5");
+        link("Q5", "Q6");
+
+        assertThat(trails()).containsExactly("Q4 Q5 Q6", "Q2 Q3");
+    }
+
+    @Test
     void specialWayFirst() throws Exception {
         // The two differ only in the widest item on the way: 4 links via Q3, 3 via Q5 and Q6. The narrowest item and
         // the sum would both choose Q2 first, as would the QIDs.
@@ -208,18 +237,18 @@ class TrailsIT extends ApiTestBase {
 
     @Test
     void nearbyDoesNotMakeAWayLessSpecial() throws Exception {
-        // Q2 has 2 links and many places around it, Q4 has 3 links.
+        // Q4 has 2 links and places around it in both directions, Q2 has 3 links. The QIDs favor Q2.
         places("Q2", "Q4", "Q50", "Q51");
         suggested("Q3", "Q5");
-        link("Q1", "Q2");
-        link("Q2", "Q3");
-        near("Q2", "Q50");
-        near("Q51", "Q2");
         link("Q1", "Q4");
         link("Q4", "Q5");
-        widen("Q4", 1);
+        near("Q4", "Q50");
+        near("Q51", "Q4");
+        link("Q1", "Q2");
+        link("Q2", "Q3");
+        widen("Q2", 1);
 
-        assertThat(trails()).containsExactly("Q2 Q3", "Q4 Q5");
+        assertThat(trails()).containsExactly("Q4 Q5", "Q2 Q3");
     }
 
     @Test

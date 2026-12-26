@@ -111,6 +111,8 @@ class EdgesIT extends ApiTestBase {
         graph.edge("Q1", "Q2", "genre", "P136", null);
         graph.edge("Q1", "Q4", "genre", "P136", null);
         graph.edge("Q1", "Q3", "genre", "P136", null);
+        // Without this the order below would prove nothing: the database must not compare by code point on its own.
+        assertThat(jdbc.sql("select 'apple' < 'Zebra'").query(Boolean.class).single()).isTrue();
 
         page("Q1").andExpect(jsonPath("$.connected[*].item.qid").value(contains("Q3", "Q4", "Q2")));
     }
