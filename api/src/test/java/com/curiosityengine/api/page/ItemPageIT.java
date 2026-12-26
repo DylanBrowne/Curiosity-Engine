@@ -58,6 +58,9 @@ class ItemPageIT extends ApiTestBase {
         graph.osmFeature("n1", "https://hall.example/");
         graph.osmLink("Q1", "n1", true, true);
         graph.osmExtract("test", Instant.parse("2026-12-01T20:00:00Z"));
+        graph.edge("Q1", "Q2", "recorded_here", null, null);
+        graph.place("Q3", "A house", 47.601, -122.3);
+        graph.edge("Q1", "Q3", "nearby", null, 111.0);
 
         mvc.perform(get("/api/v1/items/Q1"))
                 .andExpect(status().isOk())
@@ -178,6 +181,38 @@ class ItemPageIT extends ApiTestBase {
                               "licenseUrl": "https://www.openstreetmap.org/copyright"
                             }
                           },
+                          "connected": [
+                            {
+                              "relation": "recorded_here",
+                              "direction": "out",
+                              "item": {
+                                "qid": "Q2",
+                                "kind": "topic",
+                                "label": "An artist",
+                                "description": null,
+                                "hasContent": false
+                              },
+                              "source": {
+                                "name": "MusicBrainz",
+                                "url": "https://musicbrainz.org/place/Q1",
+                                "license": "CC0-1.0",
+                                "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+                              }
+                            }
+                          ],
+                          "connectedTotal": 1,
+                          "nearby": [
+                            {
+                              "item": {
+                                "qid": "Q3",
+                                "kind": "place",
+                                "label": "A house",
+                                "description": null,
+                                "hasContent": false
+                              },
+                              "distanceMeters": 111
+                            }
+                          ],
                           "source": {
                             "name": "Wikidata",
                             "url": "https://www.wikidata.org/wiki/Q1",
@@ -207,6 +242,9 @@ class ItemPageIT extends ApiTestBase {
                           "books": [],
                           "location": {"lat": 47.6, "lon": -122.3},
                           "visit": null,
+                          "connected": [],
+                          "connectedTotal": 0,
+                          "nearby": [],
                           "source": {
                             "name": "Wikidata",
                             "url": "https://www.wikidata.org/wiki/Q1",
@@ -225,7 +263,7 @@ class ItemPageIT extends ApiTestBase {
 
         assertThat(JsonMapper.shared().readTree(body).propertyNames()).containsExactly("qid", "kind", "label",
                 "description", "hook", "summary", "image", "music", "books", "location", "visit",
-                "source");
+                "connected", "connectedTotal", "nearby", "source");
     }
 
     @Test

@@ -18,5 +18,8 @@ public record Page(
         List<Book> books,
         Location location,
         Visit visit,
+        List<Link> connected,
+        int connectedTotal,
+        List<Neighbor> nearby,
         Source source) {
 }

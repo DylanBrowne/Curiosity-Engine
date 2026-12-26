@@ -12,15 +12,19 @@ public class PageService {
 
     private final VisitRepository visits;
 
-    PageService(ContentRepository content, VisitRepository visits) {
+    private final EdgeRepository edges;
+
+    PageService(ContentRepository content, VisitRepository visits, EdgeRepository edges) {
         this.content = content;
         this.visits = visits;
+        this.edges = edges;
     }
 
     /** @throws ItemNotFoundException if the graph has no item with this ID */
     @ReadsOneGraph
     public Page page(String qid) {
         ContentRepository.Item item = content.item(qid).orElseThrow(ItemNotFoundException::new);
+        EdgeRepository.Connected connected = edges.connected(qid);
         return new Page(
                 item.qid(),
                 item.kind(),
@@ -33,6 +37,9 @@ public class PageService {
                 content.books(qid),
                 item.location(),
                 visits.visit(qid).orElse(null),
+                connected.links(),
+                connected.total(),
+                edges.nearby(qid),
                 item.source());
     }
 }

@@ -34,7 +34,8 @@ class LicenseBoundaryIT extends ApiTestBase {
             "/image",
             "/visit",
             "/music/*",
-            "/books/*");
+            "/books/*",
+            "/connected/*");
 
     @BeforeEach
     void fullPage() {
@@ -47,6 +48,13 @@ class LicenseBoundaryIT extends ApiTestBase {
         graph.book("OL1W", "A book");
         graph.bookLink("Q1", "OL1W", "about_place", 1);
         markedFeature("Q1", "n1");
+        // The items a page names are places with OpenStreetMap features of their own.
+        graph.place("Q2", "A wing", 47.6, -122.3);
+        graph.edge("Q2", "Q1", "part_of", "P361", null);
+        markedFeature("Q2", "n2");
+        graph.place("Q3", "A house", 47.601, -122.3);
+        graph.edge("Q1", "Q3", "nearby", null, 111.0);
+        markedFeature("Q3", "n3");
         graph.osmExtract(MARKER + "-region", Instant.parse("2026-12-01T20:00:00Z"));
         graph.osmExtractUrl(MARKER + "-region", "https://" + MARKER + "-extract.example/");
     }
@@ -64,7 +72,17 @@ class LicenseBoundaryIT extends ApiTestBase {
                 "/visit/address/city",
                 "/visit/address/state",
                 "/visit/address/postcode",
-                "/visit/website");
+                "/visit/website",
+                "/visit/source/url");
+    }
+
+    @Test
+    void theLinkedItemsAreOnThePage() throws Exception {
+        JsonNode page = page();
+
+        // Else their OpenStreetMap data could not leak, whatever the code did.
+        assertThat(page.at("/connected/0/item/qid").asString()).isEqualTo("Q2");
+        assertThat(page.at("/nearby/0/item/qid").asString()).isEqualTo("Q3");
     }
 
     @Test
@@ -92,6 +110,7 @@ class LicenseBoundaryIT extends ApiTestBase {
                 "addr_city", "addr_state", "addr_postcode"}) {
             graph.osmValue(featureId, column, MARKER + "-" + column);
         }
+        graph.osmValue(featureId, "osm_url", "https://www.openstreetmap.org/" + MARKER);
         graph.osmLink(qid, featureId, true, true);
     }
 
