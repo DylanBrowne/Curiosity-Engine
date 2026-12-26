@@ -1,11 +1,16 @@
 # ADR 0008: The API is a program of its own that can only read
 
-- Status: Proposed, for Dylan to review
+- Status: Accepted by Dylan, 2026-12-26
 - Date: 2026-12-25
 - Spec: `docs/superpowers/specs/2026-12-24-m4-api-design.md`, sections 1 to 6 and 9
 - Plan: `docs/superpowers/plans/2026-12-25-m4b-api.md`. Numbers without another source are from there.
 
 What the API may suggest and show is decided by the pipeline, see [ADR 0009](0009-pipeline-decides-what-is-shown.md).
+
+*Note, 2026-12-26.* The pipeline is no superuser any more and has no default password, see
+[ADR 0010](0010-database-users.md). What this record says about its user describes the time before. In a new database
+`docker/postgres/roles.sql` makes `curiosity_api` too, and V35 only gives it its tables. The list of what hosting still
+needs is up to date.
 
 ## Decision
 
@@ -70,6 +75,7 @@ The API is different: it runs all the time and answers whoever asks.
 - **Large objects are closed too.** Postgres lets every user store large objects, which are data outside all tables.
   The first version of V35 missed that, and its review found it by trying. V35 now takes the three functions that
   create one (`lo_creat`, `lo_create`, `lo_from_bytea`) away from everybody, and the right to make temporary tables too.
+  Only a superuser can do the first, so since ADR 0010 `docker/postgres/roles.sql` does both before the migrations.
 - **One request reads one state of the graph.** A build can replace the graph while a page is being read. So all queries
   of a request run in one `REPEATABLE READ` transaction (`@ReadsOneGraph`), and a page never mixes two builds. Neither
   side waits for the other, because the build deletes rows and does not truncate tables (ADR 0002).
@@ -156,27 +162,17 @@ What happens when connections are short:
 
 ### What hosting still needs
 
-**Before anybody else can reach the API,** these things from the lists below must be done: the pipeline's password
-and user, with the two locks that an administrator then has to close, the limit on connections, the rate limits, and the
-allowed origins.
+**Before anybody else can reach the API,** these things from the lists below must be done: the limit on connections, the
+rate limits, and the allowed origins. The pipeline's password and user are done
+([ADR 0010](0010-database-users.md)).
 
 **The database**
 
-- A new password for the pipeline's user, first of all. The default one is public, and it stays in the Git history even
-  after it is deleted from the files. So a new password is what counts. After that, no file has a default one.
-- A user for the pipeline that is no superuser. Postgres does not let the first superuser of a server give that up, so
-  this is a new user that takes over the tables. An administrator creates the PostGIS extension and the role
-  `curiosity_api` before the first migration. Tried in a throwaway database: such a user can run all migrations, if the
-  order of the next points is kept.
+- An administrator who runs `docker/postgres/roles.sql` before the first migration. It makes both users, installs PostGIS
+  and closes the two locks of V35.
 - A database that cannot be reached from the internet, and encrypted connections to it.
 - A limit on the connections of `curiosity_api`, from the budget above.
-- An administrator for two locks of V35. Only the owner of the database or a superuser can take the right to make
-  temporary tables away from everybody, and only a superuser the large object functions. For a pipeline user that is
-  neither, Postgres prints a warning and goes on: nothing fails, and both locks stay open. If it owns the database, only
-  the functions stay open. Both were tried in a throwaway database. So the administrator runs the two `revoke`
-  statements of V35, and then checks that all four answers are `false`. This comes **after** the migrations. If the
-  functions are closed before, V35 fails with `permission denied for function lo_creat`, because the pipeline's user
-  then has no right to them at all:
+- A check that the two locks are closed. All four answers must be `false`:
 
   ```sql
   select has_database_privilege('curiosity_api', current_database(), 'temporary'),
@@ -185,12 +181,10 @@ allowed origins.
          has_function_privilege('curiosity_api', 'lo_from_bytea(oid, bytea)', 'execute');
   ```
 
-  A host that gives nobody a superuser may leave the functions open. Then somebody has to decide whether that is
-  acceptable.
-- A dump moved to another server does not bring the user along. `pg_dump` writes no roles, and Flyway counts V35 as
-  done, so nothing makes the role again. The revoke on temporary tables is not in the dump either. So the role is made
-  first, with the `create role` of V35, because the dump's `GRANT` lines need it, and that revoke is run again after the
-  load. This was tried in a throwaway database.
+  Only a superuser can close the large object functions. A host that gives nobody one may leave them open. Then somebody
+  has to decide whether that is acceptable.
+- A dump moved to another server does not bring the users along, because `pg_dump` writes no roles. So `roles.sql` runs
+  first, because the dump's `GRANT` and `OWNER` lines need the users. Tried in a throwaway database.
 - Two things V35 does not stop: the role may still connect to other databases on the same server, and it can change its
   own password.
 

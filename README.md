@@ -61,10 +61,95 @@ OpenStreetMap data is © OpenStreetMap contributors, available under the
 ## Getting started
 
 ```bash
-cp .env.example .env        # optional; defaults match the app's local defaults
-docker compose up -d        # local Postgres+PostGIS on port 5432 (re-run after pulling: the image changed in M2, the port setting in M4)
+docker compose up -d        # local Postgres+PostGIS on port 5432, for this computer only
 ./gradlew build             # compiles and runs all tests (tests start their own Postgres)
 ```
+
+**Set two passwords once.** A new database has a user for each program, and they have no password yet, so nobody can log
+in as one. Open `psql`:
+
+```bash
+docker compose exec postgres psql -U curiosity -d curiosity
+```
+
+Then type these two lines. Each asks for a new password and keeps it out of the history:
+
+```
+\password curiosity_pipeline
+\password curiosity_api
+```
+
+| Database user | Who uses it | What it may do |
+|---|---|---|
+| `curiosity_pipeline` | The pipeline | Owns the tables. No superuser |
+| `curiosity_api` | The API | Read 13 tables of `curated` |
+| `curiosity` | You, as the administrator | Everything, but only inside the container, as above. No password is needed there, and nobody knows one |
+
+Why it is like this: [ADR 0010](docs/adr/0010-database-users.md). If your database is from before 2026-12-26, see
+[An existing database](#an-existing-database) first.
+
+**Give a program its password** in the terminal where you start it. It is not shown and not stored:
+
+```bash
+read -rsp "Pipeline password: " CURIOSITY_DB_PASSWORD && export CURIOSITY_DB_PASSWORD
+```
+
+In PowerShell:
+
+```powershell
+$env:CURIOSITY_DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host "Pipeline password" -AsSecureString)).Password
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CURIOSITY_DB_PASSWORD` | none | The password of the pipeline's user. Without it the pipeline does not start, and says so. |
+| `CURIOSITY_DB_USER` | `curiosity_pipeline` | The pipeline's user. |
+| `CURIOSITY_DB_URL` | `jdbc:postgresql://localhost:5432/curiosity` | The database, for the pipeline and the API. |
+
+The API has variables of its own, see [The API](#the-api).
+
+### An existing database
+
+Until 2026-12-26 the pipeline worked as the superuser `curiosity`, with a default password that is public. This moves the
+tables to `curiosity_pipeline` and ends that password. No job and no API may run meanwhile.
+
+1. Make a backup. `pg_dump` writes the file inside the container, because `>` in PowerShell would change its bytes. It
+   leaves out the schema `topology`, which the image puts into every new database and which would stop the loading:
+
+   ```bash
+   docker compose exec postgres pg_dump -U curiosity -d curiosity -N topology -Fc -f curiosity.dump
+   docker compose cp postgres:curiosity.dump ../curiosity.dump
+   ```
+
+2. Take over the new settings. The container is made anew, and the data stays in its volume:
+
+   ```bash
+   docker compose up -d
+   ```
+
+3. Run the script that makes the users. It is one transaction, so if it fails, nothing has changed. It must end with
+   `COMMIT`:
+
+   ```bash
+   docker compose exec postgres psql -U curiosity -d curiosity -v ON_ERROR_STOP=1 -f docker-entrypoint-initdb.d/20-roles.sql
+   ```
+
+4. Set the password of `curiosity_pipeline`, as above. The one of `curiosity_api` stays, if it has one.
+5. Run `build-graph` with the new password (below). If that works, end the old password:
+
+   ```bash
+   docker compose exec postgres psql -U curiosity -d curiosity -c "alter role curiosity password null"
+   ```
+
+**Load a backup** into a new, empty database, before the first job:
+
+```bash
+docker compose cp ../curiosity.dump postgres:curiosity.dump
+docker compose exec postgres pg_restore -U curiosity -d curiosity --single-transaction --exit-on-error curiosity.dump
+```
+
+A backup holds no users and no passwords, so set the two passwords again. If it is from before step 3, run step 3
+afterwards.
 
 ## Modules
 
@@ -83,6 +168,7 @@ MusicBrainz and Open Library.
 # Spring maps curiosity.http.user-agent to this variable (dashes dropped)
 export CURIOSITY_HTTP_USERAGENT="CuriosityEngine/0.1 (https://github.com/<you>/curiosity-engine; <contact>)"
 docker compose up -d
+read -rsp "Pipeline password: " CURIOSITY_DB_PASSWORD && export CURIOSITY_DB_PASSWORD   # it is not shown
 ./gradlew :pipeline:bootRun --args="ingest --region=puget-sound"
 ./gradlew :pipeline:bootRun --args="enrich-music --region=puget-sound"   # --accept-drop works here too
 ./gradlew :pipeline:bootRun --args="enrich-books --region=puget-sound"   # --accept-drop works here too
@@ -559,10 +645,9 @@ this computer only. Why it is built like this: [ADR 0008](docs/adr/0008-separate
 
 **Set it up once:**
 
-1. If your database is from before the API, run `docker compose up -d` again while no job is running. The database then
-   listens on this computer only. The data stays in its volume.
-2. Run `build-graph`. It contacts nobody. Any job applies the migration that makes the user, but only `build-graph`
-   fills the list of exceptions, which the API needs:
+1. Set the password of `curiosity_api`, if it has none yet ([Getting started](#getting-started)).
+2. Run `build-graph`. It contacts nobody. Any job applies the migrations, but only `build-graph` fills the list of
+   exceptions, which the API needs:
 
    ```bash
    ./gradlew :pipeline:bootRun --args="build-graph"
@@ -573,18 +658,6 @@ this computer only. Why it is built like this: [ADR 0008](docs/adr/0008-separate
    `graph NOT promoted, blocked by: …` or `Run <number> failed`, the old graph stays: remove the cause (the failed
    checks are in `ops.quality_check_result`) and run it again. Only `failed (graph was promoted)` means that the new
    graph is there all the same.
-
-3. Give the user a password. It has none at first, so nobody can log in with one. Open `psql`:
-
-   ```bash
-   docker compose exec postgres psql -U curiosity -d curiosity
-   ```
-
-   Then type this. It asks for the password and keeps it out of the history:
-
-   ```
-   \password curiosity_api
-   ```
 
 **Start it:**
 
@@ -605,10 +678,8 @@ It is ready when the log says `Started ApiApplication`. Gradle then stays below 
 | Variable | Default | Meaning |
 |---|---|---|
 | `CURIOSITY_API_DB_PASSWORD` | none | The password of the database user. Without it the program does not start, and says so. |
-| `CURIOSITY_API_DB_USER` | `curiosity_api` | The database user. Never use the pipeline's: it may change everything. |
+| `CURIOSITY_API_DB_USER` | `curiosity_api` | The database user. Never use the pipeline's: it may change every table. |
 | `CURIOSITY_DB_URL` | `jdbc:postgresql://localhost:5432/curiosity` | The database, as for the pipeline. |
-
-The API does not read `.env`.
 
 **Ask it.** <http://127.0.0.1:8080/swagger-ui.html> describes both requests and every field, and can send them. The same
 as a file: <http://127.0.0.1:8080/v3/api-docs>. Or without a browser:
@@ -803,7 +874,19 @@ M4 live run, part B, the API (2026-12-25, same extract):
   pictures under "Public domain" or "Attribution" have no address for the license text.
 - **Neighbors at 0 m:** 304 links join places less than half a meter apart, most of them with the very same coordinates.
 
-Inspect the results:
+M4, the database users (2026-12-26, same extract):
+
+- **Takeover:** the backup restored with the same row counts in all 45 tables (53 MB). The script moved the tables to
+  `curiosity_pipeline`, and the counts stayed the same. The old public password is refused for every user.
+- **`build-graph` as `curiosity_pipeline`:** promoted, 1,698 suggestions. That is two fewer: the Navy supply ships USNS
+  Rainier and USNS Bridge are new on the list of exceptions. All 96 match an item.
+
+Inspect the results as the pipeline's user, so that no query runs with an administrator's rights. Inside the container it
+needs no password either:
+
+```bash
+docker compose exec postgres psql -U curiosity_pipeline -d curiosity
+```
 
 ```sql
 -- latest runs

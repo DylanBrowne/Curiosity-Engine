@@ -3,7 +3,7 @@ spring:
     name: curiosity-api
   datasource:
     url: ${CURIOSITY_DB_URL:jdbc:postgresql://localhost:5432/curiosity}
-    # The user that V35 makes, which can only read. Never the pipeline's user.
+    # The user that docker/postgres/roles.sql makes and that can only read (V35). Never the pipeline's user.
     username: ${CURIOSITY_API_DB_USER:curiosity_api}
     # No default. The program does not start without it.
     password: ${CURIOSITY_API_DB_PASSWORD}

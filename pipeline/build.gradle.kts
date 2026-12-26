@@ -18,10 +18,14 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// The tests make the database users with the same script as docker-compose.yml.
+tasks.processTestResources {
+    from(rootDir.resolve("docker/postgres/roles.sql"))
 }
 
 tasks.test {

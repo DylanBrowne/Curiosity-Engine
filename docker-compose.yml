@@ -3,16 +3,23 @@ services:
   postgres:
     image: postgis/postgis:17-3.7-alpine
     environment:
-      POSTGRES_DB: ${CURIOSITY_DB_NAME:-curiosity}
-      POSTGRES_USER: ${CURIOSITY_DB_USER:-curiosity}
-      POSTGRES_PASSWORD: ${CURIOSITY_DB_PASSWORD:-curiosity}
+      POSTGRES_DB: curiosity
+      # The administrator, a superuser. No program uses it; they have users of their own (ADR 0010).
+      POSTGRES_USER: curiosity
+      # The image wants a password for the administrator of a new database. This is a random one that nobody sees, and
+      # nobody needs it: inside the container Postgres asks for none.
+      #   docker compose exec postgres psql -U curiosity -d curiosity
+      POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
     ports:
-      # This computer only. The superuser has a default password that is public, so no network may reach the port.
+      # This computer only. No network needs to reach the database.
       - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      # Makes the users of the programs. A new database runs it by itself, after the image's own 10_postgis.sh. An existing
+      # one never does: there it is run once by hand (README).
+      - ./docker/postgres/roles.sql:/docker-entrypoint-initdb.d/20-roles.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${CURIOSITY_DB_USER:-curiosity}"]
+      test: ["CMD-SHELL", "pg_isready -U curiosity"]
       interval: 5s
       retries: 10
 

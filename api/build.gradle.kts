@@ -24,9 +24,10 @@ dependencies {
 }
 
 // The pipeline owns the schema, so the tests run its migrations. Only that folder: the pipeline's resources also hold
-// an application.yml.
+// an application.yml. The database users come from the same script as in docker-compose.yml.
 tasks.processTestResources {
     from(rootDir.resolve("pipeline/src/main/resources/db/migration")) {
         into("db/migration")
     }
+    from(rootDir.resolve("docker/postgres/roles.sql"))
 }
