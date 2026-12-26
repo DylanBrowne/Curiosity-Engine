@@ -65,7 +65,7 @@ class VisitIT extends ApiTestBase {
     void sideFeatureIsNotShown() throws Exception {
         graph.osmFeature("n1", "https://hall.example/");
         graph.osmLink("Q1", "n1", true, false);
-        graph.osmFeature("w2", "https://neighbour.example/");
+        graph.osmFeature("w2", "https://neighbor.example/");
         graph.osmLink("Q1", "w2", false, false);
 
         assertThat(visit().isNull()).isTrue();

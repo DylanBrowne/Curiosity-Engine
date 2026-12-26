@@ -34,10 +34,10 @@ class SuggestionController {
             @RequestParam(required = false) Double lat,
             @Parameter(description = "Your longitude, -180 to 180. Only together with `lat`.", example = "-122.335")
             @RequestParam(required = false) Double lon,
-            @Parameter(description = "At least this many kilometres away in a straight line, not negative. "
+            @Parameter(description = "At least this many kilometers away in a straight line, not negative. "
                     + "Needs a position.")
             @RequestParam(required = false) Double minKm,
-            @Parameter(description = "At most this many kilometres away in a straight line, not below `minKm`. "
+            @Parameter(description = "At most this many kilometers away in a straight line, not below `minKm`. "
                     + "Needs a position.")
             @RequestParam(required = false) Double maxKm) {
         Range range = new Range(lat, lon, minKm, maxKm);

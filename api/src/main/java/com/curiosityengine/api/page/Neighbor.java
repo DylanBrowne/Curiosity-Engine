@@ -9,6 +9,6 @@ record Neighbor(
         @Schema(requiredMode = REQUIRED, description = "The place close by.")
         SmallItem item,
         @Schema(requiredMode = REQUIRED, description = "The straight-line distance from the place of this page in "
-                + "metres, not the way by road.")
+                + "meters, not the way by road.")
         int distanceMeters) {
 }

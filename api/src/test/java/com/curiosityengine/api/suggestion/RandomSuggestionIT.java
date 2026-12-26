@@ -76,7 +76,7 @@ class RandomSuggestionIT extends ApiTestBase {
 
     /** 0.1 degree of longitude is about 7.5 km here, and 0.1 degree of latitude about 11.1 km. */
     @Test
-    void distanceIsInKilometresWithOneDecimal() throws Exception {
+    void distanceIsInKilometersWithOneDecimal() throws Exception {
         suggested("Q1", 47.6, -122.2);
 
         assertThat(ok(HERE).get("distanceKm").asDouble()).isEqualTo(7.5);

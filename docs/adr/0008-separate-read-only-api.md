@@ -103,10 +103,14 @@ The API is different: it runs all the time and answers whoever asks.
 ## Consequences
 
 - **A migration can break the API.** If a table is not granted, the API answers 503. After a migration that changes a
-  column the API reads, the API needs a restart: a kept connection still has the old query plan, and Postgres refuses it
-  ("cached plan must not change result type"). An ordinary build needs no restart, because it replaces rows only.
+  column the API reads, a kept connection still has the old query plan, and Postgres refuses it ("cached plan must not
+  change result type"). Each such connection fails once with a 503, then it is replaced; a restart avoids that. Tried
+  with 10 connections in use and one column type changed: 10 answers were 503, then none. An ordinary build needs no
+  restart, because it replaces rows only.
 - **The pipeline comes first.** `build-graph` must have run once with V34 and V35: V35 makes the user, and only the
-  build fills the list of exceptions, which no trail may lead through.
+  build fills the list of exceptions, which no trail may lead through. Until the first such build is promoted, the list
+  is empty: a build that is blocked or fails leaves the old graph, and the API runs on it and says nothing. So the setup
+  goes on only once a build says that the graph was promoted (README).
 - **When to look again:** if the live run shows slow pages (the spec wants 95 of 100 within 50 ms), stored pages; if
   there are many more suggested places, the index.
 - **This covers reading only.** Accounts and collections (M6) must write, and that needs a decision of its own.
@@ -121,10 +125,10 @@ The API is different: it runs all the time and answers whoever asks.
 - A database that cannot be reached from the internet, and encrypted connections to it.
 - A limit on the connections of `curiosity_api`.
 - An administrator for two locks of V35. Only the owner of the database or a superuser can take the right to make
-  temporary tables away from everybody, and only a superuser the large object functions, unless somebody was given the
-  right to pass these on. For the pipeline user of the first point, Postgres prints a warning and goes on: nothing
-  fails, and both locks stay open. This was tried in a throwaway database. So the administrator runs the two `revoke`
-  statements of V35, and then checks that all four answers are `false`:
+  temporary tables away from everybody, and only a superuser the large object functions. For the pipeline user of the
+  first point, Postgres prints a warning and goes on: nothing fails, and both locks stay open. This was tried in a
+  throwaway database. So the administrator runs the two `revoke` statements of V35, and then checks that all four
+  answers are `false`:
 
   ```sql
   select has_database_privilege('curiosity_api', current_database(), 'temporary'),
@@ -135,6 +139,10 @@ The API is different: it runs all the time and answers whoever asks.
 
   A host that gives nobody a superuser may leave the functions open. Then somebody has to decide whether that is
   acceptable.
+- A dump moved to another server does not bring the user along. `pg_dump` writes no roles, and Flyway counts V35 as
+  done, so nothing makes the role again. The revoke on temporary tables is not in the dump either. So the role is made
+  first, with the `create role` of V35, because the dump's `GRANT` lines need it, and that revoke is run again after the
+  load. This was tried in a throwaway database.
 - Two things V35 does not stop: the role may still connect to other databases on the same server, and it can change its
   own password.
 

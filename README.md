@@ -484,10 +484,10 @@ This exports all of it, for anyone who asks for the data:
 
 ```bash
 docker compose exec -T postgres pg_dump -U curiosity -d curiosity --table='*.osm_*' \
-    --section=pre-data --section=data --no-owner > osm-tables.sql
+    --section=pre-data --section=data --no-owner --no-privileges > osm-tables.sql
 ```
 
-It holds the tables and their rows, without indexes and foreign keys. To load it, the recipient needs a
+It holds the tables and their rows, without indexes, foreign keys and rights. To load it, the recipient needs a
 PostGIS database with these schemas:
 
 ```sql
@@ -567,6 +567,12 @@ this computer only. Why it is built like this: [ADR 0008](docs/adr/0008-separate
    ```bash
    ./gradlew :pipeline:bootRun --args="build-graph"
    ```
+
+   **Go on only if the run logs `Run <number>: graph promoted`.** Before the first such build the list of exceptions is
+   empty, so nothing keeps a trail from leading through a private home, and the API would not say so. If the run logs
+   `graph NOT promoted, blocked by: …` or `Run <number> failed`, the old graph stays: remove the cause (the failed
+   checks are in `ops.quality_check_result`) and run it again. Only `failed (graph was promoted)` means that the new
+   graph is there all the same.
 
 3. Give the user a password. It has none at first, so nobody can log in with one. Open `psql`:
 
@@ -650,8 +656,9 @@ no logger to `debug` or `trace` where others use the API,** also not with `debug
 of a query then go to the log, position included.
 
 **When to restart it.** Not after an ordinary `build-graph`: that replaces rows in one transaction, and the next request
-reads the new graph. But restart it after a migration that changes a column the API reads. A kept connection still has
-the old query plan, and Postgres refuses it (`cached plan must not change result type`).
+reads the new graph. A migration that changes a column the API reads does not require one either, but a restart avoids
+some errors then: a kept connection still has the old query plan, and Postgres refuses it
+(`cached plan must not change result type`). Each such connection fails once with a 503, then it is replaced.
 
 **OpenStreetMap.** The part `visit` (address, website, wheelchair access) is
 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL, and nothing from OpenStreetMap

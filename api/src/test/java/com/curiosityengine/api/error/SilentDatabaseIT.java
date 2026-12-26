@@ -47,7 +47,7 @@ class SilentDatabaseIT extends ApiTestBase {
                 ask(readers, answers, IN_FLIGHT);
                 waitUntilTheyAllWait();
                 whileDatabaseIsSilent(() -> {
-                    // These come afterwards.
+                    // These come afterward.
                     ask(readers, answers, IN_FLIGHT);
                     long end = System.nanoTime() + LIMIT.toNanos();
                     for (Future<Integer> answer : answers) {

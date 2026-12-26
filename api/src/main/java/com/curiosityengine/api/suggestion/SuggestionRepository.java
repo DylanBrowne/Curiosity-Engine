@@ -7,7 +7,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * The places that may be suggested. Distances are straight lines, in kilometres, and are measured to every one of them:
+ * The places that may be suggested. Distances are straight lines, in kilometers, and are measured to every one of them:
  * with this few, that is faster than the position index.
  */
 @Repository

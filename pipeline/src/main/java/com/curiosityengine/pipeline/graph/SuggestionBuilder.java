@@ -24,7 +24,6 @@ class SuggestionBuilder {
 
     private final JdbcClient jdbc;
     private final SuggestionRules rules;
-
     private final Set<String> never;
 
     SuggestionBuilder(JdbcClient jdbc, SuggestionRules rules, SuggestionProperties props) {
