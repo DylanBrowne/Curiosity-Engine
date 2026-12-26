@@ -179,7 +179,7 @@ public final class GraphFixture {
                 .update();
     }
 
-    /** {@code kind} is {@code music} or {@code history}; the license follows from it. */
+    /** {@code kind} is {@code music}, {@code history} or {@code written}; the license follows from it. */
     public void placeHook(String qid, String kind, String text) {
         jdbc.sql("""
                         insert into curated.place_hook (qid, kind, text, source_url, license)
@@ -207,7 +207,14 @@ public final class GraphFixture {
     }
 
     public void suggestion(String qid) {
-        jdbc.sql("insert into curated.suggestion (qid) values (:qid)").param("qid", qid).update();
+        suggestion(qid, false);
+    }
+
+    public void suggestion(String qid, boolean hasHook) {
+        jdbc.sql("insert into curated.suggestion (qid, has_hook) values (:qid, :hasHook)")
+                .param("qid", qid)
+                .param("hasHook", hasHook)
+                .update();
     }
 
     public void suggestionException(String qid) {

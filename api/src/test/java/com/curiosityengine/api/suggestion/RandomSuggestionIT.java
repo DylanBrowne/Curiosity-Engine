@@ -98,9 +98,44 @@ class RandomSuggestionIT extends ApiTestBase {
         assertThat(near).containsExactly("Q2");
     }
 
+    /** A hook is a reason to go. Fails by chance less than once in a million runs. */
+    @Test
+    void placesWithAHookComeFirstAndAreEquallyLikely() {
+        suggested("Q1", 47.6, -122.3);
+        graph.place("Q2", "With a hook", 47.7, -122.3);
+        graph.suggestion("Q2", true);
+        graph.place("Q3", "With a hook, far away", 48.6, -122.3);
+        graph.suggestion("Q3", true);
+        for (Range range : new Range[] {new Range(null, null, null, null), new Range(47.6, -122.3, null, null)}) {
+            Map<String, Integer> picks = new HashMap<>();
+
+            for (int i = 0; i < 200; i++) {
+                picks.merge(suggestions.random(range).orElseThrow().qid(), 1, Integer::sum);
+            }
+
+            assertThat(picks).containsOnlyKeys("Q2", "Q3");
+            assertThat(picks.values()).allSatisfy(count -> assertThat(count).isGreaterThanOrEqualTo(60));
+        }
+    }
+
+    @Test
+    void withoutAHookInTheRangeAnyPlaceComes() {
+        suggested("Q1", 47.6, -122.3);
+        suggested("Q2", 47.7, -122.3);
+        graph.place("Q3", "With a hook, but too far away", 48.6, -122.3);
+        graph.suggestion("Q3", true);
+        Set<String> picks = new HashSet<>();
+
+        for (int i = 0; i < 40; i++) {
+            picks.add(suggestions.random(new Range(47.6, -122.3, null, 20.0)).orElseThrow().qid());
+        }
+
+        assertThat(picks).containsExactlyInAnyOrder("Q1", "Q2");
+    }
+
     /** Fails by chance less than once in a million runs. */
     @Test
-    void everyPlaceIsEquallyLikely() {
+    void placesWithoutAHookAreEquallyLikely() {
         suggested("Q1", 47.6, -122.3);
         suggested("Q2", 47.7, -122.3);
         suggested("Q3", 48.6, -122.3);

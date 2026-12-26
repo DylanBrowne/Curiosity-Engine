@@ -26,7 +26,7 @@ checks each one against the current summary and publishes it only if it passes. 
 
 The spec has this comparison in full. Written in advance won over a job that asks the paid API, because it costs nothing
 extra, every hook can be read and corrected in a pull request, and every build gives the same result. The cost: a new place
-has no hook until somebody writes one. The build counts these places.
+has no hook until somebody writes one. The build names these places.
 
 ### Who writes and who checks
 
@@ -49,6 +49,8 @@ The model is the one from the trial. Another one would need another trial.
 - **The build checks what a program can check.** The words a hook rests on must be in the summary, word for word, and so
   must every number and every name in it. A hook that fails is left out and counted. So an edit of the article removes a
   hook only if it touches those words.
+- **The build names what is missing.** A suggested place with a summary, without a hook and without a line in the file is a
+  place nobody has read yet. The check `written_hooks` warns and names it. It never blocks, because the graph itself is fine.
 - **It cannot check the sense.** A true number in a wrong claim passes, and so does an invented name at the start of a
   sentence. For that there are the second reader and Dylan's sample.
 - **In doubt there is no hook.** The file then holds the reason, so nobody reads that place twice.
@@ -59,7 +61,7 @@ The model is the one from the trial. Another one would need another trial.
 
 ## Consequences
 
-- **After an `ingest` that brings new places,** someone writes hooks for those the build reports. The README has the query.
+- **After an `ingest` that brings new places,** someone writes hooks for those the build names (README, "Written hooks").
 - **`has_hook` is a column of `curated.suggestion`,** filled by the build. How a place is picked stays one line in the API
   (ADR 0008).
 - **The job `pick-stories`, its tables and the Claude API library have no use any more.** They are removed in a change of

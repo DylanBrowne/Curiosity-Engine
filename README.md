@@ -22,8 +22,8 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
   attribution stored per record. Only allow-listed image licenses are kept.
 - An `enrich-music` job adds up to three music moments to a place from MusicBrainz, such as a session or
   a release recorded there. `build-graph` links the place to their artists.
-- `build-graph` also decides which places are worth suggesting (`curated.suggestion`) and gives some of them
-  one sentence to show first, their main hook.
+- `build-graph` also decides which places are worth suggesting (`curated.suggestion`) and gives about half of them
+  one or two sentences to show first, their main hook. Most hooks were written by AI from the place's Wikipedia summary.
 - An `enrich-books` job adds a few books from Open Library: books about a town or county, and books by the
   people that places link to.
 - A `pick-stories` job lets a language model, Claude Haiku, pick the one sentence of a place's Wikipedia summary that
@@ -625,11 +625,38 @@ ID would come back without anyone knowing.
 - a release or session by an artist whose item has an English Wikipedia article. The artist with the most
   sitelinks wins, then the moment ranked first. Events are no hooks.
 - else the place's history sentence, if it has one (none is published now).
+- else the written hook, if there is one (see [below](#written-hooks)).
 
 If the record names the exact day, the hook reads "<artist> played here on 4 October 1992.", and for a
 release it adds that you can still hear the show on it. The moment's own sentence stays if there is no exact
 day, at a recording studio or radio station (`curiosity.graph.studio-types`), and for a release that was only
 partly recorded there.
+
+#### Written hooks
+
+Most hooks were written by an AI, Claude Opus 5.6, from the place's stored Wikipedia summary and nothing else. They are
+lines of a file, [`written-hooks.tsv`](pipeline/src/main/resources/hooks/written-hooks.tsv), so no job asks a language
+model. The rule for them is [`docs/m4/hook-rule.md`](docs/m4/hook-rule.md), and the reasons are in
+[ADR 0011](docs/adr/0011-written-hooks.md).
+
+Each line is one place: the hook, the exact words of the summary it rests on, and the revision of the article, or the reason
+why there is no hook. `https://en.wikipedia.org/w/index.php?oldid=<revision_id>` shows that revision. **To correct a hook,**
+edit its line and run `build-graph`. A mistake in the form stops the program and names the line.
+
+`build-graph` publishes a hook only if it still fits the place's current summary: the words it rests on must be there, word
+for word, and so must every number and every name in it. The check `written_hooks` warns otherwise, and names up to 10 places
+for each case:
+
+- `left out`: hooks whose words (`quote`), numbers (`number`) or names (`name`) are not in the summary any more. Compare the
+  article and correct the line.
+- `places nobody has read yet`: suggested places with a summary but without a hook or a line, for example after an `ingest`.
+  Write a line for each.
+
+The check compares words, not the sense, and it does not check the first word of a sentence. So somebody else than the writer
+has to read every new hook.
+
+**License:** the hooks and the passages in the file are taken from Wikipedia articles, partly changed, and are available under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The authors are in the history of each article.
 
 ### The API
 
@@ -638,7 +665,7 @@ The API is a program of its own in `api/`. It reads the graph and answers two re
 | Request | Answer |
 |---|---|
 | `GET /api/v1/items/{qid}` | The page of a place or topic, by its Wikidata ID. |
-| `GET /api/v1/suggestions/random` | A random place from `curated.suggestion`, with its page. |
+| `GET /api/v1/suggestions/random` | A random place from `curated.suggestion`, with its page. Places with a hook come first; others only if none in the range has one. |
 
 It can only read: its database user, `curiosity_api`, may read 13 tables of `curated` and change nothing. It answers
 this computer only. Why it is built like this: [ADR 0008](docs/adr/0008-separate-read-only-api.md).
@@ -716,8 +743,9 @@ An example of a page, shortened. It is from a test (`ItemPageIT`), so the place 
 
 Left out here are `summary`, `image`, `music`, `books`, `visit`, `connected`, `connectedTotal` and the page's own
 `source`. In a real answer every field is there: a part we do not have is `null`, a list is empty. Every part names its
-source and license, or the page's `source` covers it, and whoever shows the part must show them. A **trail** is a way
-of 2 or 3 links to a suggested place.
+source and license, or the page's `source` covers it, and whoever shows the part must show them. A hook of the kind `written`
+is by AI: please say so, for example "Written by AI from the Wikipedia article", with the link. A **trail** is a way of 2 or 3
+links to a suggested place.
 
 **Errors** are JSON with `title`, `status` and `detail`, the standard problem format (RFC 9457). `detail` says what is
 wrong, and never holds SQL or your position.
@@ -990,8 +1018,8 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
       staged).
     - Another blocking check, `image_license_allowed`: every curated image must have an allow-listed
       license and its required attribution.
-    - Warnings: isolated places, hub topics, and entries of the `never` list that match no item
-      (`suggestion_exceptions_found`).
+    - Warnings: isolated places, hub topics, entries of the `never` list that match no item
+      (`suggestion_exceptions_found`), and written hooks that no longer fit or are missing (`written_hooks`).
     - Reports, for information only: `enrichment_coverage` reports how many places and
       topics have a summary and an image. `osm_coverage` reports how many places have an OpenStreetMap
       link, an outline and visit info that may be shown (a street, website or wheelchair access that passed the
