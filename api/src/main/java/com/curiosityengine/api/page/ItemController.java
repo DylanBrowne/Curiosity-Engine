@@ -1,5 +1,9 @@
 package com.curiosityengine.api.page;
 
+import com.curiosityengine.api.error.ProblemAnswers;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,8 +23,12 @@ class ItemController {
     }
 
     /** The ID is checked before the database is asked. */
+    @Operation(summary = "The page of a place or topic")
+    @ApiResponse(responseCode = "200", description = "The page.")
+    @ProblemAnswers
     @GetMapping("/api/v1/items/{qid}")
-    Page item(@PathVariable String qid) {
+    Page item(@Parameter(description = "The Wikidata ID of the item: a Q and a number.", example = "Q5317")
+            @PathVariable String qid) {
         if (!QID.matcher(qid).matches()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "An item ID is a Q and a number, for example Q5317.");

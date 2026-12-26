@@ -11,6 +11,8 @@ repositories {
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
+    // The OpenAPI file and the page for the browser, made from the controllers and records.
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1")
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")

@@ -22,6 +22,24 @@ server:
   address: 127.0.0.1
   port: 8080
 
+# The documentation in the browser, made from the code.
+springdoc:
+  # Both are on as they come. Saying so stops the warnings at each start; the server answers this computer only.
+  api-docs:
+    enabled: true
+  # Else the answers are described as "any type".
+  default-produces-media-type: application/json
+  # Else a field marked @Nullable is not said to allow null.
+  model-converters:
+    java-nullable-property-customizer:
+      enabled: true
+  swagger-ui:
+    enabled: true
+    # Else the page may send the address of its OpenAPI file to a validator on another server.
+    validator-url: none
+    # Else the page holds the address of an example on another server.
+    disable-swagger-default-url: true
+
 logging:
   level:
     # Tomcat logs a whole request address that holds a forbidden character, and an address can hold a position.

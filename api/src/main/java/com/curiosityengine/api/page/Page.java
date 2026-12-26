@@ -1,26 +1,54 @@
 package com.curiosityengine.api.page;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The page of a place or topic, with its fields in the order a page should show them. A part we do not have is null, a
  * list is empty. {@code source} covers what comes from Wikidata itself: the names, the description and the position.
  */
 public record Page(
+        @Schema(requiredMode = REQUIRED, description = "The Wikidata ID of the item, a Q and a number.")
         String qid,
+        @Schema(requiredMode = REQUIRED, description = "`place` if it has a location, `topic` if not, such as a "
+                + "person or a style.")
         String kind,
+        @Schema(requiredMode = REQUIRED, description = "The name.")
         String label,
-        String description,
-        Hook hook,
-        Summary summary,
-        Image image,
+        @Schema(requiredMode = REQUIRED, description = "A short description from Wikidata. Null if it has none.")
+        @Nullable String description,
+        @Schema(requiredMode = REQUIRED, description = "The one sentence that is the reason to go. Null if we have "
+                + "none.")
+        @Nullable Hook hook,
+        @Schema(requiredMode = REQUIRED, description = "The introduction from Wikipedia. Null if we have none.")
+        @Nullable Summary summary,
+        @Schema(requiredMode = REQUIRED, description = "A picture. Null if we have none whose license allows showing "
+                + "it.")
+        @Nullable Image image,
+        @Schema(requiredMode = REQUIRED, description = "Up to 3 musical things that happened here, best first.")
         List<Moment> music,
+        @Schema(requiredMode = REQUIRED, description = "Up to 5 books about a town or county, or by a person, best "
+                + "first.")
         List<Book> books,
-        Location location,
-        Visit visit,
+        @Schema(requiredMode = REQUIRED, description = "Where the place is. Null for a topic.")
+        @Nullable Location location,
+        @Schema(requiredMode = REQUIRED, description = "Address, website and wheelchair access, from OpenStreetMap "
+                + "under the ODbL. Null if we have none to show.")
+        @Nullable Visit visit,
+        @Schema(requiredMode = REQUIRED, description = "Up to 20 links from and to other items, the most telling "
+                + "first. Closeness is in `nearby`.")
         List<Link> connected,
+        @Schema(requiredMode = REQUIRED, description = "The number of all such links, also those that `connected` "
+                + "leaves out.")
         int connectedTotal,
+        @Schema(requiredMode = REQUIRED, description = "Up to 8 places close by, closest first.")
         List<Neighbor> nearby,
+        @Schema(requiredMode = REQUIRED, description = "Up to 5 ways of 2 or 3 links to places worth visiting, best "
+                + "first.")
         List<Trail> trails,
+        @Schema(requiredMode = REQUIRED, description = "Covers the Wikidata parts: names, description and location.")
         Source source) {
 }

@@ -10,6 +10,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -71,6 +72,13 @@ class PositionPrivacyIT extends ApiTestBase {
         expect(404, nothing, inThePath);
         expect("POST", 404, nothing, inThePath);
         expect(404, nothing, "/url:47.61234");
+        // Also under the addresses of the documentation, which the library answers.
+        for (String documentation : List.of("/swagger-ui", "/swagger-ui.html", "/v3/api-docs", "/v3/api-docs.yaml",
+                "/v3/api-docs/swagger-config", "/webjars", "/webjars/swagger-ui")) {
+            expect(404, nothing, documentation + "/47.61234");
+            expect(404, nothing, documentation + "/47.61234/-122.33987");
+        }
+        expectRaw("400", "/swagger-ui.html?lat=47.61234%zz&lon=-122.33987%zz");
 
         assertThat(output).contains("The data could not be read", "st_distance");
         assertThat(output).doesNotContain("61234").doesNotContain("33987");
