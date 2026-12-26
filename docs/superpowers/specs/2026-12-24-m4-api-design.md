@@ -13,6 +13,8 @@
 - New ADRs, written with the plan: 0008 (a separate read-only API program that queries the curated tables live) and
   0009 (the pipeline decides what may be suggested, and which OpenStreetMap matches are trusted). Part C adds 0010
   (hooks are written in Claude Code), which replaces 0007
+- Changed on 2026-12-25 by the plan for part B, `docs/superpowers/plans/2026-12-25-m4b-api.md`, which Dylan approved.
+  Each change is a note with that date at the place it changes. The text around it is the design as it was approved.
 
 Items marked **(my call)** are the author's choices, not Dylan's. Dylan can overrule any of them.
 
@@ -43,6 +45,7 @@ where does it lead?* Following the leads, page after page, is the discovery loop
   discovery loop needs for now.
 - Accounts, collections and the personal feed (M6).
 - Hosting. With it come rate limits, access from other web addresses (CORS) and a database user of its own.
+  *Note, 2026-12-25:* the database user came already, see section 1.
 - Outlines of places for a map. M5 decides what the map needs.
 - New sources. The pipeline changes only in the three ways of section 1.
 
@@ -103,6 +106,12 @@ on it before building. Here one person builds both sides.
 
 Each part is its own branch and pull request. B needs A.
 
+*Note, 2026-12-25: part B does change the database.* `build-graph` stores the exceptions of section 7 in a new table,
+`curated.suggestion_exception` (migration V34). No trail may lead through one (section 6), but the list is a setting of
+the pipeline, and a copy of it in the API could fall behind. Allowing only suggested places on the way would need no
+table, but then only 40% of the suggested places have a trail and not 60%. A second migration, V35, makes the database
+user below.
+
 **Why the pipeline decides, and not the API (my call).** The rules need data that only staging has, such as the kinds
 of a place. The results are the same for every request, and `build-graph` already works this way for hooks. The API
 then only reads the answer, and changing a rule needs one rebuild of the graph, not a new API.
@@ -114,7 +123,16 @@ then only reads the answer, and changing a rule needs one rebuild of the graph, 
   migrations; the API never runs a migration.
 - **It cannot write.** Its connections are opened read-only, and a test proves that a write is refused. **(my call)**
   A database user with only read rights comes with hosting.
+
+  *Note, 2026-12-25: the user comes now,* with migration V35. `curiosity_api` can read 13 tables and nothing else. The
+  pipeline's user is a superuser, and a read-only connection is only a setting that any session may switch off. So one
+  hole in the API would open the whole database. Testing with the restricted user also shows every missing right at
+  once.
 - **It listens on this computer only** (`127.0.0.1`) until hosting is decided. **(my call)**
+
+  *Note, 2026-12-25: so does the database.* `docker-compose.yml` opens its port on this computer only. Before, Docker
+  opened it on every network the computer is in, unless a firewall blocks it, and the superuser has a default password
+  that is in the public repository.
 - Libraries: `spring-boot-starter-webmvc`, `spring-boot-starter-jdbc`, the PostgreSQL driver, and
   `springdoc-openapi-starter-webmvc-ui` 3.3.1, which is built with Spring Boot 4.2.0, the version we use. For tests
   only: `spring-boot-starter-webmvc-test`, Flyway and Testcontainers. SQL is written with `JdbcClient`, as in the
@@ -138,6 +156,12 @@ place worth a small trip from downtown Seattle; 197 places fit. Within 2 km ther
 - Either end of the range may be left out. The ends belong to the range.
 - The distance is a straight line, not the way by road, and the documentation says so. PostGIS measures it on the
   position we store, with the index that ADR 0002 planned for this.
+
+  *Note, 2026-12-25: without the index.* PostGIS measures the distance to every suggested place, which took about 4 ms
+  for each of six ranges. With the index it took 1.4 to 52 ms: faster for a small range far from Seattle, slowest for a
+  small one in Seattle. The steady 4 ms is fast enough everywhere. ADR 0008 has the measurements, and says when to look
+  again.
+
 - If nothing lies in the range, the answer is 404 and says how far away the closest place is. It never widens the
   range silently. **(my call)**
 - **A position is private.** The API uses it for the one query, and neither stores nor logs it. A test checks the log.
@@ -168,6 +192,13 @@ somewhere. **(my call, shown to Dylan)**
 | `connected`, `connectedTotal` | Section 5 | `edge` |
 | `nearby` | Up to 8 places within 1.5 km, closest first, with the distance in meters | `edge` |
 | `trails` | Section 6 | `edge` |
+
+*Notes, 2026-12-25:*
+
+- **There is no field `closed`.** The table above and the example below still show it. It would be filled for 7 places
+  and wrong for 2: KEXP and the Hall of Justice studio are in use. None of the 7 is suggested, and the summaries of the
+  other 5 already say "was".
+- **A hook is not always one sentence.** Some music hooks have two, such as the one with an album in section 8, part 1.
 
 **Sources.** `hook`, `closed`, `summary`, `image`, `visit` and each entry of `music` and `books` have a `source`:
 
@@ -354,12 +385,20 @@ with English summaries.
 places the public cannot enter, and a few that are neither college nor open to everyone. The appendix lists them with
 reasons.
 
+*Note, 2026-12-25: the exceptions are 94 now,* after the 75 of the note in section 4. Added are 18 sites on active
+military bases and one Navy ship in service, because the public cannot get in. Museums on a base stay, because they take
+visitors. Expected on the live data: 1,700 suggested places. The whole list with its reasons is `never` in
+`pipeline/src/main/resources/application.yml`; the appendix holds the first 35.
+
 **What the rules do.** They cover what the app puts forward by itself: random suggestions and the ends of trails. No
 trail leads through a place on the list of exceptions. Every place keeps its page and stays in `connected` and
 `nearby`, which describe the surroundings as they are.
 
 **Checks.** `build-graph` reports how many places each rule drops. If the number of suggestions falls by more than
 20%, the build is blocked, like today for the number of places.
+
+*Note, 2026-12-25: one more check.* `suggestion_exceptions_found` warns about an exception that matches no item. If
+Wikidata merged a private home into another ID, it would otherwise come back without anyone knowing.
 
 **Limits.** The lists were made for Puget Sound, and a new region needs its own look. Nobody has read all 1,748 yet;
 writing the hooks (section 8) will do that, and what it finds goes on the list. The rules find what the texts say, so
@@ -419,6 +458,9 @@ and 22 have none. So about half of all suggestions will have one.
 
 Random suggestions come only from places that have a hook, as long as the range holds any. **(my call)**
 
+*Note, 2026-12-25: this comes with part C.* Today only 34 places have a hook, so "random" would always show the same
+few. Until then every suggested place in the range is equally likely.
+
 **What becomes unused:** the job `pick-stories`, its tables and the library for the Claude API. Part C proposes what
 to remove.
 
@@ -443,6 +485,7 @@ An error never shows SQL, table names or a stack trace.
   API fails the build. The tests put a small invented graph into the curated tables.
 - **The page:** full, empty and topic pages; a closed place with a hook; the order and limit of `connected` and
   `nearby`.
+  *Note, 2026-12-25:* without the closed place, because there is no field `closed` (section 3).
 - **Trails:** `nearby` at most once, no item twice, never longer than 3 links, each ranking step, no more than 2 with
   the same start, an end that must not be suggested.
 - **Suggestions:** each of the five rules, both lists, the block at a 20% drop, the empty graph.
@@ -467,6 +510,7 @@ An error never shows SQL, table names or a stack trace.
 - README: how to run it, the two requests, the OpenStreetMap notice, and the number of topics, which is out of date
   (458, now 536). The roadmap row, and ADRs 0008 and 0009. ADR 0008 also says that M4 uses the position index of ADR
   0002 for the distance range, not for a list of "places near me".
+  *Note, 2026-12-25:* it says instead why the distance range does not use that index (section 2).
 - CI runs the tests of both modules.
 - A pipeline run of `enrich-osm` and `build-graph` that Dylan starts, with the numbers of sections 4, 7 and 8 as the
   check. Neither contacts a new service nor costs money.

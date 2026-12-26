@@ -23,6 +23,7 @@ class SuggestionBuilderIT extends PostgresTestBase {
     @Autowired PipelineRunRepository runs;
     @Autowired JdbcClient jdbc;
     @Autowired TransactionTemplate tx;
+    @Autowired SuggestionProperties properties;
 
     private StagingFixtures fixtures;
     private long runId;
@@ -86,6 +87,49 @@ class SuggestionBuilderIT extends PostgresTestBase {
         assertThat(stats.suggestions().suggested()).isEqualTo(1);
     }
 
+    /** The configuration lists the real exceptions too, and none of them is in this graph. */
+    @Test
+    void exceptionsInTheGraphAreStored() {
+        showable("Q1001", 10.0, "");
+        showable("Q1006", 15.0, "");
+
+        SuggestionStats stats = rebuild().suggestions();
+
+        assertThat(exceptions()).containsExactly("Q1006");
+        assertThat(stats.exceptionsListed()).isEqualTo(properties.never().size());
+        assertThat(stats.exceptionsNotFound())
+                .containsExactlyElementsOf(properties.never().keySet().stream()
+                        .filter(qid -> !qid.equals("Q1006")).sorted().toList())
+                .isNotEmpty();
+        assertThat(stats.exceptionsDroppedEarlier()).isZero();
+    }
+
+    @Test
+    void exceptionThatIsATopicIsStored() {
+        showable("Q1001", 10.0, "");
+        fixtures.topic("Q1006", runId);
+        fixtures.link("Q1001", "P84", "Q1006");
+
+        SuggestionStats stats = rebuild().suggestions();
+
+        assertThat(exceptions()).containsExactly("Q1006");
+        assertThat(stats.exceptionsNotFound()).doesNotContain("Q1006");
+        assertThat(stats.dropped().get(DroppedBy.EXCEPTION)).isZero();
+        assertThat(stats.exceptionsDroppedEarlier()).isZero();
+    }
+
+    @Test
+    void exceptionDroppedByAnEarlierRuleIsStoredToo() {
+        fixtures.place("Q1006", 15.0, 20.0, runId); // no summary and no picture
+
+        SuggestionStats stats = rebuild().suggestions();
+
+        assertThat(exceptions()).containsExactly("Q1006");
+        assertThat(stats.dropped()).containsEntry(DroppedBy.NOTHING_TO_SHOW, 1)
+                .containsEntry(DroppedBy.EXCEPTION, 0);
+        assertThat(stats.exceptionsDroppedEarlier()).isEqualTo(1);
+    }
+
     /** A place with a summary and a picture. */
     private void showable(String qid, double lat, String summarySuffix) {
         fixtures.place(qid, lat, 20.0, runId);
@@ -99,5 +143,9 @@ class SuggestionBuilderIT extends PostgresTestBase {
 
     private List<String> suggested() {
         return jdbc.sql("select qid from curated.suggestion order by qid").query(String.class).list();
+    }
+
+    private List<String> exceptions() {
+        return jdbc.sql("select qid from curated.suggestion_exception order by qid").query(String.class).list();
     }
 }

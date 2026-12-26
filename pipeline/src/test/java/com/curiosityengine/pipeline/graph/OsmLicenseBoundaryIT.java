@@ -21,7 +21,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Guards ADR 0004: OpenStreetMap data stays in the {@code osm_*} tables. One value of it in another
  * curated table would put that whole table under the ODbL, and nothing would look broken.
  */
-@TestPropertySource(properties = "curiosity.stories.approved-picker=test-model/1")
+@TestPropertySource(properties = {"curiosity.stories.approved-picker=test-model/1",
+        "curiosity.suggestions.never.Q9101=an invented private home"})
 class OsmLicenseBoundaryIT extends PostgresTestBase {
 
     /** The region that {@link StagingFixtures#place} uses, so a value found through the region shows too. */

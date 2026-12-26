@@ -18,7 +18,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
 
-@TestPropertySource(properties = "curiosity.stories.approved-picker=test-model/1")
+@TestPropertySource(properties = {"curiosity.stories.approved-picker=test-model/1",
+        "curiosity.suggestions.never.Q7001=an invented private home"})
 class BuildGraphJobIT extends PostgresTestBase {
 
     @Autowired BuildGraphJob job;
@@ -72,11 +73,11 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(results(result.runId())).containsOnlyKeys(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
                 "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage",
-                "suggestion_count_drop", "suggestion_coverage");
+                "suggestion_count_drop", "suggestion_coverage", "suggestion_exceptions_found");
         assertThat(result.checks()).extracting(QualityCheckResult::name).containsExactly(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
                 "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage",
-                "suggestion_count_drop", "suggestion_coverage");
+                "suggestion_count_drop", "suggestion_coverage", "suggestion_exceptions_found");
         String summary = jdbc.sql("select detail from ops.quality_check_result "
                 + "where run_id = :r and check_name = 'summary'")
                 .param("r", result.runId()).query(String.class).single();
@@ -99,7 +100,7 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(run.status()).isEqualTo(RunStatus.FAILED);
         assertThat(run.errorMessage()).contains("place_count_drop");
         assertThat(results(second.runId())).containsEntry("place_count_drop", false);
-        assertThat(results(second.runId())).hasSize(11);
+        assertThat(results(second.runId())).hasSize(12);
     }
 
     @Test
@@ -136,6 +137,25 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(curatedRows("suggestion")).isEqualTo(before);
         assertThat(runs.find(second.runId()).orElseThrow().errorMessage())
                 .isEqualTo("blocked by: suggestion_count_drop");
+    }
+
+    @Test
+    void failedBuildKeepsTheOldExceptions() {
+        places(10);
+        fixtures.place("Q7001", 30.0, 20.0, ingestRun);
+        job.run(false);
+        List<String> before = curatedRows("suggestion_exception");
+        assertThat(before).hasSize(1);
+        // A build that went through would no longer have the exception's place.
+        fixtures.retire("Q7001");
+        for (int i = 0; i < 3; i++) {
+            fixtures.retire("Q" + (5000 + i));
+        }
+
+        BuildResult second = job.run(false);
+
+        assertThat(second.promoted()).isFalse();
+        assertThat(curatedRows("suggestion_exception")).isEqualTo(before);
     }
 
     @Test

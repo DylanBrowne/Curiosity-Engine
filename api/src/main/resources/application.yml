@@ -1,0 +1,71 @@
+spring:
+  application:
+    name: curiosity-api
+  datasource:
+    url: ${CURIOSITY_DB_URL:jdbc:postgresql://localhost:5432/curiosity}
+    # The user that V35 makes, which can only read. Never the pipeline's user.
+    username: ${CURIOSITY_API_DB_USER:curiosity_api}
+    # No default. The program does not start without it.
+    password: ${CURIOSITY_API_DB_PASSWORD}
+    hikari:
+      # So many connections for each running API. ADR 0008 counts how many of them the database has room for.
+      maximum-pool-size: 10
+      # A request must not wait 30 seconds, the pool's default, for a database that is away.
+      connection-timeout: 3000
+      # Start the pool even if the database is away. Else it is built anew for each request until a first connection
+      # succeeds, one request after the other, so that the last of many waits for all the ones before it.
+      initialization-fail-timeout: -1
+      data-source-properties:
+        # Set for each session by the server. They are limits of this program, not of the user's rights.
+        options: -c default_transaction_read_only=on -c statement_timeout=2s
+        # Seconds to wait for the database to send anything. The limits above do not help against one that has gone
+        # silent: the server keeps statement_timeout, and the driver's limit for a query only asks the server to stop.
+        socketTimeout: 5
+        # Seconds for that request to stop a query. It goes to the same database, and the query's thread waits for it:
+        # with the driver's 10, a silent database holds a request for 15 seconds and not for 7.
+        cancelSignalTimeout: 2
+
+  web:
+    error:
+      # Spring Boot's own error page, which a few requests reach, would repeat the path, and a path can hold a position.
+      include-path: never
+
+# This computer only, until there is hosting.
+server:
+  address: 127.0.0.1
+  port: 8080
+  # The address and the headers of a request together.
+  max-http-request-header-size: 8KB
+  tomcat:
+    # No request has a body. If one comes all the same, the connection is closed after its first piece, not after 2 MB.
+    max-swallow-size: 0
+    # How long a client may be silent in the middle of a request, or take nothing of an answer. Tomcat's own limit is 60
+    # seconds. A client that announces a body and sends none of it holds a thread that long.
+    connection-timeout: 10s
+    # The wait for the next request on an open connection, which holds no thread. Without this line it would be 10 too.
+    keep-alive-timeout: 60s
+
+# The documentation in the browser, made from the code.
+springdoc:
+  # Both are on as they come. Saying so stops the warnings at each start; the server answers this computer only.
+  api-docs:
+    enabled: true
+  # Else the answers are described as "any type".
+  default-produces-media-type: application/json
+  # Else a field marked @Nullable is not said to allow null.
+  model-converters:
+    java-nullable-property-customizer:
+      enabled: true
+  swagger-ui:
+    enabled: true
+    # Else the page may send the address of its OpenAPI file to a validator on another server.
+    validator-url: none
+    # Else the page holds the address of an example on another server.
+    disable-swagger-default-url: true
+
+logging:
+  level:
+    # Tomcat logs a whole request address that holds a forbidden character, and an address can hold a position.
+    org.apache.coyote.http11: warn
+    # Spring warns about some unknown paths and repeats them, and a path can hold a mistyped position.
+    org.springframework.web.servlet.resource: error

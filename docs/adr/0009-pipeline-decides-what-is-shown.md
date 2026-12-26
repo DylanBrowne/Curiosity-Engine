@@ -7,6 +7,10 @@
 
 ADR 0008 is reserved for the API and comes with the next part.
 
+*Note, 2026-12-25.* The API exists now and is described in [ADR 0008](0008-separate-read-only-api.md). `build-graph`
+stores the exceptions in `curated.suggestion_exception` (migration V34), because no trail of the API may lead through
+one. The list itself is still configuration, and every build fills the table anew.
+
 ## Decision
 
 `build-graph` and `enrich-osm` decide which places are suggested and whose visit info (address, website, wheelchair

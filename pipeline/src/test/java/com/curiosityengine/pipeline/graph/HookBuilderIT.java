@@ -195,9 +195,13 @@ class HookBuilderIT extends PostgresTestBase {
         fixtures.artistMoment("Q1", "Q100", runId);
         place("Q2");
         fixtures.venueEnd("Q2", "1968", runId); // that it closed is a fact, not a reason to go
+        place("Q3");
+        fixtures.summary("Q3", "", runId);
+        fixtures.image("Q3", "pd", runId); // suggested, so only the missing moment keeps the hook away
 
         ReasonStats stats = rebuild();
 
+        assertThat(rows("select qid from curated.suggestion order by qid")).containsExactly("Q1", "Q3");
         assertThat(rows("select qid from curated.place_hook")).containsExactly("Q1");
         assertThat(stats).isEqualTo(new ReasonStats(1, 1, 0, 0, 0, 0, 0));
     }

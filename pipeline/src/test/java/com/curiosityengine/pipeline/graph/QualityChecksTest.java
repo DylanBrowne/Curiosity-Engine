@@ -81,7 +81,7 @@ class QualityChecksTest {
     @Test
     void suggestionCoverageSaysWhatWasLeftOut() {
         GraphStats stats = new GraphStats(30, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS,
-                suggestions(7, 6, 5, 4, 3, 2));
+                suggestions(10, 6, 5, 4, 3, 2));
 
         QualityCheckResult result = QualityChecks.suggestionCoverage(stats);
 
@@ -89,14 +89,52 @@ class QualityChecksTest {
         assertThat(result.severity()).isEqualTo(Severity.INFO);
         assertThat(result.passed()).isTrue();
         assertThat(result.detail()).isEqualTo(
-                "suggested=7; left out: nothing_to_show=6 school=5 gone=4 closed=3 exception=2");
+                "suggested=10; left out: nothing_to_show=6 school=5 gone=4 closed=3 exception=2");
     }
 
     private static SuggestionStats suggestions(int suggested, int nothingToShow, int school, int gone, int closed,
             int exception) {
         return new SuggestionStats(suggested, new TreeMap<>(Map.of(
                 DroppedBy.NOTHING_TO_SHOW, nothingToShow, DroppedBy.SCHOOL, school, DroppedBy.GONE, gone,
-                DroppedBy.CLOSED, closed, DroppedBy.EXCEPTION, exception)));
+                DroppedBy.CLOSED, closed, DroppedBy.EXCEPTION, exception)), 0, List.of(), 0);
+    }
+
+    @Test
+    void allExceptionsFoundPasses() {
+        QualityCheckResult result = QualityChecks.suggestionExceptionsFound(exceptions(94, List.of(), 80, 14));
+
+        assertThat(result.name()).isEqualTo("suggestion_exceptions_found");
+        assertThat(result.severity()).isEqualTo(Severity.WARNING);
+        assertThat(result.passed()).isTrue();
+        assertThat(result.detail()).isEqualTo(
+                "listed=94 found=94; left out by this list=80, by an earlier rule=14");
+    }
+
+    @Test
+    void missingExceptionWarns() {
+        QualityCheckResult result = QualityChecks.suggestionExceptionsFound(
+                exceptions(94, List.of("Q1", "Q2"), 78, 14));
+
+        assertThat(result.severity()).isEqualTo(Severity.WARNING);
+        assertThat(result.passed()).isFalse();
+        assertThat(result.detail()).isEqualTo(
+                "listed=94 found=92; left out by this list=78, by an earlier rule=14; not in the graph: Q1, Q2");
+    }
+
+    @Test
+    void missingExceptionsListAtMostTen() {
+        List<String> missing = IntStream.rangeClosed(101, 112).mapToObj(i -> "Q" + i).toList();
+
+        QualityCheckResult result = QualityChecks.suggestionExceptionsFound(exceptions(12, missing, 0, 0));
+
+        assertThat(result.detail()).endsWith(
+                "; not in the graph: Q101, Q102, Q103, Q104, Q105, Q106, Q107, Q108, Q109, Q110");
+    }
+
+    private static GraphStats exceptions(int listed, List<String> notFound, int byList, int earlier) {
+        SuggestionStats suggestions = new SuggestionStats(0,
+                new TreeMap<>(Map.of(DroppedBy.EXCEPTION, byList)), listed, notFound, earlier);
+        return new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS, suggestions);
     }
 
     @Test

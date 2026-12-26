@@ -32,4 +32,4 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: pipeline/build/reports/tests/
+          path: "*/build/reports/tests/"

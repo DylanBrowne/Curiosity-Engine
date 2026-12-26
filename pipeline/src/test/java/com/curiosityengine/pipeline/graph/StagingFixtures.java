@@ -42,6 +42,7 @@ public class StagingFixtures {
         jdbc.sql("delete from staging.osm_extract").update();
         jdbc.sql("delete from curated.edge").update();
         jdbc.sql("delete from curated.suggestion").update();
+        jdbc.sql("delete from curated.suggestion_exception").update();
         jdbc.sql("delete from curated.item").update();
         jdbc.sql("delete from staging.book_link").update(); // references staging.book
         jdbc.sql("delete from staging.book").update();

@@ -7,7 +7,8 @@ services:
       POSTGRES_USER: ${CURIOSITY_DB_USER:-curiosity}
       POSTGRES_PASSWORD: ${CURIOSITY_DB_PASSWORD:-curiosity}
     ports:
-      - "5432:5432"
+      # This computer only. The superuser has a default password that is public, so no network may reach the port.
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
