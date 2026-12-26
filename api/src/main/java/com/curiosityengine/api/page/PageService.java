@@ -14,12 +14,16 @@ public class PageService {
 
     private final EdgeRepository edges;
 
+    private final NearbyRepository nearby;
+
     private final TrailRepository trails;
 
-    PageService(ContentRepository content, VisitRepository visits, EdgeRepository edges, TrailRepository trails) {
+    PageService(ContentRepository content, VisitRepository visits, EdgeRepository edges, NearbyRepository nearby,
+            TrailRepository trails) {
         this.content = content;
         this.visits = visits;
         this.edges = edges;
+        this.nearby = nearby;
         this.trails = trails;
     }
 
@@ -42,7 +46,7 @@ public class PageService {
                 visits.visit(qid).orElse(null),
                 connected.links(),
                 connected.total(),
-                edges.nearby(qid),
+                nearby.nearby(qid),
                 trails.trails(qid),
                 item.source());
     }

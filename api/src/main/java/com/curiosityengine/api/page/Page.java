@@ -45,7 +45,8 @@ public record Page(
         @Schema(requiredMode = REQUIRED, description = "The number of all such links, also those that `connected` "
                 + "leaves out.")
         int connectedTotal,
-        @Schema(requiredMode = REQUIRED, description = "Up to 8 places close by, closest first.")
+        @Schema(requiredMode = REQUIRED, description = "Up to 8 places worth going to within 5 km, closest first. "
+                + "They are picked anew at each request. Up to 2 of them are lesser known, more if there are too few others.")
         List<Neighbor> nearby,
         @Schema(requiredMode = REQUIRED, description = "Up to 5 ways of 2 or 3 links to places worth visiting, best "
                 + "first.")

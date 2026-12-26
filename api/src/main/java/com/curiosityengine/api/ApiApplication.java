@@ -3,9 +3,11 @@ package com.curiosityengine.api;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 /** The read-only web API over the curated graph. */
 @SpringBootApplication
+@ConfigurationPropertiesScan
 public class ApiApplication {
 
     /**

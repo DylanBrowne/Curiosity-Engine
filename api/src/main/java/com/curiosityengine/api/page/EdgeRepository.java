@@ -73,25 +73,6 @@ class EdgeRepository {
         return new Connected(links, rows.isEmpty() ? 0 : rows.getFirst().total());
     }
 
-    /** Up to 8 places, closest first. */
-    List<Neighbor> nearby(String qid) {
-        record Row(String qid, int distanceMeters) {
-        }
-        // Each place has rows of its own nearest places, so the rows that lead to this one are not read.
-        List<Row> rows = jdbc.sql("""
-                        select dst_qid, distance_m
-                        from curated.edge
-                        where src_qid = :qid and edge_type = 'nearby'
-                        order by distance_m, dst_qid collate "C"
-                        limit 8
-                        """)
-                .param("qid", qid)
-                .query((rs, row) -> new Row(rs.getString("dst_qid"), (int) Math.round(rs.getDouble("distance_m"))))
-                .list();
-        Map<String, SmallItem> items = byQid(rows.stream().map(Row::qid).toList());
-        return rows.stream().map(row -> new Neighbor(items.get(row.qid()), row.distanceMeters())).toList();
-    }
-
     /** One entry for each of these IDs that the graph has, in no order that means anything. */
     List<SmallItem> smallItems(Collection<String> qids) {
         return jdbc.sql("""

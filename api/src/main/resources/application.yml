@@ -30,6 +30,12 @@ spring:
       # Spring Boot's own error page, which a few requests reach, would repeat the path, and a path can hold a position.
       include-path: never
 
+curiosity:
+  api:
+    # How many of the places the API leads to have no hook, from 0 to 1: of 8 places nearby 2, and one in four random
+    # suggestions. They are the lesser-known ones (ADR 0012).
+    little-known-share: 0.25
+
 # This computer only, until there is hosting.
 server:
   address: 127.0.0.1

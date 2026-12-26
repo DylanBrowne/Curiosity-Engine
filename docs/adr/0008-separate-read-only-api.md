@@ -12,6 +12,9 @@ What the API may suggest and show is decided by the pipeline, see [ADR 0009](000
 `docker/postgres/roles.sql` makes `curiosity_api` too, and V35 only gives it its tables. The list of what hosting still
 needs is up to date.
 
+*Note, 2026-12-26.* The places in `nearby` are picked anew at each request, so a page is not to be kept either, see
+[ADR 0012](0012-nearby-and-little-known-places.md).
+
 ## Decision
 
 | Question | Answer |
@@ -109,6 +112,7 @@ The API is different: it runs all the time and answers whoever asks.
   Postgres misjudges how few places are suggested; that was not checked again. The steady time should grow with the
   number of places. By that estimate it reaches about 50 ms at some 20,000, and then the index is worth another look.
   The index itself stays, because `build-graph` finds the `nearby` links with it.
+  *Note, 2026-12-26:* the API uses it too now, for the places within 5 km of a page ([ADR 0012](0012-nearby-and-little-known-places.md)).
 - **A client may send little, and may not go silent.** The address and the headers may have 8 KB together. No request has
   a body. If one comes all the same, the connection is closed after its first piece; Tomcat would read up to 2 MB. A
   client that is silent for 10 seconds in the middle of a request is given up; with Tomcat's own limit it would be 60.

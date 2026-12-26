@@ -120,6 +120,7 @@ class OpenApiIT extends ApiTestBase {
                 "Book.firstPublishYear",
                 "Image.artist", "Image.credit",
                 "Moment.artistName", "Moment.artistQid", "Moment.title", "Moment.on",
+                "Neighbor.hook",
                 "SmallItem.description",
                 "Source.licenseUrl",
                 "Visit.name", "Visit.address", "Visit.website", "Visit.wheelchair", "Visit.snapshotAt",
@@ -130,6 +131,8 @@ class OpenApiIT extends ApiTestBase {
             assertThat(property.has("$ref")).as(field).isFalse();
             assertThat(property.has("type")).as(field).isFalse();
         }
+        JsonNode neighborsHook = schemas.path("Neighbor").path("properties").path("hook");
+        assertThat(neighborsHook.has("$ref") || neighborsHook.has("type")).isFalse();
         assertThat(strings(schemas.path("Suggestion").path("properties").path("distanceKm").path("type")))
                 .containsExactlyInAnyOrder("number", "null");
     }

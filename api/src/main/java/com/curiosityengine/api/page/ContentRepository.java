@@ -3,8 +3,11 @@ package com.curiosityengine.api.page;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -41,13 +44,20 @@ class ContentRepository {
     }
 
     Optional<Hook> hook(String qid) {
-        return jdbc.sql("select kind, text, source_url, license from curated.place_hook where qid = :qid")
-                .param("qid", qid)
-                .query((rs, row) -> new Hook(
+        return Optional.ofNullable(hooks(List.of(qid)).get(qid));
+    }
+
+    /** The hooks of these places, each under its place's ID, in one query. A place without one has no entry. */
+    Map<String, Hook> hooks(Collection<String> qids) {
+        return jdbc.sql("select qid, kind, text, source_url, license from curated.place_hook where qid = any(:qids)")
+                .param("qids", qids.toArray(String[]::new))
+                .query((rs, row) -> Map.entry(rs.getString("qid"), new Hook(
                         rs.getString("kind"),
                         rs.getString("text"),
-                        Sources.hook(rs.getString("kind"), rs.getString("source_url"), rs.getString("license"))))
-                .optional();
+                        Sources.hook(rs.getString("kind"), rs.getString("source_url"), rs.getString("license")))))
+                .list()
+                .stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     Optional<Summary> summary(String qid) {

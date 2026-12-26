@@ -60,7 +60,8 @@ class ItemPageIT extends ApiTestBase {
         graph.osmExtract("test", Instant.parse("2026-12-01T20:00:00Z"));
         graph.edge("Q1", "Q2", "recorded_here", null, null);
         graph.place("Q3", "A house", 47.601, -122.3);
-        graph.edge("Q1", "Q3", "nearby", null, 111.0);
+        graph.suggestion("Q3", true);
+        graph.placeHook("Q3", "written", "A house with a slide.");
 
         mvc.perform(get("/api/v1/items/Q1"))
                 .andExpect(status().isOk())
@@ -210,7 +211,17 @@ class ItemPageIT extends ApiTestBase {
                                 "description": null,
                                 "hasContent": false
                               },
-                              "distanceMeters": 111
+                              "distanceMeters": 111,
+                              "hook": {
+                                "kind": "written",
+                                "text": "A house with a slide.",
+                                "source": {
+                                  "name": "Wikipedia",
+                                  "url": "https://example.org/Q3",
+                                  "license": "CC-BY-SA-4.0",
+                                  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+                                }
+                              }
                             }
                           ],
                           "trails": [],
