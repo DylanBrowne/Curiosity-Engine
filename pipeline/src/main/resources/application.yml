@@ -5,8 +5,10 @@ spring:
     web-application-type: none
   datasource:
     url: ${CURIOSITY_DB_URL:jdbc:postgresql://localhost:5432/curiosity}
-    username: ${CURIOSITY_DB_USER:curiosity}
-    password: ${CURIOSITY_DB_PASSWORD:curiosity}
+    # The user that docker/postgres/roles.sql makes. It owns the tables and is no superuser (ADR 0010).
+    username: ${CURIOSITY_DB_USER:curiosity_pipeline}
+    # No default. The program does not start without it.
+    password: ${CURIOSITY_DB_PASSWORD}
 
 curiosity:
   cli:
