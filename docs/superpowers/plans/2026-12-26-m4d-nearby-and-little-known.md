@@ -57,7 +57,7 @@ Both readings, tried on the live data:
 
 ## Global Constraints
 
-- **Only what the summary says** decides about a place, as in the hook rule. Exception: a place somebody knows to be closed or off limits may be left out, with the reason in the file.
+- **Only what the summary says** decides about a place, as in the hook rule. Exception: a place somebody knows to be closed or off limits may be left out, with the reason in the file. *Changed while building:* what the reader knows counts for the access (hook rule).
 - **No password, contact or key** in code, tests or documents.
 - **The live database is only read** until Dylan runs `build-graph` (Task 6).
 - **Nothing from an `osm_*` table** decides what is suggested (ADR 0004).
@@ -107,7 +107,7 @@ A value other than `yes` or `no`, and a hook with `no`, stop the program and nam
 - `record WrittenHook(String qid, String text, String basedOn, boolean suggest)`.
 - `SuggestionRules.Candidate` gets `Review review`, with `enum Review { NOT_READ, SUGGEST, DO_NOT_SUGGEST }`. `hasImage` goes.
 - `DroppedBy { NOTHING_TO_SHOW, SCHOOL, GONE, CLOSED, EXCEPTION, NO_DESTINATION, NOT_READ }`, checked in this order. `NOTHING_TO_SHOW` now means neither a summary nor a music moment. A place with a music moment needs no line.
-- `curated.suggestion_exception` holds every place that `SCHOOL`, `GONE`, `CLOSED`, `EXCEPTION` or `NO_DESTINATION` drops. The API's trails already avoid that table, so they need no change.
+- `curated.suggestion_exception` holds every place that `SCHOOL`, `GONE`, `CLOSED`, `EXCEPTION` drops (*changed while building:* not `NO_DESTINATION`, see "My calls"). The API's trails already avoid that table, so they need no change.
 - `written_hooks` still names up to 10 places nobody has read; the list now comes from `NOT_READ`.
 
 - [ ] **Step 1: Failing tests:** each mistake in the new column; `aPhotoIsNotNeeded`, `aPlaceNobodyHasReadIsNotSuggested`, `aPlaceThatIsNoDestinationIsNotSuggested`, `aMusicMomentNeedsNoLine`, `schoolsAndGonePlacesBlockTrails`, `unreadPlacesCountForTheDropGuard`.

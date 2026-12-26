@@ -141,6 +141,29 @@ class BuildGraphJobIT extends PostgresTestBase {
                 .isEqualTo("blocked by: suggestion_count_drop");
     }
 
+    /** As if the file had lost their lines: without their music, these places are ones that nobody has read. */
+    @Test
+    void unreadPlacesCountForTheDropGuard() {
+        places(7);
+        for (int i = 0; i < 7; i++) {
+            fixtures.summary("Q" + (5000 + i), "", ingestRun);
+        }
+        for (String qid : List.of("Q6001", "Q6002", "Q6003")) {
+            fixtures.place(qid, 30.0, 20.0, ingestRun);
+            fixtures.summary(qid, "", ingestRun);
+            fixtures.moment(qid, 1, "event", null, null, ingestRun);
+        }
+        job.run(false);
+        assertThat(curatedRows("suggestion")).hasSize(10);
+        jdbc.sql("delete from staging.music_moment").update();
+
+        BuildResult second = job.run(false);
+
+        assertThat(second.promoted()).isFalse();
+        assertThat(runs.find(second.runId()).orElseThrow().errorMessage())
+                .isEqualTo("blocked by: suggestion_count_drop");
+    }
+
     @Test
     void failedBuildKeepsTheOldExceptions() {
         places(10);

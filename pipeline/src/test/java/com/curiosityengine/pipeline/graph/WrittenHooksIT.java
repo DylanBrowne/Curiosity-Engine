@@ -103,8 +103,10 @@ class WrittenHooksIT extends PostgresTestBase {
         fixtures.venueEnd("Q6", "1968", runId); // not suggested, so nobody has to read it
         fixtures.place("Q7", 47.6, -122.3, runId);
         fixtures.moment("Q7", 1, "event", null, null, runId); // suggested, but there is no summary to write from
+        place("Q8", ITS_WORDS);
+        fixtures.moment("Q8", 1, "event", null, null, runId); // suggested already, and still without a hook
 
-        assertThat(rebuild().withoutLine()).containsExactly("Q4", "Q5");
+        assertThat(rebuild().withoutLine()).containsExactly("Q4", "Q5", "Q8");
     }
 
     @Test

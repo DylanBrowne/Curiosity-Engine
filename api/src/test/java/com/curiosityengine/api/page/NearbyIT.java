@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.curiosityengine.api.DiscoveryProperties;
 import com.curiosityengine.api.support.ApiTestBase;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -14,6 +15,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** The page is always the one of Q1, at 47.6, -122.3. The places are north of it: 0.001 degree is about 111 m. */
 class NearbyIT extends ApiTestBase {
@@ -23,6 +25,15 @@ class NearbyIT extends ApiTestBase {
 
     @Autowired
     private PageService pages;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @Autowired
+    private EdgeRepository edges;
+
+    @Autowired
+    private ContentRepository content;
 
     @BeforeEach
     void aPlace() {
@@ -41,6 +52,23 @@ class NearbyIT extends ApiTestBase {
             assertThat(nearby).hasSize(8);
             assertThat(nearby).filteredOn(neighbor -> neighbor.hook() == null).hasSize(2);
         }
+    }
+
+    @Test
+    void howManyAreLittleKnownIsASetting() {
+        withAHook(100, 12, 0.5);
+        littleKnown(200, 12, 0.5);
+
+        assertThat(littleKnownWithShare(0)).isZero();
+        assertThat(littleKnownWithShare(0.5)).isEqualTo(4);
+        assertThat(littleKnownWithShare(1)).isEqualTo(8);
+    }
+
+    private long littleKnownWithShare(double share) {
+        List<Neighbor> nearby =
+                new NearbyRepository(jdbc, edges, content, new DiscoveryProperties(share)).nearby("Q1");
+        assertThat(nearby).hasSize(8);
+        return nearby.stream().filter(neighbor -> neighbor.hook() == null).count();
     }
 
     /** Four places are farther away, one in each kilometer. All of them come before a second one from the first. */

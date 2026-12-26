@@ -191,6 +191,9 @@ class OpenApiIT extends ApiTestBase {
         String text = apiDocs().path("paths").path(RANDOM).path("get").path("description").asString("");
 
         assertThat(text).contains("How it is picked may change").doesNotContain("likely");
+        // How many of them are lesser known is a setting.
+        assertThat(apiDocs().at("/components/schemas/Page/properties/nearby/description").asString(""))
+                .contains("picked anew", "lesser known").doesNotContainPattern("\\b[1-7]\\b(?! km)");
     }
 
     @Test

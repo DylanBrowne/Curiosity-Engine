@@ -65,7 +65,8 @@ public class QualityChecks {
 
     /**
      * The same rule as {@link #placeCountDrop}, for the places that may be suggested. They can drop while the places
-     * stay, for example if enrichment loses images or a setting of the suggestion rules is wrong.
+     * stay, for example if enrichment loses summaries, the file of written hooks loses
+     * lines, or a setting of the suggestion rules is wrong.
      */
     static QualityCheckResult suggestionCountDrop(int baseline, int current, boolean acceptDrop) {
         return countDrop(SUGGESTION_COUNT_DROP, baseline, current, acceptDrop);

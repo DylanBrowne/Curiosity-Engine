@@ -43,7 +43,7 @@ class SuggestionBuilder {
         jdbc.sql("delete from curated.suggestion_exception").update();
     }
 
-    /** Fills the empty tables. Call it after the items, summaries, images and music are in the graph. */
+    /** Fills the empty tables. Call it after the items, summaries and music are in the graph. */
     SuggestionStats rebuild() {
         List<String> suggested = new ArrayList<>();
         List<String> notRead = new ArrayList<>();

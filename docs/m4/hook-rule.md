@@ -65,6 +65,8 @@ A place without a hook can still come up, as a lesser-known one (ADR 0012). The 
 - **`no` for what is no destination:** offices, apartments, plain neighborhoods and towns, hospitals, schools, colleges and
   their buildings, stations, airports, freeways and tunnels one only passes through, malls, casinos, cannabis and sex shops,
   services for people in need, clubs for members, organizations, areas on a map, and whatever is closed or gone.
+- **What is closed, private or a service for people in need also goes on the list `never`** in `application.yml`. A `no` alone still
+  lets a trail lead through the place and does not hide its visit info.
 
 ## Result of the trial
 

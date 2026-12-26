@@ -60,7 +60,7 @@ curiosity:
     # Hooks written by AI from the Wikipedia summaries (ADR 0011). Holds passages of them, so it is under CC BY-SA 4.0.
     written-hooks: classpath:hooks/written-hooks.tsv
   suggestions:
-    # Which places the app may put forward by itself. In doubt a place is left out. The lists were made for Puget Sound.
+    # Which places the app may put forward by itself. The lists were made for Puget Sound.
     # Wikidata types (P31) of schools below college level, which are dropped.
     school-types:
       - Q9826     # high school
@@ -196,6 +196,53 @@ curiosity:
       Q49750214: "Rocky Bay Airport: an airfield, nothing says that the public can use it"
       Q61726021: "First Air Field Aerodrome: an airfield, nothing says that the public can use it"
       Q29641461: "Frontier Airpark: a private airport with homes"
+      # Found by reading the summaries (ADR 0012): closed or gone
+      Q4883914: "Bellevue Arts Museum: closed in 2024"
+      Q8049737: "Yashiro Japanese Garden: sold in 2025, to be demolished"
+      Q119918936: "Jackson's Catfish Corner: closed in 2025"
+      Q131038502: "Egyptian Theater: closed since November 2024"
+      Q103987140: "Holy Rosary Church: closed as unsafe"
+      Q5594668: "Grand Illusion Cinema: left its building in 2025"
+      Q29096604: "Artesian Commons: closed by the city in 2018"
+      # Found by reading: private, or the public cannot get in
+      Q2392507: "Tanglewood Island: a private island with homes"
+      Q30744221: "Ika Island: a private island"
+      Q30744354: "Silcox Island: an island with homes"
+      Q5892713: "Hat Island Census Designated Place: a private island with homes"
+      Q55604922: "Barnes Lake: a private lake"
+      Q43401227: "Lake Youngs: a drinking water reservoir, closed to the public"
+      Q5597857: "Gravelly Lake: homes around it, the public cannot get to the lake"
+      Q3495736: "McNeil Island: an island with a detention center"
+      Q5087669: "Chatham Islands: reserve land that is protected"
+      Q27995361: "Barneston: a town that is gone, in a closed watershed"
+      Q27958680: "Hospital Reservation Historic District: inside a naval shipyard"
+      Q28153597: "Officers' Row Historic District: homes in a naval shipyard"
+      Q3206787: "Hoskins Field: a private airfield"
+      Q8003066: "Will Rogers – Wiley Post Memorial Seaplane Base: inside an airport's fence"
+      Q7959609: "Wagner Houseboat: a floating home"
+      Q6720187: "MV Westward: a private yacht"
+      Q5370985: "Emery Farmstead: a farm, nothing says that visitors are welcome"
+      Q6265404: "John and Kate Dougherty Farmstead: a farm, nothing says that visitors are welcome"
+      Q65119268: "Andrew and Bergette Hjertoos Farm: a working farm, nothing says that visitors are welcome"
+      Q4898104: "Bethsaida Swedish Evangelical Lutheran Church Parsonage: a house, nothing says that visitors are welcome"
+      Q2128527: "Rainier Club: a private club"
+      Q15885722: "Seattle Golf Club: a private club"
+      Q24896692: "College Club of Seattle: a private club"
+      # Found by reading: a service or homes for people in need
+      Q28125020: "Lyon Building: a shelter"
+      Q5451469: "Fire Station No. 23: housing assistance and help with food"
+      Q14713780: "King County Administration Building: offices with a sobering center"
+      Q5059326: "Center Park: homes for people with disabilities"
+      Q5152418: "Commerce Building: assisted housing"
+      Q105626555: "Rector Hotel: low-income housing"
+      Q6904747: "Monte Cristo Hotel: low-income housing"
+      Q4960570: "Bremerton Elks Temple Lodge No. 1181 Building: a charity for people in need"
+      Q5434900: "FareStart: job training for people in need"
+      Q5899904: "Hopelink: food banks and other help"
+      Q7887872: "United Indians of All Tribes: social services"
+      # Found by reading: a danger to a person, or an incident and not a place
+      Q256829: "George Washington Memorial Bridge: its text calls it a popular location for suicide"
+      Q28100199: "Man in Tree: an incident, not a place"
   stories:
     # The model that picks the history sentences; pick-stories needs it. Not set here, because every run costs money:
     # give it with the run.

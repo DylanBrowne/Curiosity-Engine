@@ -10,8 +10,8 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
- * The five rules that decide which places may be suggested, that is, put forward by the app on its own. In doubt a
- * place is left out. Pure rules, no I/O.
+ * The seven rules that decide which places may be suggested, that is, put forward by the app on its own. Pure rules, no
+ * I/O.
  */
 @Component
 class SuggestionRules {

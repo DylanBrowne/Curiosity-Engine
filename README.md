@@ -605,7 +605,7 @@ Settings (`curiosity.suggestions.*` in [`application.yml`](pipeline/src/main/res
 | `school-types` | Wikidata types of schools below college level. Must not be empty. |
 | `open-schools` | Schools that stay, because anyone can go to their events or classes. |
 | `still-there` | Places that stay although their summary reads as gone. |
-| `never` | Places that are never suggested, such as private homes. Their visit info is not shown either. |
+| `never` | Places that are never suggested, such as private homes, private islands, closed venues and shelters. No trail leads through them, and their visit info is not shown. |
 
 **To add an exception,** add the place's Wikidata ID with a reason to the list, then run `build-graph`:
 
@@ -775,7 +775,7 @@ links to a suggested place.
 
 **`nearby`** holds up to 8 suggested places within 5 km, closest first: 6 with a hook and 2 lesser-known ones, whose `hook`
 is `null`. If there are too few of one kind, the other fills in. They are picked at random, one from the first kilometer, one
-from the second, up to the fifth, and then again from the first. So the list differs at each request, and the page is sent
+from the second, up to the fifth, and then again from the first, each kind for itself. So the list differs at each request, and the page is sent
 with `Cache-Control: no-store`.
 
 **Errors** are JSON with `title`, `status` and `detail`, the standard problem format (RFC 9457). `detail` says what is

@@ -89,7 +89,8 @@ The API is different: it runs all the time and answers whoever asks.
   something else. It needs to know that reader, so it would be a request of its own next to this one.
 - **Today the pick is even and has no memory.** Every suggested place in the range is equally likely, because we have no
   measure yet of which one is better. (Since ADR 0011, 2026-12-26: places with a hook come first, and among them the pick is
-  even. The others come only if none in the range has a hook.) The server does not remember what it has shown, because that would mean keeping
+  even. The others come only if none in the range has a hook.
+  Since [ADR 0012](0012-nearby-and-little-known-places.md), 2026-12-26: one in four is a place without a hook.) The server does not remember what it has shown, because that would mean keeping
   something about each reader, and the API stores nothing. So the same place can come twice: 1 in 6 where only six
   places fit.
   Most answers lie near Seattle, because most places do: 1,028 of the 1,719 are within 20 km of downtown. Whoever wants
