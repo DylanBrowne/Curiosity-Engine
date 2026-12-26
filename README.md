@@ -33,6 +33,8 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
   and wheelchair access, and reports where OpenStreetMap and Wikidata disagree. It also checks that a
   linked feature has the place's name: in doubt, its address and website are not to be shown. That data
   stays in its own tables because of its license.
+- A read-only web API answers two requests: the page of a place or topic, and a random place worth suggesting, within
+  a distance if asked. It runs on this computer only, there is no hosting yet.
 - It is tested against real PostGIS with Testcontainers and a local fake server for Wikidata,
   Wikipedia, Commons, MusicBrainz, Open Library and the OpenStreetMap download.
 
@@ -44,7 +46,8 @@ The graph holds 8,253 Puget Sound places and 536 topics (2026-12-24). The
 - M3 (enrichment) design: [`docs/superpowers/specs/2026-12-22-m3-enrichment-design.md`](docs/superpowers/specs/2026-12-22-m3-enrichment-design.md)
 - M3b (OpenStreetMap) design: [`docs/superpowers/specs/2026-12-22-m3b-osm-design.md`](docs/superpowers/specs/2026-12-22-m3b-osm-design.md)
 - M4 (the API) design: [`docs/superpowers/specs/2026-12-24-m4-api-design.md`](docs/superpowers/specs/2026-12-24-m4-api-design.md).
-  Only its first part, the pipeline's decisions about what to show, is built.
+  Two of its three parts are built: the pipeline's decisions about what to show, and the API. The third, written
+  hooks, is not.
 - Architecture decisions: [`docs/adr/`](docs/adr/)
 
 OpenStreetMap data is © OpenStreetMap contributors, available under the
@@ -59,7 +62,7 @@ OpenStreetMap data is © OpenStreetMap contributors, available under the
 
 ```bash
 cp .env.example .env        # optional; defaults match the app's local defaults
-docker compose up -d        # local Postgres+PostGIS on port 5432 (re-run after pulling: the image changed in M2)
+docker compose up -d        # local Postgres+PostGIS on port 5432 (re-run after pulling: the image changed in M2, the port setting in M4)
 ./gradlew build             # compiles and runs all tests (tests start their own Postgres)
 ```
 
@@ -68,6 +71,7 @@ docker compose up -d        # local Postgres+PostGIS on port 5432 (re-run after 
 | Module | What it does |
 |---|---|
 | `pipeline/` | Batch jobs: `ingest` (Wikidata → `raw` → `staging`), `enrich-music` (MusicBrainz → `raw` → `staging`), `enrich-books` (Open Library → `raw` → `staging`), `enrich` (Wikipedia and Commons → `raw` → `staging`), `pick-stories` (Claude's answers → `raw` → `staging`), `enrich-osm` (OpenStreetMap → `raw` → `staging`) and `build-graph` (`staging` → `curated`), with a run log and quality-check results in `ops` |
+| `api/` | A read-only web program over `curated`: the page of a place or topic, and a random place worth suggesting. It shares the database schema with the pipeline, but no code |
 
 ## Running the pipeline
 
@@ -525,6 +529,11 @@ curiosity:
 An entry without a reason, or with a malformed ID, stops the program at start. So does a place that is on
 `never` and also on `open-schools` or `still-there`. The lists were made for Puget Sound.
 
+`build-graph` also stores the entries of `never` in `curated.suggestion_exception`, as far as they are in the graph.
+The API needs them, because no trail may lead through one. If an entry matches no item, the check
+`suggestion_exceptions_found` warns and names it (10 at most). Otherwise a private home that Wikidata merged into another
+ID would come back without anyone knowing.
+
 **Main hooks** (`curated.place_hook`) go to suggested places only:
 
 - a release or session by an artist whose item has an English Wikipedia article. The artist with the most
@@ -535,6 +544,120 @@ If the record names the exact day, the hook reads "<artist> played here on 4 Oct
 release it adds that you can still hear the show on it. The moment's own sentence stays if there is no exact
 day, at a recording studio or radio station (`curiosity.graph.studio-types`), and for a release that was only
 partly recorded there.
+
+### The API
+
+The API is a program of its own in `api/`. It reads the graph and answers two requests, as JSON:
+
+| Request | Answer |
+|---|---|
+| `GET /api/v1/items/{qid}` | The page of a place or topic, by its Wikidata ID. |
+| `GET /api/v1/suggestions/random` | A random place from `curated.suggestion`, with its page. |
+
+It can only read: its database user, `curiosity_api`, may read 13 tables of `curated` and change nothing. It answers
+this computer only. Why it is built like this: [ADR 0008](docs/adr/0008-separate-read-only-api.md).
+
+**Set it up once:**
+
+1. If your database is from before the API, run `docker compose up -d` again while no job is running. The database then
+   listens on this computer only. The data stays in its volume.
+2. Run `build-graph`. It contacts nobody. Any job applies the migration that makes the user, but only `build-graph`
+   fills the list of exceptions, which the API needs:
+
+   ```bash
+   ./gradlew :pipeline:bootRun --args="build-graph"
+   ```
+
+3. Give the user a password. It has none at first, so nobody can log in with one. Open `psql`:
+
+   ```bash
+   docker compose exec postgres psql -U curiosity -d curiosity
+   ```
+
+   Then type this. It asks for the password and keeps it out of the history:
+
+   ```
+   \password curiosity_api
+   ```
+
+**Start it:**
+
+```bash
+read -rs CURIOSITY_API_DB_PASSWORD && export CURIOSITY_API_DB_PASSWORD   # type the password, it is not shown
+./gradlew :api:bootRun
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CURIOSITY_API_DB_PASSWORD` | none | The password of the database user. Without it the program does not start, and says so. |
+| `CURIOSITY_API_DB_USER` | `curiosity_api` | The database user. Never use the pipeline's: it may change everything. |
+| `CURIOSITY_DB_URL` | `jdbc:postgresql://localhost:5432/curiosity` | The database, as for the pipeline. |
+
+The API does not read `.env`.
+
+**Ask it.** <http://127.0.0.1:8080/swagger-ui.html> describes both requests and every field, and can send them. The same
+as a file: <http://127.0.0.1:8080/v3/api-docs>. Or without a browser:
+
+```bash
+curl "http://127.0.0.1:8080/api/v1/items/Q5317"            # the Space Needle
+curl "http://127.0.0.1:8080/api/v1/suggestions/random"     # any suggested place
+# 10 to 20 km from downtown Seattle
+curl "http://127.0.0.1:8080/api/v1/suggestions/random?lat=47.608&lon=-122.335&minKm=10&maxKm=20"
+```
+
+The random request takes a position (`lat` and `lon`, both or neither) and with it a range (`minKm`, `maxKm`, or one of
+them). It answers `{ "distanceKm": 7.5, "place": { the page } }`; without a position `distanceKm` is `null`.
+
+An example of a page, shortened. It is from a test (`ItemPageIT`), so the place is invented:
+
+```json
+{
+  "qid": "Q1", "kind": "place", "label": "A hall", "description": "music hall in Seattle",
+  "hook": {
+    "kind": "music", "text": "An artist played here.",
+    "source": { "name": "MusicBrainz", "url": "https://example.org/Q1", "license": "CC0-1.0",
+                "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/" }
+  },
+  "location": { "lat": 47.6, "lon": -122.3 },
+  "nearby": [
+    { "item": { "qid": "Q3", "kind": "place", "label": "A house", "description": null, "hasContent": false },
+      "distanceMeters": 111 }
+  ],
+  "trails": []
+}
+```
+
+Left out here are `summary`, `image`, `music`, `books`, `visit`, `connected`, `connectedTotal` and the page's own
+`source`. In a real answer every field is there: a part we do not have is `null`, a list is empty. Every part names its
+source and license, or the page's `source` covers it, and whoever shows the part must show them. A **trail** is a way
+of 2 or 3 links to a suggested place.
+
+**Errors** are JSON with `title`, `status` and `detail`, the standard problem format (RFC 9457). `detail` says what is
+wrong, and never holds SQL or your position.
+
+| Status | When |
+|---|---|
+| 400 | The ID is not a Q and a number, or the position or range makes no sense. |
+| 404 | There is no such item, or no place in the range. Then the text says how far away the closest one is. |
+| 503 | The database is away or too slow, or no place can be suggested at all. |
+| 500 | Something else went wrong. The log says what. |
+
+One exception: an address with a character that is not allowed, such as `{`, gets a plain 400 page from the web server.
+
+**Your position is private.** The API neither stores nor logs it. That holds for the log levels as they are set. **Do
+not turn on debug logging for the web** (`logging.level.web`, `logging.level.org.springframework.web` or `debug: true`)
+where others use the API: Spring then logs whole addresses, position included.
+
+**When to restart it.** Not after an ordinary `build-graph`: that replaces rows in one transaction, and the next request
+reads the new graph. But restart it after a migration that changes a column the API reads. A kept connection still has
+the old query plan, and Postgres refuses it (`cached plan must not change result type`).
+
+**OpenStreetMap.** The part `visit` (address, website, wheelchair access) is
+[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL, and nothing from OpenStreetMap
+appears outside it. Whoever shows it must show that credit, which is in its `source`. `snapshotAt` says how old the data
+is. Whoever wants the whole OpenStreetMap layer gets an export on request through the
+[project's GitHub page](https://github.com/DylanBrowne/Curiosity-Engine). It is made with the command under
+[License](#license) and names the extract it was built from.
 
 ### Live runs
 
@@ -646,6 +769,8 @@ M4 live runs, part A (2026-12-25, Puget Sound, extract with data up to 2026-12-2
   [the name check, measured](docs/m4/osm-name-check.md#the-live-run).
 - **Music hooks:** 34.
 
+M4 live run, part B, the API: not done yet. Its numbers follow here with the run.
+
 Inspect the results:
 
 ```sql
@@ -739,6 +864,7 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
       summary.
     - It writes the places worth suggesting to `curated.suggestion`. Each of them that has one gets a main hook in
       `curated.place_hook` (see [Suggestions and main hooks](#suggestions-and-main-hooks-build-graph)).
+    - It stores the places that must never be suggested in `curated.suggestion_exception`.
     - It marks in `curated.osm_link.show_visit` whose visit info may be shown (see the
       [name check](#the-name-check-whose-visit-info-may-be-shown)).
     - It also rebuilds `curated.book` and `curated.book_link` from book staging, for items in the graph.
@@ -749,7 +875,8 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
       staged).
     - Another blocking check, `image_license_allowed`: every curated image must have an allow-listed
       license and its required attribution.
-    - Warnings: isolated places, and hub topics.
+    - Warnings: isolated places, hub topics, and entries of the `never` list that match no item
+      (`suggestion_exceptions_found`).
     - Reports, for information only: `enrichment_coverage` reports how many places and
       topics have a summary and an image. `osm_coverage` reports how many places have an OpenStreetMap
       link, an outline and visit info that may be shown (a street, website or wheelchair access that passed the
@@ -814,7 +941,12 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
 - **No history sentence is published.** In two samples of 20 picks 12 and 14 were good, and 16 are needed (ADR 0007). So only
   a suggested place with a music moment can have a main hook: 34 places, measured read-only on 2026-12-24.
 - **A closing date is known only where MusicBrainz has one** (`curated.venue_end`). Such a place is not suggested and has no
-  main hook, but its music moments remain, so a page must show the date with them.
+  main hook, but its music moments remain. The API does not show the date, because it was wrong for 2 of the 7 places
+  that have one: KEXP and the Hall of Justice studio are in use. The summaries of the other 5 say "was".
+- **Distances in the API are straight lines,** not ways by road. A place across the water can be close on the page and
+  far by car.
+- **The API is not hosted.** It answers this computer only. What hosting still needs is in
+  [ADR 0008](docs/adr/0008-separate-read-only-api.md).
 - **A book subject is a loose match.** A town's list can hold novels set there and census reports.
 - **An author name that contains `|` is treated as spam and ignored.** A work with no other author name is
   left out.
