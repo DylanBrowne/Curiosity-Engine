@@ -42,4 +42,14 @@ class DatabaseAwayIT {
 
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(6));
     }
+
+    /** What is wrong with a range is known without the database. A good request shows that it is away. */
+    @Test
+    void badRangeIs400WithoutADatabase() throws Exception {
+        mvc.perform(get("/api/v1/suggestions/random?lat=91&lon=0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("The parameter 'lat' must be between -90 and 90."));
+        mvc.perform(get("/api/v1/suggestions/random?lat=0&lon=0"))
+                .andExpect(status().isServiceUnavailable());
+    }
 }

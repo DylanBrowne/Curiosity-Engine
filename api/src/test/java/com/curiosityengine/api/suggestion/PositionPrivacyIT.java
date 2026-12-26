@@ -1,0 +1,92 @@
+package com.curiosityengine.api.suggestion;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.curiosityengine.api.support.ApiTestBase;
+import java.io.IOException;
+import java.net.Socket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.test.web.server.LocalServerPort;
+
+/**
+ * A position must not reach the log or the text of an error. The server is a real one, with the log levels of
+ * {@code application.yml}: Tomcat reads an address before any code of ours does.
+ */
+@ExtendWith(OutputCaptureExtension.class)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "spring.datasource.hikari.maximum-pool-size=4")
+class PositionPrivacyIT extends ApiTestBase {
+
+    private static final String PATH = "/api/v1/suggestions/random";
+
+    /** Digits that nothing else in this test holds. */
+    private static final String HERE = PATH + "?lat=47.61234&lon=-122.33987";
+
+    @LocalServerPort
+    private int port;
+
+    private final HttpClient http = HttpClient.newHttpClient();
+
+    @Test
+    void positionIsNotLogged(CapturedOutput output) throws Exception {
+        graph.clear();
+        // Nothing to suggest.
+        expect(503, "no places to suggest", HERE);
+
+        graph.place("Q1", "A hill", 47.7, -122.3);
+        graph.suggestion("Q1");
+        expect(200, "\"qid\":\"Q1\"", HERE);
+        expect(400, "must not be negative", HERE + "&minKm=-1");
+        expect(400, "'lat' must be a number", PATH + "?lat=47.61234x&lon=-122.33987");
+        expect(400, "'lon' must be a number", PATH + "?lat=47.61234&lon=-122.33987x");
+        expect(400, "belong together", PATH + "?lat=47.61234");
+        expect(404, "No place within", HERE + "&maxKm=0.001");
+        // The query with the position fails, and its failure is logged.
+        graph.whileSuggestionsAreLocked(() -> expect(503, "cannot be read", HERE));
+
+        // Addresses that no client library would send as they are.
+        expectRaw("400", PATH + "?lat=47.61234&lon=-122.33987{");
+        expectRaw("400", PATH + "?lat=47.61234%zz&lon=-122.33987%zz");
+        expectRaw("400", PATH + "?lat=47.61234%&lon=-122.33987%");
+        expectRaw("400", PATH + "?lat=47.61234%ff&lon=-122.33987%ff");
+
+        // Also where no code of ours asks for a position.
+        expectRaw("200", "/api/v1/items/Q1?lat=47.61234%zz&lon=-122.33987%zz");
+        expectRaw("404", "/api/v1/nothing?lat=47.61234%zz&lon=-122.33987%zz");
+
+        assertThat(output).contains("The data could not be read", "st_distance");
+        assertThat(output).doesNotContain("61234").doesNotContain("33987");
+    }
+
+    private void expect(int status, String text, String address) {
+        try {
+            HttpResponse<String> response = http.send(
+                    HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + address)).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(status);
+            assertThat(response.body()).contains(text).doesNotContain("61234").doesNotContain("33987");
+        } catch (IOException | InterruptedException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private void expectRaw(String status, String address) throws IOException {
+        try (var socket = new Socket("127.0.0.1", port)) {
+            socket.setSoTimeout(10_000);
+            socket.getOutputStream().write(("GET " + address + " HTTP/1.1\r\nHost: localhost\r\n"
+                    + "Connection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            String response = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(response).startsWith("HTTP/1.1 " + status)
+                    .doesNotContain("61234").doesNotContain("33987");
+        }
+    }
+}

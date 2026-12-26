@@ -40,6 +40,14 @@ public final class GraphFixture {
         transaction.executeWithoutResult(status -> writes.run());
     }
 
+    /** Runs while no query can read the suggestions, so that the API's runs out of time. */
+    public void whileSuggestionsAreLocked(Runnable requests) {
+        inOneTransaction(() -> {
+            jdbc.sql("lock table curated.suggestion in access exclusive mode").update();
+            requests.run();
+        });
+    }
+
     public void place(String qid, String label, double lat, double lon) {
         jdbc.sql("""
                         insert into curated.item (qid, kind, label, geog, license, source_run_id)
