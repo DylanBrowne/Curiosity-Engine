@@ -15,8 +15,10 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
- * Turns every failure into a problem answer. An answer never carries an exception's own text, which can hold SQL and
- * table names. The cause goes to the log, and the request's address does not, because it can hold a position.
+ * Turns every failure into a problem answer. A 503 or a 500 never carries the exception's own text, which can hold SQL
+ * and table names. A 404 carries the text of our own exception, and Spring's own 4xx answers carry Spring's text, which
+ * can repeat the value of a parameter. The cause of a 503 or 500 goes to the log, and the request's address does not,
+ * because it can hold a position.
  */
 @RestControllerAdvice
 class ApiErrors extends ResponseEntityExceptionHandler {
@@ -28,7 +30,10 @@ class ApiErrors extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
-    /** No connection, a failed query, or out of time. All of them can pass. */
+    /**
+     * No connection, a failed query, or out of time. Most pass by themselves. Some do not, such as a missing table or
+     * right, and the log tells which one it was.
+     */
     @ExceptionHandler({DataAccessException.class, TransactionException.class})
     ProblemDetail dataUnavailable(RuntimeException e) {
         log.warn("The data could not be read", e);

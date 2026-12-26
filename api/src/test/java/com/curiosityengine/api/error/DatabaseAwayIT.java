@@ -13,10 +13,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** Its own database is a port where nothing listens. The program starts, and its first request finds out. */
+/**
+ * Its own database is a port where nothing listens. The program starts, and its first request finds out.
+ *
+ * <p>Left alone, the pool checks the database when the first request creates it, and fails at once. Without that check
+ * the request waits for a connection, as in a running API whose database goes away, so the time limit is tested.
+ */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:postgresql://127.0.0.1:1/curiosity",
-        "spring.datasource.password=unused"
+        "spring.datasource.password=unused",
+        "spring.datasource.hikari.initialization-fail-timeout=-1"
 })
 @AutoConfigureMockMvc
 class DatabaseAwayIT {

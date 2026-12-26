@@ -9,7 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Marks the one transaction of a request. A build may replace the graph at any moment, so all queries of a request
- * read the same snapshot, taken by the first of them. One query may take 2 seconds, the whole request 5.
+ * read the same snapshot, taken by the first of them. One query may take 2 seconds, the whole transaction 5. Those 5
+ * start once the request has its connection, and waiting for one can take up to 3 more.
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
