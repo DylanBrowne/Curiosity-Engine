@@ -41,6 +41,8 @@ The model is the one from the trial. Another one would need another trial.
 
 ### What a random suggestion shows
 
+*Note, 2026-12-26:* replaced by B, one in four, in [ADR 0012](0012-nearby-and-little-known-places.md).
+
 | | Option | Trade-off |
 |---|---|---|
 | **A (chosen)** | Places with a hook first, others only if the range has none | Every answer gives a reason to go. The places without a hook rarely come by chance; they remain as pages, neighbors and ends of trails. |

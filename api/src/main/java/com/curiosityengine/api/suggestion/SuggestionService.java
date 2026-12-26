@@ -1,9 +1,11 @@
 package com.curiosityengine.api.suggestion;
 
+import com.curiosityengine.api.DiscoveryProperties;
 import com.curiosityengine.api.ReadsOneGraph;
 import com.curiosityengine.api.error.NoPlaceInRangeException;
 import com.curiosityengine.api.error.NoSuggestionsException;
 import com.curiosityengine.api.page.PageService;
+import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.stereotype.Service;
 
 /** Picks a place and puts its page next to it. Both come from the same build of the graph. */
@@ -14,18 +16,24 @@ class SuggestionService {
 
     private final PageService pages;
 
-    SuggestionService(SuggestionRepository suggestions, PageService pages) {
+    private final DiscoveryProperties discovery;
+
+    SuggestionService(SuggestionRepository suggestions, PageService pages, DiscoveryProperties discovery) {
         this.suggestions = suggestions;
         this.pages = pages;
+        this.discovery = discovery;
     }
 
     /**
+     * A place with a hook, or for a share of the requests a lesser-known one.
+     *
      * @throws NoPlaceInRangeException if there are places to suggest, but none in the range
      * @throws NoSuggestionsException if there is no place to suggest at all
      */
     @ReadsOneGraph
     Suggestion random(Range range) {
-        SuggestionRepository.Pick pick = suggestions.random(range).orElseThrow(() -> nothingFor(range));
+        boolean littleKnown = ThreadLocalRandom.current().nextDouble() < discovery.littleKnownShare();
+        SuggestionRepository.Pick pick = suggestions.random(range, littleKnown).orElseThrow(() -> nothingFor(range));
         Double km = pick.km() == null ? null : Math.round(pick.km() * 10) / 10.0;
         return new Suggestion(km, pages.page(pick.qid()));
     }
