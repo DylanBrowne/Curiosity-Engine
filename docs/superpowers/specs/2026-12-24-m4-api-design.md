@@ -11,8 +11,8 @@
   0004 (OpenStreetMap data stays in its own layer and carries its credit)
 - Evidence: `docs/m4/osm-name-check.md`, the judged OpenStreetMap matches
 - New ADRs, written with the plan: 0008 (a separate read-only API program that queries the curated tables live) and
-  0009 (the pipeline decides what may be suggested, and which OpenStreetMap matches are trusted). Part C adds 0010
-  (hooks are written in Claude Code), which replaces 0007
+  0009 (the pipeline decides what may be suggested, and which OpenStreetMap matches are trusted). Part C adds 0011
+  (hooks are written in Claude Code), which replaces 0007. (Planned as 0010, which the database users took on 2026-12-26.)
 - Changed on 2026-12-25 by the plan for part B, `docs/superpowers/plans/2026-12-25-m4b-api.md`, which Dylan approved.
   Each change is a note with that date at the place it changes. The text around it is the design as it was approved.
 

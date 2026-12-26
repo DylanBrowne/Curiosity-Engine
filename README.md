@@ -22,8 +22,8 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
   attribution stored per record. Only allow-listed image licenses are kept.
 - An `enrich-music` job adds up to three music moments to a place from MusicBrainz, such as a session or
   a release recorded there. `build-graph` links the place to their artists.
-- `build-graph` also decides which places are worth suggesting (`curated.suggestion`) and gives some of them
-  one sentence to show first, their main hook.
+- `build-graph` also decides which places are worth suggesting (`curated.suggestion`) and gives about 40% of them
+  one or two sentences to show first, their main hook. Most hooks were written by AI from the place's Wikipedia summary.
 - An `enrich-books` job adds a few books from Open Library: books about a town or county, and books by the
   people that places link to.
 - A `pick-stories` job lets a language model, Claude Haiku, pick the one sentence of a place's Wikipedia summary that
@@ -46,8 +46,7 @@ The graph holds 8,253 Puget Sound places and 536 topics (2026-12-24). The
 - M3 (enrichment) design: [`docs/superpowers/specs/2026-12-22-m3-enrichment-design.md`](docs/superpowers/specs/2026-12-22-m3-enrichment-design.md)
 - M3b (OpenStreetMap) design: [`docs/superpowers/specs/2026-12-22-m3b-osm-design.md`](docs/superpowers/specs/2026-12-22-m3b-osm-design.md)
 - M4 (the API) design: [`docs/superpowers/specs/2026-12-24-m4-api-design.md`](docs/superpowers/specs/2026-12-24-m4-api-design.md).
-  Two of its three parts are built: the pipeline's decisions about what to show, and the API. The third, written
-  hooks, is not.
+  All three parts are built: the pipeline's decisions about what to show, the API, and the written hooks.
 - Architecture decisions: [`docs/adr/`](docs/adr/)
 
 OpenStreetMap data is © OpenStreetMap contributors, available under the
@@ -625,11 +624,48 @@ ID would come back without anyone knowing.
 - a release or session by an artist whose item has an English Wikipedia article. The artist with the most
   sitelinks wins, then the moment ranked first. Events are no hooks.
 - else the place's history sentence, if it has one (none is published now).
+- else the written hook, if there is one (see [below](#written-hooks)).
 
 If the record names the exact day, the hook reads "<artist> played here on 4 October 1992.", and for a
 release it adds that you can still hear the show on it. The moment's own sentence stays if there is no exact
 day, at a recording studio or radio station (`curiosity.graph.studio-types`), and for a release that was only
 partly recorded there.
+
+#### Written hooks
+
+Most hooks were written by an AI, Claude Opus 5.6, from the place's stored Wikipedia summary and nothing else. They are
+lines of a file, [`written-hooks.tsv`](pipeline/src/main/resources/hooks/written-hooks.tsv), so no job asks a language
+model. The rule for them is [`docs/m4/hook-rule.md`](docs/m4/hook-rule.md), and the reasons are in
+[ADR 0011](docs/adr/0011-written-hooks.md).
+
+Each line is one place: the hook, the exact words of the summary it rests on, and the revision of the article, or the reason
+why there is no hook. `https://en.wikipedia.org/w/index.php?oldid=<revision_id>` shows that revision. **To correct a hook,**
+edit its line and run `build-graph`. A mistake in the form stops the program and names the line. The columns, with a tab
+between them:
+
+| Column | What it holds |
+|---|---|
+| `qid`, `place` | The Wikidata ID, and the name for whoever reads the file. |
+| `revision_id` | The revision of the article the line was written from (`curated.item_summary.revision_id`). |
+| `hook` | One or two sentences, at most 160 characters. Empty if there is none. |
+| `based_on` | The exact words of the summary it rests on. Between two passages stands ` [...] `, with a space on each side. |
+| `no_hook_because` | The reason, if there is no hook. A line has either a hook or a reason. |
+| `written_by` | Who wrote or corrected it: the model, or a person. Never empty. |
+
+`build-graph` publishes a hook only if it still fits the place's current summary: the words it rests on must be there, word
+for word, and so must its numbers in digits and its words with a capital letter. The check `written_hooks` warns otherwise, and names up to 10 places
+for each case:
+
+- `left out`: hooks whose words (`quote`), numbers (`number`) or names (`name`) are not in the summary any more. Compare the
+  article and correct the line.
+- `places nobody has read yet`: suggested places with a summary but without a hook or a line, for example after an `ingest`.
+  Write a line for each.
+
+The check compares single words, not the sense. It does not see a number in words ("two islands"), a new name made of known
+words, or a name at the start of a sentence. So somebody else than the writer has to read every new hook.
+
+**License:** the hooks and the passages in the file are taken from Wikipedia articles, partly changed, and are available under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The authors are in the history of each article.
 
 ### The API
 
@@ -638,7 +674,7 @@ The API is a program of its own in `api/`. It reads the graph and answers two re
 | Request | Answer |
 |---|---|
 | `GET /api/v1/items/{qid}` | The page of a place or topic, by its Wikidata ID. |
-| `GET /api/v1/suggestions/random` | A random place from `curated.suggestion`, with its page. |
+| `GET /api/v1/suggestions/random` | A random place from `curated.suggestion`, with its page. For now one with a hook, and another only if none in the range has one. How it is picked may change. |
 
 It can only read: its database user, `curiosity_api`, may read 13 tables of `curated` and change nothing. It answers
 this computer only. Why it is built like this: [ADR 0008](docs/adr/0008-separate-read-only-api.md).
@@ -658,6 +694,9 @@ this computer only. Why it is built like this: [ADR 0008](docs/adr/0008-separate
    `graph NOT promoted, blocked by: …` or `Run <number> failed`, the old graph stays: remove the cause (the failed
    checks are in `ops.quality_check_result`) and run it again. Only `failed (graph was promoted)` means that the new
    graph is there all the same.
+
+**After an update of the programs,** run `build-graph` before you start the API again: the new API may need a column that only
+a job of the pipeline adds.
 
 **Start it:**
 
@@ -716,8 +755,9 @@ An example of a page, shortened. It is from a test (`ItemPageIT`), so the place 
 
 Left out here are `summary`, `image`, `music`, `books`, `visit`, `connected`, `connectedTotal` and the page's own
 `source`. In a real answer every field is there: a part we do not have is `null`, a list is empty. Every part names its
-source and license, or the page's `source` covers it, and whoever shows the part must show them. A **trail** is a way
-of 2 or 3 links to a suggested place.
+source and license, or the page's `source` covers it, and whoever shows the part must show them. A hook of the kind `written`
+is by AI: please say so, for example "Written by AI from the Wikipedia article", with the link. A **trail** is a way of 2 or 3
+links to a suggested place.
 
 **Errors** are JSON with `title`, `status` and `detail`, the standard problem format (RFC 9457). `detail` says what is
 wrong, and never holds SQL or your position.
@@ -881,6 +921,19 @@ M4, the database users (2026-12-26, same extract):
 - **`build-graph` as `curiosity_pipeline`:** promoted, 1,698 suggestions. That is two fewer: the Navy supply ships USNS
   Rainier and USNS Bridge are new on the list of exceptions. All 96 match an item.
 
+M4 live run, part C, the written hooks (2026-12-26, same extract):
+
+| Run | Result |
+|---|---|
+| `build-graph` | 8 s, with migration V36 applied before it. All blocking checks passed. |
+| All 8,789 pages, four at a time | 29 s, every answer a 200. Half within 12 ms, 95 of 100 within 18 ms. |
+| 2,000 random places | 651 different ones, none more than 9 times. Each of 450 more had a hook: 431 written, 19 about music. |
+
+- **Hooks:** 695 of the 1,698 suggested places have one (41%): 661 written, 34 about music. None was left out by the check,
+  and no place is waiting to be read.
+- **The writing:** 710 first drafts. The second reading kept 577 as they were, corrected 60, dropped 73 and added 12. Dylan
+  read 10 random ones and found all 10 good.
+
 Inspect the results as the pipeline's user, so that no query runs with an administrator's rights. Inside the container it
 needs no password either:
 
@@ -990,8 +1043,8 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
       staged).
     - Another blocking check, `image_license_allowed`: every curated image must have an allow-listed
       license and its required attribution.
-    - Warnings: isolated places, hub topics, and entries of the `never` list that match no item
-      (`suggestion_exceptions_found`).
+    - Warnings: isolated places, hub topics, entries of the `never` list that match no item
+      (`suggestion_exceptions_found`), and written hooks that no longer fit or are missing (`written_hooks`).
     - Reports, for information only: `enrichment_coverage` reports how many places and
       topics have a summary and an image. `osm_coverage` reports how many places have an OpenStreetMap
       link, an outline and visit info that may be shown (a street, website or wheelchair access that passed the
@@ -1053,8 +1106,10 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   next, its old moments show again until MusicBrainz answers.
 - **A small region has no room for a skipped venue.** With three or fewer venues, one skipped venue is more
   than 25% and ends the run. The same holds for releases.
-- **No history sentence is published.** In two samples of 20 picks 12 and 14 were good, and 16 are needed (ADR 0007). So only
-  a suggested place with a music moment can have a main hook: 34 places, measured read-only on 2026-12-24.
+- **No history sentence is published.** In two samples of 20 picks 12 and 14 were good, and 16 are needed (ADR 0007). The
+  written hooks took their place (ADR 0011).
+- **Most suggested places have no main hook** (1,003 of 1,698 on 2026-12-26), because their summary gives no reason to go. They remain as pages, neighbors
+  and ends of trails, but a random suggestion shows one only if its range has no place with a hook.
 - **A closing date is known only where MusicBrainz has one** (`curated.venue_end`). Such a place is not suggested and has no
   main hook, but its music moments remain. The API does not show the date, because it was wrong for 2 of the 7 places
   that have one: KEXP and the Hall of Justice studio are in use. The summaries of the other 5 say "was".

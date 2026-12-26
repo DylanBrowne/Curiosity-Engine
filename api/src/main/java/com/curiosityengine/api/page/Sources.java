@@ -42,7 +42,7 @@ final class Sources {
         return new Source("Wikimedia Commons", url, licenseName, licenseUrl);
     }
 
-    /** A {@code music} hook comes from MusicBrainz, a {@code history} hook from Wikipedia. */
+    /** A {@code music} hook comes from MusicBrainz, a {@code history} or {@code written} hook from Wikipedia. */
     static Source hook(String kind, String url, String license) {
         return kind.equals("music") ? musicBrainz(url, license) : wikipedia(url, license);
     }

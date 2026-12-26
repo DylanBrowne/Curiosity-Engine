@@ -73,11 +73,13 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(results(result.runId())).containsOnlyKeys(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
                 "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage",
-                "suggestion_count_drop", "suggestion_coverage", "suggestion_exceptions_found");
+                "suggestion_count_drop", "suggestion_coverage", "suggestion_exceptions_found",
+                "written_hooks");
         assertThat(result.checks()).extracting(QualityCheckResult::name).containsExactly(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
                 "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage",
-                "suggestion_count_drop", "suggestion_coverage", "suggestion_exceptions_found");
+                "suggestion_count_drop", "suggestion_coverage", "suggestion_exceptions_found",
+                "written_hooks");
         String summary = jdbc.sql("select detail from ops.quality_check_result "
                 + "where run_id = :r and check_name = 'summary'")
                 .param("r", result.runId()).query(String.class).single();
@@ -100,7 +102,7 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(run.status()).isEqualTo(RunStatus.FAILED);
         assertThat(run.errorMessage()).contains("place_count_drop");
         assertThat(results(second.runId())).containsEntry("place_count_drop", false);
-        assertThat(results(second.runId())).hasSize(12);
+        assertThat(results(second.runId())).hasSize(13);
     }
 
     @Test
@@ -329,7 +331,7 @@ class BuildGraphJobIT extends PostgresTestBase {
                 """).param("r", result.runId()).query().singleRow())
                 .containsEntry("severity", "INFO").containsEntry("passed", true)
                 .containsEntry("detail",
-                        "places: moments=3/4 (75.0%) hook=2/4 (50.0%) (music=2, history=0) books=1/4 (25.0%);"
+                        "places: moments=3/4 (75.0%) hook=2/4 (50.0%) (music=2, history=0, written=0) books=1/4 (25.0%);"
                         + " topics: books=1/2 (50.0%); stories left out: unapproved=0 stale=0");
     }
 

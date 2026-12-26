@@ -13,7 +13,7 @@ class GraphPropertiesTest {
 
     @Test
     void acceptsPositiveValues() {
-        assertThat(new GraphProperties(8, 1500, List.of())).isEqualTo(new GraphProperties(8, 1500.0, List.of()));
+        assertThat(new GraphProperties(8, 1500, List.of(), null)).isEqualTo(new GraphProperties(8, 1500.0, List.of(), null));
     }
 
     @Test
@@ -26,15 +26,15 @@ class GraphPropertiesTest {
 
     @Test
     void rejectsNonPositiveK() {
-        assertThatThrownBy(() -> new GraphProperties(0, 1500, List.of())).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> new GraphProperties(0, 1500, List.of(), null)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("nearby-k");
     }
 
     @Test
     void rejectsNonPositiveRadius() {
-        assertThatThrownBy(() -> new GraphProperties(8, 0, List.of())).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> new GraphProperties(8, 0, List.of(), null)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("nearby-radius-m");
-        assertThatThrownBy(() -> new GraphProperties(8, Double.NaN, List.of()))
+        assertThatThrownBy(() -> new GraphProperties(8, Double.NaN, List.of(), null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

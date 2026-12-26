@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Rebuilds the {@code curated} schema from {@code staging}. The steps are set-based SQL, so no rows travel through
- * Java, except in {@link SuggestionBuilder}, whose rules are in Java. The OpenStreetMap layer has a
+ * Java, except in {@link SuggestionBuilder} and {@link HookBuilder}, whose rules are in Java. The OpenStreetMap layer has a
  * license of its own, so {@link OsmLayerBuilder} builds it and nothing here reads it (ADR 0004).
  * {@link MusicLayerBuilder} adds what MusicBrainz knows, {@link BookLayerBuilder} the books,
  * {@link StoryLayerBuilder} the approved history sentences, {@link SuggestionBuilder} the places that may be
@@ -78,8 +78,8 @@ public class GraphBuilder {
         bookLayer.rebuild();
         storyLayer.rebuild(); // needs the summaries
         SuggestionStats suggested = suggestions.rebuild(); // needs the summaries, images and music
-        hooks.rebuild(); // last: it chooses from what the others wrote
-        return stats(osm, suggested);
+        WrittenHookStats written = hooks.rebuild(); // last: it chooses from what the others wrote
+        return stats(osm, suggested, written);
     }
 
     private void insertPlaces(long runId) {
@@ -168,7 +168,7 @@ public class GraphBuilder {
                 """).param("radius", props.nearbyRadiusM()).param("k", props.nearbyK()).update();
     }
 
-    private GraphStats stats(OsmStats osm, SuggestionStats suggestions) {
+    private GraphStats stats(OsmStats osm, SuggestionStats suggestions, WrittenHookStats writtenHooks) {
         Map<String, Integer> edgesByType = new LinkedHashMap<>();
         jdbc.sql("select edge_type, count(*) as n from curated.edge group by edge_type order by edge_type")
                 .query(rs -> {
@@ -223,7 +223,8 @@ public class GraphBuilder {
                 new ReasonStats(intOf(reasons, "places_with_moments"), intOf(reasons, "music_hooks"),
                         intOf(reasons, "places_with_books"), intOf(reasons, "topics_with_books"),
                         intOf(reasons, "history_hooks"), stories.unapproved(), stories.stale()),
-                suggestions);
+                suggestions,
+                writtenHooks);
     }
 
     private static int intOf(Map<String, Object> row, String column) {

@@ -14,15 +14,15 @@ import org.springframework.stereotype.Repository;
 class SuggestionRepository {
 
     /**
-     * How one of the places that fit is picked: by even chance, because nothing says yet which one is better. This is
-     * the only place that decides it. What a better pick needs to know about a place comes from the pipeline, as a
-     * column of {@code curated.suggestion} (ADR 0009).
+     * How one of the places that fit is picked: by even chance among those with a hook, and among the others only if none
+     * has one (ADR 0011). This is the only place that decides it. What a better pick needs to know about a place comes
+     * from the pipeline, as a column of {@code curated.suggestion} (ADR 0009).
      */
-    private static final String PICK_ONE = " order by random() limit 1";
+    private static final String PICK_ONE = " order by has_hook desc, random() limit 1";
 
     private static final String NO_DISTANCES = """
             with d as (
-                select g.qid, null::double precision as km
+                select g.qid, g.has_hook, null::double precision as km
                 from curated.suggestion g
             )
             """;
@@ -30,7 +30,7 @@ class SuggestionRepository {
     /** The longitude comes first in a point. */
     private static final String DISTANCES = """
             with d as materialized (
-                select g.qid, st_distance(i.geog, st_makepoint(:lon, :lat)::geography) / 1000 as km
+                select g.qid, g.has_hook, st_distance(i.geog, st_makepoint(:lon, :lat)::geography) / 1000 as km
                 from curated.suggestion g
                 join curated.item i using (qid)
             )

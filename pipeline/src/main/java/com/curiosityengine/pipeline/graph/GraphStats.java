@@ -22,8 +22,10 @@ import java.util.Map;
  * @param reasons           how many places have a music moment, how many a main hook from music or from history and
  *                          how many places with books, and how many topics have books
  * @param suggestions       how many places may be suggested, and why the others may not
+ * @param writtenHooks      how many written hooks were published and left out
  */
 public record GraphStats(
         int places, int topics, Map<String, Integer> edgesByType, int linksTotal, int linksUnresolved,
         int summaries, int images, int placesWithSummary, int placesWithImage, int topicsWithSummary,
-        int topicsWithImage, OsmStats osm, ReasonStats reasons, SuggestionStats suggestions) {}
+        int topicsWithImage, OsmStats osm, ReasonStats reasons, SuggestionStats suggestions,
+        WrittenHookStats writtenHooks) {}

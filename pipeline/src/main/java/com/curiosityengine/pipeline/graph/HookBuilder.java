@@ -1,23 +1,32 @@
 package com.curiosityengine.pipeline.graph;
 
+import com.curiosityengine.pipeline.graph.WrittenHookCheck.Problem;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Chooses each place's main hook, the one sentence an app shows first, from what is already in {@code curated}. Only
- * a place in {@code curated.suggestion} gets one, and only if there is a reason to go there.
+ * Chooses each place's main hook, the one or two sentences an app shows first: from what is already in {@code curated},
+ * or else from the {@link WrittenHookFile}. Only a place in {@code curated.suggestion} gets one, and only if there is a
+ * reason to go there.
  *
- * <p>Like {@link GraphBuilder}, which calls it, it opens no transaction: both steps run in that of the build.
+ * <p>Like {@link GraphBuilder}, which calls it, it opens no transaction: every step runs in that of the build.
  */
 @Component
 class HookBuilder {
 
     private final JdbcClient jdbc;
     private final GraphProperties props;
+    private final WrittenHookFile writtenHooks;
 
-    HookBuilder(JdbcClient jdbc, GraphProperties props) {
+    HookBuilder(JdbcClient jdbc, GraphProperties props, WrittenHookFile writtenHooks) {
         this.jdbc = jdbc;
         this.props = props;
+        this.writtenHooks = writtenHooks;
     }
 
     /** Empties the table. Call it before the items are deleted, because the hooks reference them. */
@@ -26,9 +35,19 @@ class HookBuilder {
     }
 
     /**
-     * Fills the empty table. Call it after the music and story layers are built and the suggestions are chosen.
-     *
-     * <p>A place's music hook is a release or session by an artist people can look up, one whose item has an English
+     * Fills the empty table, and marks the suggestions that have a hook. Call it after the music and story layers are
+     * built and the suggestions are chosen.
+     */
+    WrittenHookStats rebuild() {
+        insertMusicAndHistory();
+        WrittenHookStats written = insertWritten();
+        jdbc.sql("update curated.suggestion set has_hook = true where qid in (select qid from curated.place_hook)")
+                .update();
+        return written;
+    }
+
+    /**
+     * A place's music hook is a release or session by an artist people can look up, one whose item has an English
      * Wikipedia article: a name nobody knows is no reason to go. The best known artist wins, by the number of
      * sitelinks, then the moment ranked first. A place without such a moment gets its history sentence, if it has one.
      *
@@ -36,7 +55,7 @@ class HookBuilder {
      * item: a joint credit can name people by last name only. At a studio or a radio station nobody played to an
      * audience, so the moment's own text stays. So does that of a release that was only partly recorded at the place.
      */
-    void rebuild() {
+    private void insertMusicAndHistory() {
         jdbc.sql("""
                 insert into curated.place_hook (qid, kind, text, source_url, license)
                 select distinct on (c.qid) c.qid, c.kind, c.text, c.source_url, c.license
@@ -68,6 +87,54 @@ class HookBuilder {
                 order by c.qid, c.preference, c.sitelinks desc, c.position
                 """)
                 .param("studios", props.studioTypes().toArray(String[]::new))
+                .update();
+    }
+
+    /** A place that still has no hook gets the written one, if that fits the place's current summary. */
+    private WrittenHookStats insertWritten() {
+        List<WrittenHook> fitting = new ArrayList<>();
+        SortedMap<Problem, List<String>> leftOut = new TreeMap<>();
+        List<String> withoutLine = new ArrayList<>();
+        for (Unhooked place : unhooked()) {
+            Optional<WrittenHook> line = writtenHooks.line(place.qid());
+            if (line.isEmpty()) {
+                withoutLine.add(place.qid());
+            } else if (!line.get().isEmpty()) {
+                Optional<Problem> problem = WrittenHookCheck.problem(line.get(), place.label(), place.summary());
+                if (problem.isPresent()) {
+                    leftOut.computeIfAbsent(problem.get(), p -> new ArrayList<>()).add(place.qid());
+                } else {
+                    fitting.add(line.get());
+                }
+            }
+        }
+        insert(fitting);
+        return new WrittenHookStats(fitting.size(), leftOut, withoutLine);
+    }
+
+    /** A suggested place with a summary and without a hook. */
+    private record Unhooked(String qid, String label, String summary) {}
+
+    private List<Unhooked> unhooked() {
+        return jdbc.sql("""
+                select i.qid, i.label, m.extract as summary
+                from curated.suggestion s
+                join curated.item i on i.qid = s.qid
+                join curated.item_summary m on m.qid = s.qid
+                where not exists (select 1 from curated.place_hook h where h.qid = s.qid)
+                """).query(Unhooked.class).list();
+    }
+
+    /** A written hook is a changed version of the summary, so it has the same source and license. */
+    private void insert(List<WrittenHook> hooks) {
+        jdbc.sql("""
+                insert into curated.place_hook (qid, kind, text, source_url, license)
+                select h.qid, 'written', h.text, m.source_url, m.license
+                from unnest(cast(:qids as text[]), cast(:texts as text[])) as h(qid, text)
+                join curated.item_summary m on m.qid = h.qid
+                """)
+                .param("qids", hooks.stream().map(WrittenHook::qid).toArray(String[]::new))
+                .param("texts", hooks.stream().map(WrittenHook::text).toArray(String[]::new))
                 .update();
     }
 }

@@ -151,7 +151,7 @@ class OpenApiIT extends ApiTestBase {
 
         assertDescriptionNames(schemas, "Page", "kind", "place", "topic");
         assertDescriptionNames(schemas, "SmallItem", "kind", "place", "topic");
-        assertDescriptionNames(schemas, "Hook", "kind", "music", "history");
+        assertDescriptionNames(schemas, "Hook", "kind", "music", "history", "written");
         assertDescriptionNames(schemas, "Moment", "kind", "release", "session", "event");
         assertDescriptionNames(schemas, "Book", "relation", "about_place", "written_by");
         assertDescriptionNames(schemas, "Link", "relation", "recorded_here", "architect", "creator", "named_after",

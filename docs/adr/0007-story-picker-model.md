@@ -1,7 +1,7 @@
 # ADR 0007: Claude Haiku picks the history sentence, although it missed the bar
 
 - Status: Accepted by Dylan, 2026-12-23. **Outcome the same day: the picks missed the check on real places twice, so no history
-  sentence is published.**
+  sentence is published.** Replaced by [ADR 0011](0011-written-hooks.md) on 2026-12-26: hooks are written in advance.
 - Date: 2026-12-23
 - Spec: `docs/superpowers/specs/2026-12-23-m3c-reasons-to-go-design.md`, section 5
 
