@@ -73,6 +73,15 @@ class SuggestionRulesTest {
         assertThat(rules.droppedBy(place("Q1", List.of(HIGH_SCHOOL), GONE_TEXT))).contains(SCHOOL);
     }
 
+    /** Each place breaks two neighboring rules, so that only their order decides which one is reported. */
+    @Test
+    void rulesAreCheckedInOrder() {
+        assertThat(rules.droppedBy(place("Q1", List.of(HIGH_SCHOOL), null))).contains(NOTHING_TO_SHOW);
+        assertThat(rules.droppedBy(place("Q1", List.of(HIGH_SCHOOL), GONE_TEXT))).contains(SCHOOL);
+        assertThat(rules.droppedBy(new Candidate("Q1", List.of(), GONE_TEXT, true, false, true))).contains(GONE);
+        assertThat(rules.droppedBy(new Candidate("Q4", List.of(), STANDING, true, false, true))).contains(CLOSED);
+    }
+
     @Test
     void placeThatStillStandsStays() {
         assertThat(rules.droppedBy(place("Q1", List.of(), GONE_TEXT))).contains(GONE);
@@ -97,6 +106,14 @@ class SuggestionRulesTest {
         assertThat(SuggestionRules.readsAsGone("The Kingdome (officially X) was a multi-purpose stadium.")).isTrue();
         assertThat(SuggestionRules.readsAsGone("The docks were originally part of a mill.")).isTrue();
         assertThat(SuggestionRules.readsAsGone("The Kingdome (officially X (Y)) was\n\nalso  the home.")).isTrue();
+        assertThat(SuggestionRules.readsAsGone("The docks were two piers.")).isTrue();
+        assertThat(SuggestionRules.readsAsGone("The Coliseum was an arena.")).isTrue();
+        assertThat(SuggestionRules.readsAsGone("The Blue Moon was one of the taverns.")).isTrue();
+    }
+
+    @Test
+    void nonBreakingSpaceIsASpace() {
+        assertThat(SuggestionRules.readsAsGone("Tin Table was\u00a0a restaurant.")).isTrue();
     }
 
     @Test
@@ -121,5 +138,7 @@ class SuggestionRulesTest {
     void verbInParenthesesDoesNotCount() {
         assertThat(SuggestionRules.readsAsGone("Fort Casey (it was a base) is a park")).isFalse();
         assertThat(SuggestionRules.readsAsGone("Fort Casey (it (once) was a base) is a park")).isFalse();
+        // Three levels: the outer pair, with the verb, is empty of others only in the third round.
+        assertThat(SuggestionRules.readsAsGone("Fort Casey (it was a base (of (the) army)) is a park")).isFalse();
     }
 }
