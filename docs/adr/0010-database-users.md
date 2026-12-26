@@ -1,6 +1,6 @@
 # ADR 0010: Each program has a database user of its own, and no password stands in a file
 
-- Status: Proposed. Dylan approved the three choices below on 2026-12-26.
+- Status: Accepted by Dylan, 2026-12-26
 - Date: 2026-12-26
 - Plan: `docs/superpowers/plans/2026-12-26-m4-credentials.md`. The measurements are from there.
 
