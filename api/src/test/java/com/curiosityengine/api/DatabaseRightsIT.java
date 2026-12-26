@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +24,10 @@ class DatabaseRightsIT extends ApiTestBase {
             "curated.suggestion", "curated.suggestion_exception", "curated.osm_link", "curated.osm_feature",
             "curated.osm_extract"};
 
-    /** Every schema but Postgres's own, which let everybody do a few harmless things, such as change a setting. */
+    /**
+     * Every schema but Postgres's own. Those give everybody some rights, and not all of them are harmless: one that
+     * could write, the large object functions, has its own test.
+     */
     private static final String OWN_SCHEMAS = "n.nspname not in ('pg_catalog', 'information_schema')"
             + " and n.nspname not like 'pg\\_toast%' and n.nspname not like 'pg\\_temp%'";
 
@@ -79,7 +83,7 @@ class DatabaseRightsIT extends ApiTestBase {
                 select n.nspname || '.' || c.relname
                 from pg_class c join pg_namespace n on n.oid = c.relnamespace
                 where %s and c.relkind in ('r', 'p', 'v', 'm', 'f')
-                  and (has_table_privilege(c.oid, 'insert, update, delete, truncate, references, trigger')
+                  and (has_table_privilege(c.oid, 'insert, update, delete, truncate, references, trigger, maintain')
                        or has_any_column_privilege(c.oid, 'insert, update, references'))
                 """.formatted(OWN_SCHEMAS))).as("tables it may change").isEmpty();
         assertThat(names("""
@@ -110,20 +114,38 @@ class DatabaseRightsIT extends ApiTestBase {
 
     @Test
     void switchingOffReadOnlyDoesNotHelp() throws SQLException {
+        withReadOnlySwitchedOff(session ->
+                assertDenied(session, "insert into curated.suggestion (qid) values ('Q1')"));
+    }
+
+    /** A large object is data that stays, outside every table. Postgres lets everybody create one unless told not to. */
+    @Test
+    void cannotStoreALargeObject() throws SQLException {
+        withReadOnlySwitchedOff(session -> {
+            assertDenied(session, "select lo_creat(-1)");
+            assertDenied(session, "select lo_create(0)");
+            assertDenied(session, "select lo_from_bytea(0, 'x'::bytea)");
+        });
+    }
+
+    /** Runs on one session of the API's pool that has switched read-only mode off, as any session may. */
+    private void withReadOnlySwitchedOff(Consumer<JdbcClient> test) throws SQLException {
         try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
             statement.execute("set default_transaction_read_only = off");
             try {
-                var sameSession = JdbcClient.create(new SingleConnectionDataSource(connection, true));
-
-                assertThatThrownBy(() -> sameSession.sql("insert into curated.suggestion (qid) values ('Q1')")
-                        .update())
-                        .rootCause()
-                        .hasMessageContaining("permission denied");
+                test.accept(JdbcClient.create(new SingleConnectionDataSource(connection, true)));
             } finally {
                 // The connection goes back to the pool, where the other tests expect it as it was.
                 statement.execute("reset default_transaction_read_only");
             }
         }
+    }
+
+    private static void assertDenied(JdbcClient session, String sql) {
+        assertThatThrownBy(() -> session.sql(sql).query((row, number) -> 0).list())
+                .as(sql)
+                .rootCause()
+                .hasMessageContaining("permission denied");
     }
 
     private List<String> names(String sql) {

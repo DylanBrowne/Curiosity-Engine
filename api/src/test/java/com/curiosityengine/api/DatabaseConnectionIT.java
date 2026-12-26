@@ -10,8 +10,8 @@ import javax.sql.DataSource;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.WebApplicationType;
-import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.web.server.autoconfigure.ServerProperties;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -57,15 +57,17 @@ class DatabaseConnectionIT extends ApiTestBase {
 
     @Test
     void doesNotStartWithoutAPasswordAndNamesWhatIsMissing() {
-        // Without the environment variables, so that a password set on this computer cannot help.
-        var environment = new StandardEnvironment();
-        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
-        var application = new SpringApplicationBuilder(ApiApplication.class)
-                .environment(environment)
-                .web(WebApplicationType.NONE);
-
-        assertThatThrownBy(() -> application.run().close())
-                .hasStackTraceContaining("CURIOSITY_API_DB_PASSWORD");
+        // A context runner and not a real start, which would print the expected failure with its whole stack trace.
+        new ApplicationContextRunner()
+                // Without the environment variables, so that a password set on this computer cannot help.
+                .withInitializer(context -> context.getEnvironment()
+                        .getPropertySources()
+                        .remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME))
+                // Reads application.yml.
+                .withInitializer(new ConfigDataApplicationContextInitializer())
+                .withUserConfiguration(ApiApplication.class)
+                .run(context -> assertThat(context).getFailure()
+                        .hasStackTraceContaining("CURIOSITY_API_DB_PASSWORD"));
     }
 
     private static void assertFailsWith(String sqlState, ThrowingCallable statement) {
