@@ -1,0 +1,66 @@
+# ADR 0011: Hooks are written by AI in advance, and every build checks them
+
+- Status: Proposed. Dylan approved the three choices below on 2026-12-26.
+- Date: 2026-12-26
+- Spec: `docs/superpowers/specs/2026-12-24-m4-api-design.md`, section 8, part 2
+- Plan: `docs/superpowers/plans/2026-12-26-m4c-written-hooks.md`
+- Rule for the writers: [`docs/m4/hook-rule.md`](../m4/hook-rule.md)
+
+## Decision
+
+The hook of a place without a music hook is written by Claude Opus 5.6 in a Claude Code session, from the place's stored
+Wikipedia summary. All of them are lines of one file, `pipeline/src/main/resources/hooks/written-hooks.tsv`. `build-graph`
+checks each one against the current summary and publishes it only if it passes. No program asks a language model.
+
+## Context
+
+- Of 1,698 suggested places, 34 have a music hook. The others open with nothing that makes anyone want to go.
+- [ADR 0007](0007-story-picker-model.md) let a small model copy the best sentence of a summary. 14 of 20 were good where 16
+  were needed. An encyclopedia sentence is not written to make anyone go, so copying is the weak point.
+- Writing brings a new risk: a language model can invent.
+- Dylan judged 20 written hooks of random places on 2026-12-24. 19 were good, and 16 were needed.
+
+## Options
+
+### Where the hooks come from
+
+The spec has this comparison in full. Written in advance won over a job that asks the paid API, because it costs nothing
+extra, every hook can be read and corrected in a pull request, and every build gives the same result. The cost: a new place
+has no hook until somebody writes one. The build counts these places.
+
+### Who writes and who checks
+
+| | Option | Trade-off |
+|---|---|---|
+| **A (chosen)** | Many writers with about 100 places each, and a second reader for every hook | A fresh view for each batch, and somebody other than the writer compares each hook with its source. It costs more of the Claude plan. |
+| B | One session writes everything | Cheaper. But its context fills up on the way, and nobody checks it. |
+
+The model is the one from the trial. Another one would need another trial.
+
+### What a random suggestion shows
+
+| | Option | Trade-off |
+|---|---|---|
+| **A (chosen)** | Places with a hook first, others only if the range has none | Every answer gives a reason to go. The places without a hook rarely come by chance; they remain as pages, neighbors and ends of trails. |
+| B | Mostly places with a hook, sometimes others | More variety, but some answers without a reason. |
+
+## Rules worth defending
+
+- **The build checks what a program can check.** The words a hook rests on must be in the summary, word for word, and so
+  must every number and every name in it. A hook that fails is left out and counted. So an edit of the article removes a
+  hook only if it touches those words.
+- **It cannot check the sense.** A true number in a wrong claim passes, and so does an invented name at the start of a
+  sentence. For that there are the second reader and Dylan's sample.
+- **In doubt there is no hook.** The file then holds the reason, so nobody reads that place twice.
+- **A reader is told.** The API marks these hooks as `written`, and its documentation asks a client to say that AI wrote
+  them from the Wikipedia article. A hook is a changed version of the article's text, so it is under CC BY-SA 4.0 and links
+  the article.
+- **A broken file stops the program,** as with the reviewed name matches. Skipping a line quietly would hide a mistake.
+
+## Consequences
+
+- **After an `ingest` that brings new places,** someone writes hooks for those the build reports. The README has the query.
+- **`has_hook` is a column of `curated.suggestion`,** filled by the build. How a place is picked stays one line in the API
+  (ADR 0008).
+- **The job `pick-stories`, its tables and the Claude API library have no use any more.** They are removed in a change of
+  their own.
