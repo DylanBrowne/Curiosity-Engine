@@ -14,13 +14,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
+import org.testcontainers.utility.MountableFile;
 
 /**
  * Base class for the API's tests against a real PostgreSQL.
  *
- * <p>Two users on purpose. The pipeline's migrations and the test data go in as the container's own user. The API under
- * test connects as {@code curiosity_api}, as it does outside the tests, so a right that is missing shows here. That is
- * why there is no {@code @ServiceConnection}: it would hand the API the superuser.
+ * <p>Two users, as outside the tests, so a right that is missing shows here. The migrations and the test data go in as
+ * {@code curiosity_pipeline}, and the API under test connects as {@code curiosity_api}. That is why there is no
+ * {@code @ServiceConnection}: it would hand the API the superuser.
  *
  * <p>The container is started once for the whole test JVM and never stopped by JUnit, because Spring caches the
  * application context across test classes. A test class with settings of its own gets its own context with its own
@@ -36,9 +37,11 @@ public abstract class ApiTestBase {
     private static final String IMAGE = "postgis/postgis:17-3.7-alpine";
 
     private static final String API_USER = "curiosity_api";
+    private static final String PIPELINE_USER = "curiosity_pipeline";
 
-    /** Made for this run only. The role has no password until somebody sets one. */
+    /** Made for this run only. The users have no password until somebody sets one. */
     private static final String API_PASSWORD = UUID.randomUUID().toString();
+    private static final String PIPELINE_PASSWORD = UUID.randomUUID().toString();
 
     /**
      * The database compares text as a dictionary does. The Alpine image compares by code point by default, so a query
@@ -46,18 +49,22 @@ public abstract class ApiTestBase {
      */
     private static final PostgreSQLContainer POSTGRES =
             new PostgreSQLContainer(DockerImageName.parse(IMAGE).asCompatibleSubstituteFor("postgres"))
+                    .withCopyFileToContainer(
+                            MountableFile.forClasspathResource("roles.sql"), "/docker-entrypoint-initdb.d/20-roles.sql")
                     .withEnv("POSTGRES_INITDB_ARGS", "--locale-provider=icu --icu-locale=en-US");
 
-    /** Writes the test data, as the container's own user. */
+    /** Writes the test data, as the pipeline's user. */
     protected static final GraphFixture graph;
 
     static {
         POSTGRES.start();
-        var owner = new DriverManagerDataSource(
-                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-        Flyway.configure().dataSource(owner).load().migrate();
-        setPasswordOfTheApiUser(JdbcClient.create(owner));
-        graph = new GraphFixture(owner);
+        var administrator = JdbcClient.create(new DriverManagerDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+        setPassword(administrator, PIPELINE_USER, PIPELINE_PASSWORD);
+        setPassword(administrator, API_USER, API_PASSWORD);
+        var pipeline = new DriverManagerDataSource(POSTGRES.getJdbcUrl(), PIPELINE_USER, PIPELINE_PASSWORD);
+        Flyway.configure().dataSource(pipeline).load().migrate();
+        graph = new GraphFixture(pipeline);
     }
 
     @Autowired
@@ -78,13 +85,13 @@ public abstract class ApiTestBase {
         }
     }
 
-    private static void setPasswordOfTheApiUser(JdbcClient owner) {
+    private static void setPassword(JdbcClient administrator, String user, String password) {
         try {
             // ALTER ROLE takes no parameters. A UUID has nothing to escape.
-            owner.sql("alter role " + API_USER + " password '" + API_PASSWORD + "'").update();
+            administrator.sql("alter role " + user + " password '" + password + "'").update();
         } catch (DataAccessException e) {
             // Without the cause: Spring's message repeats the statement, so the password would reach the test report.
-            throw new IllegalStateException("Could not set the password of " + API_USER + ": "
+            throw new IllegalStateException("Could not set the password of " + user + ": "
                     + e.getMostSpecificCause().getMessage());
         }
     }
