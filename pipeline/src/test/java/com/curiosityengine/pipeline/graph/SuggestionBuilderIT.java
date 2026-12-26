@@ -38,8 +38,7 @@ class SuggestionBuilderIT extends PostgresTestBase {
     @Test
     void onlyPlacesThatPassAreSuggested() {
         showable("Q1001", 10.0, "");
-        fixtures.place("Q1002", 11.0, 20.0, runId); // a summary and no picture is nothing to show
-        fixtures.summary("Q1002", "", runId);
+        fixtures.place("Q1002", 11.0, 20.0, runId); // nothing to show
         showable("Q1003", 12.0, "");
         jdbc.sql("update staging.place set instance_of = array['Q3914'] where qid = 'Q1003'").update();
         showable("Q1004", 13.0, ". It was a theater.");
@@ -48,6 +47,8 @@ class SuggestionBuilderIT extends PostgresTestBase {
         showable("Q1006", 15.0, "");
         fixtures.place("Q1007", 16.0, 20.0, runId); // a moment alone is enough
         fixtures.moment("Q1007", 1, "event", null, null, runId);
+        showable("Q1008", 17.0, ""); // the file says that it is no destination
+        showable("Q1099", 18.0, ""); // not in the file, so nobody has read it
 
         GraphStats stats = rebuild();
 
@@ -55,7 +56,28 @@ class SuggestionBuilderIT extends PostgresTestBase {
         assertThat(stats.suggestions().suggested()).isEqualTo(2);
         assertThat(stats.suggestions().dropped()).containsExactlyEntriesOf(new TreeMap<>(Map.of(
                 DroppedBy.NOTHING_TO_SHOW, 1, DroppedBy.SCHOOL, 1, DroppedBy.GONE, 1, DroppedBy.CLOSED, 1,
-                DroppedBy.EXCEPTION, 1)));
+                DroppedBy.EXCEPTION, 1, DroppedBy.NO_DESTINATION, 1, DroppedBy.NOT_READ, 1)));
+        assertThat(stats.writtenHooks().withoutLine()).containsExactly("Q1099");
+    }
+
+    /** No trail may lead through them, and the API knows them only from this table. */
+    @Test
+    void placesNobodyShouldBeSentToBlockTrails() {
+        showable("Q1001", 10.0, "");
+        fixtures.place("Q1002", 11.0, 20.0, runId); // nothing to show is no reason to go around it
+        showable("Q1003", 12.0, "");
+        jdbc.sql("update staging.place set instance_of = array['Q3914'] where qid = 'Q1003'").update();
+        showable("Q1004", 13.0, ". It was a theater.");
+        showable("Q1005", 14.0, "");
+        fixtures.venueEnd("Q1005", "1968", runId);
+        showable("Q1006", 15.0, "");
+        showable("Q1008", 17.0, "");
+        showable("Q1099", 18.0, ""); // nor is not having been read
+
+        SuggestionStats stats = rebuild().suggestions();
+
+        assertThat(exceptions()).containsExactly("Q1003", "Q1004", "Q1005", "Q1006", "Q1008");
+        assertThat(stats.exceptionsNotFound()).doesNotContain("Q1006").hasSize(properties.never().size() - 1);
     }
 
     @Test
@@ -130,11 +152,10 @@ class SuggestionBuilderIT extends PostgresTestBase {
         assertThat(stats.exceptionsDroppedEarlier()).isEqualTo(1);
     }
 
-    /** A place with a summary and a picture. */
+    /** A place with a summary. It has no picture, because none is needed. */
     private void showable(String qid, double lat, String summarySuffix) {
         fixtures.place(qid, lat, 20.0, runId);
         fixtures.summary(qid, summarySuffix, runId);
-        fixtures.image(qid, "pd", runId);
     }
 
     private GraphStats rebuild() {

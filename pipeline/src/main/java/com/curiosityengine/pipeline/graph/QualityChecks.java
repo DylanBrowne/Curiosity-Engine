@@ -192,8 +192,8 @@ public class QualityChecks {
     }
 
     /**
-     * Every written hook must still fit its summary, and somebody must have read every suggested place that has a
-     * summary and no other hook. An {@code ingest} can break both. Then there is a hook to write, but the graph is fine.
+     * Every written hook must still fit its summary, and somebody must have read every place that has a summary and that
+     * no other rule leaves out. An {@code ingest} can break both. Then there is something to read, but the graph is fine.
      */
     static QualityCheckResult writtenHooks(GraphStats stats) {
         WrittenHookStats written = stats.writtenHooks();

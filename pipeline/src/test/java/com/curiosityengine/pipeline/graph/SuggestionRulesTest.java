@@ -4,10 +4,15 @@ import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.CLOSE
 import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.EXCEPTION;
 import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.GONE;
 import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.NOTHING_TO_SHOW;
+import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.NOT_READ;
+import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.NO_DESTINATION;
 import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.SCHOOL;
+import static com.curiosityengine.pipeline.graph.SuggestionRules.Review.DO_NOT_SUGGEST;
+import static com.curiosityengine.pipeline.graph.SuggestionRules.Review.SUGGEST;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.curiosityengine.pipeline.graph.SuggestionRules.Candidate;
+import com.curiosityengine.pipeline.graph.SuggestionRules.Review;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -23,27 +28,36 @@ class SuggestionRulesTest {
             Map.of("Q4", "House: private home")));
 
     private static Candidate place(String qid, List<String> types, String summary) {
-        return new Candidate(qid, types, summary, true, false, false);
+        return new Candidate(qid, types, summary, false, false, SUGGEST);
     }
 
     @Test
-    void summaryAndPictureIsEnough() {
+    void summaryIsEnough() {
         assertThat(rules.droppedBy(place("Q1", List.of(), STANDING))).isEmpty();
     }
 
     @Test
     void musicMomentAloneIsEnough() {
-        assertThat(rules.droppedBy(new Candidate("Q1", List.of(), null, false, true, false))).isEmpty();
+        assertThat(rules.droppedBy(new Candidate("Q1", List.of(), null, true, false, Review.NOT_READ))).isEmpty();
     }
 
     @Test
-    void summaryWithoutPictureIsNot() {
-        assertThat(rules.droppedBy(new Candidate("Q1", List.of(), STANDING, false, false, false)))
-                .contains(NOTHING_TO_SHOW);
+    void placeNobodyHasReadIsNotSuggested() {
+        assertThat(rules.droppedBy(new Candidate("Q1", List.of(), STANDING, false, false, Review.NOT_READ)))
+                .contains(NOT_READ);
+    }
+
+    /** Whoever reads its summary may still say that nobody can go there. */
+    @Test
+    void placeThatIsNoDestinationIsNotSuggested() {
+        assertThat(rules.droppedBy(new Candidate("Q1", List.of(), STANDING, false, false, DO_NOT_SUGGEST)))
+                .contains(NO_DESTINATION);
+        assertThat(rules.droppedBy(new Candidate("Q1", List.of(), STANDING, true, false, DO_NOT_SUGGEST)))
+                .contains(NO_DESTINATION);
     }
 
     @Test
-    void pictureWithoutSummaryIsNot() {
+    void withoutSummaryAndMomentThereIsNothingToShow() {
         assertThat(rules.droppedBy(place("Q1", List.of(), null))).contains(NOTHING_TO_SHOW);
         assertThat(rules.droppedBy(place("Q1", List.of(), " "))).contains(NOTHING_TO_SHOW);
     }
@@ -60,7 +74,7 @@ class SuggestionRulesTest {
 
     @Test
     void closingDateDrops() {
-        assertThat(rules.droppedBy(new Candidate("Q1", List.of(), STANDING, true, false, true))).contains(CLOSED);
+        assertThat(rules.droppedBy(new Candidate("Q1", List.of(), STANDING, false, true, SUGGEST))).contains(CLOSED);
     }
 
     @Test
@@ -78,8 +92,10 @@ class SuggestionRulesTest {
     void rulesAreCheckedInOrder() {
         assertThat(rules.droppedBy(place("Q1", List.of(HIGH_SCHOOL), null))).contains(NOTHING_TO_SHOW);
         assertThat(rules.droppedBy(place("Q1", List.of(HIGH_SCHOOL), GONE_TEXT))).contains(SCHOOL);
-        assertThat(rules.droppedBy(new Candidate("Q1", List.of(), GONE_TEXT, true, false, true))).contains(GONE);
-        assertThat(rules.droppedBy(new Candidate("Q4", List.of(), STANDING, true, false, true))).contains(CLOSED);
+        assertThat(rules.droppedBy(new Candidate("Q1", List.of(), GONE_TEXT, false, true, SUGGEST))).contains(GONE);
+        assertThat(rules.droppedBy(new Candidate("Q4", List.of(), STANDING, false, true, SUGGEST))).contains(CLOSED);
+        assertThat(rules.droppedBy(new Candidate("Q4", List.of(), STANDING, false, false, DO_NOT_SUGGEST)))
+                .contains(EXCEPTION);
     }
 
     @Test

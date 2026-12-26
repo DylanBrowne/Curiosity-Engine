@@ -131,7 +131,7 @@ class BuildGraphJobIT extends PostgresTestBase {
         List<String> before = curatedRows("suggestion");
         assertThat(before).hasSize(10);
         // The places stay, so only the suggestions drop.
-        jdbc.sql("delete from staging.item_image where qid in ('Q5000', 'Q5001', 'Q5002')").update();
+        jdbc.sql("delete from staging.wikipedia_summary where qid in ('Q5000', 'Q5001', 'Q5002')").update();
 
         BuildResult second = job.run(false);
 

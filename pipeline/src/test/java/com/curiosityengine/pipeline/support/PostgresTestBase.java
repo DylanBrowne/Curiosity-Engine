@@ -35,7 +35,8 @@ import org.testcontainers.utility.MountableFile;
  *
  * <p>The story picker and its approval are blanked here, because these properties outrank the environment and
  * {@code application.yml}. Neither a variable set for a real run nor a committed approval may switch on the paid
- * picker, or approve one, in a test. The file of written hooks is an empty one, so that no test depends on real hooks.
+ * picker, or approve one, in a test. The file of written hooks has no hook, only
+ * lines for the places that tests want suggested, so that no test depends on real hooks.
  */
 @SpringBootTest(properties = {"curiosity.cli.enabled=false", "spring.datasource.hikari.maximum-pool-size=4",
         "curiosity.stories.model=", "curiosity.stories.approved-picker=",
