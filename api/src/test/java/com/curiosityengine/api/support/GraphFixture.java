@@ -48,6 +48,19 @@ public final class GraphFixture {
         });
     }
 
+    /** Runs while no query can read the items, so that the requests for a page wait in the middle of their work. */
+    public void whileItemsAreLocked(Runnable requests) {
+        inOneTransaction(() -> {
+            jdbc.sql("lock table curated.item in access exclusive mode").update();
+            requests.run();
+        });
+    }
+
+    /** How many queries wait for a lock at this moment. */
+    public int queriesWaitingForALock() {
+        return jdbc.sql("select count(*) from pg_locks where not granted").query(Integer.class).single();
+    }
+
     public void place(String qid, String label, double lat, double lon) {
         jdbc.sql("""
                         insert into curated.item (qid, kind, label, geog, license, source_run_id)

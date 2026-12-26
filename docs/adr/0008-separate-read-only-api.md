@@ -59,7 +59,13 @@ The API is different: it runs all the time and answers whoever asks.
 - **The rights are the lock, the settings are the second one.** Read-only mode is a setting, and any session can switch
   it off. A test does that, and the insert still ends with "permission denied". The settings stay because they
   stop our own mistakes: read-only connections, 3 seconds to wait for a connection, 2 for one query, 5 for the
-  transaction. The 5 seconds start once there is a connection, so the worst case is about 8.
+  transaction. The 5 seconds start once there is a connection, so with a slow database the worst case is about 8.
+- **A silent database needs limits of the driver.** The server keeps the limit for a query, and the driver's own only
+  asks the server to stop. Against a database that stops answering, neither ends the wait: in the final review, 10 of
+  12 requests had no answer after 45 seconds. So the driver waits 5 seconds for any answer (`socketTimeout`) and 2 for
+  its request to stop a query (`cancelSignalTimeout`, 10 if not set, and then a request in a query took 15 seconds
+  instead of 7). A query that starts just before the transaction's 5 seconds are over can end 10 after its start. With
+  the time to get a connection, up to 5 seconds where the pool checks an idle one first, the worst case is about 15.
 - **Large objects are closed too.** Postgres lets every user store large objects, which are data outside all tables.
   The first version of V35 missed that, and its review found it by trying. V35 now takes the three functions that
   create one (`lo_creat`, `lo_create`, `lo_from_bytea`) away from everybody, and the right to make temporary tables too.

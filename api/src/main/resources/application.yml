@@ -10,12 +10,23 @@ spring:
     hikari:
       # A request must not wait 30 seconds, the pool's default, for a database that is away.
       connection-timeout: 3000
+      # Start the pool even if the database is away. Else it is built anew for each request until a first connection
+      # succeeds, one request after the other, so that the last of many waits for all the ones before it.
+      initialization-fail-timeout: -1
       data-source-properties:
         # Set for each session by the server. They are limits of this program, not of the user's rights.
         options: -c default_transaction_read_only=on -c statement_timeout=2s
-  mvc:
-    problemdetails:
-      enabled: true
+        # Seconds to wait for the database to send anything. The limits above do not help against one that has gone
+        # silent: the server keeps statement_timeout, and the driver's limit for a query only asks the server to stop.
+        socketTimeout: 5
+        # Seconds for that request to stop a query. It goes to the same database, and the query's thread waits for it:
+        # with the driver's 10, a silent database holds a request for 15 seconds and not for 7.
+        cancelSignalTimeout: 2
+
+  web:
+    error:
+      # Spring Boot's own error page, which a few requests reach, would repeat the path, and a path can hold a position.
+      include-path: never
 
 # This computer only, until there is hosting.
 server:

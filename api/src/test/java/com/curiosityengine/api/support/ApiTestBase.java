@@ -11,6 +11,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.DockerClientFactory;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -61,6 +62,21 @@ public abstract class ApiTestBase {
 
     @Autowired
     protected MockMvc mvc;
+
+    /**
+     * Runs while the database says nothing at all: its container is paused, so connections stay open and nothing comes
+     * back over them. Only the container that this class started is paused, and it runs again when this method ends.
+     * The other test classes use it too, one after another, so none of them meets the pause.
+     */
+    protected static void whileDatabaseIsSilent(Runnable requests) {
+        var docker = DockerClientFactory.instance().client();
+        docker.pauseContainerCmd(POSTGRES.getContainerId()).exec();
+        try {
+            requests.run();
+        } finally {
+            docker.unpauseContainerCmd(POSTGRES.getContainerId()).exec();
+        }
+    }
 
     private static void setPasswordOfTheApiUser(JdbcClient owner) {
         try {

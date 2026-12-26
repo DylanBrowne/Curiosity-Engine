@@ -80,6 +80,10 @@ class PositionPrivacyIT extends ApiTestBase {
         }
         expectRaw("400", "/swagger-ui.html?lat=47.61234%zz&lon=-122.33987%zz");
 
+        // Answered by Spring Boot's own error page: an address that the server keeps to itself, and a TRACE request.
+        expectRaw("404", "/WEB-INF/47.61234/-122.33987");
+        expectRaw("TRACE", "405", PATH + "/47.61234/-122.33987");
+
         assertThat(output).contains("The data could not be read", "st_distance");
         assertThat(output).doesNotContain("61234").doesNotContain("33987");
     }
@@ -103,9 +107,13 @@ class PositionPrivacyIT extends ApiTestBase {
     }
 
     private void expectRaw(String status, String address) throws IOException {
+        expectRaw("GET", status, address);
+    }
+
+    private void expectRaw(String method, String status, String address) throws IOException {
         try (var socket = new Socket("127.0.0.1", port)) {
             socket.setSoTimeout(10_000);
-            socket.getOutputStream().write(("GET " + address + " HTTP/1.1\r\nHost: localhost\r\n"
+            socket.getOutputStream().write((method + " " + address + " HTTP/1.1\r\nHost: localhost\r\n"
                     + "Connection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
             String response = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertThat(response).startsWith("HTTP/1.1 " + status)
