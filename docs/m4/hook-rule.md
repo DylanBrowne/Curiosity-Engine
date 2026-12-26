@@ -1,7 +1,8 @@
 # How a hook is written
 
-A hook is the one sentence an app shows first about a place. Claude writes it in a Claude Code session, from the place's
-stored Wikipedia summary and nothing else.
+A hook is the one or two sentences an app shows first about a place. Claude writes it in a Claude Code session, from the
+place's stored Wikipedia summary and nothing else. All of them are in
+[`written-hooks.tsv`](../../pipeline/src/main/resources/hooks/written-hooks.tsv) (ADR 0011).
 
 **The test:** would a curious person who reads only this sentence think about going?
 
@@ -29,6 +30,23 @@ Most often because the text gives no reason to go. In doubt there is none. Never
 - Praise without a fact: "a must-see", "hidden gem", "stunning".
 - Opening hours, prices and anything else that goes out of date. The page has no way to know.
 - Deaths, crimes and disasters as an attraction.
+
+## Made clear while writing (2026-12-26)
+
+These are Claude's readings of the rule, from 1,624 places:
+
+- **The swap test:** if the sentence would fit a hundred other places with another name put in, it is too weak. "This chili
+  parlor has been on television" is, and so is "volunteers run this museum".
+- **A story from the past needs something that is still there.** "The tallest tower in the city for three years" is a record
+  nobody can see. A first library or a former owner is no reason either.
+- **Offices, apartments and stations** may have a hook if the text names something to see from the street or the platform: 33
+  shades of brick, fishing lures that move in the wind.
+- **A festival that comes back every year** may have a hook that says when it is. An event that is over may not.
+- **If nobody may enter,** the hook says so, or there is none.
+- **Two facts are not a cause.** "Because", "so" and "thanks to" only where the summary says it.
+
+**Somebody else than the writer reads every hook** with the whole summary next to it, and corrects or drops it. Of 710 hooks that
+was needed for about one in five.
 
 ## Result of the trial
 
