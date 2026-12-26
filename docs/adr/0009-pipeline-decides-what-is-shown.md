@@ -1,6 +1,6 @@
 # ADR 0009: The pipeline decides what is suggested and whose visit info is shown
 
-- Status: Proposed. The design was approved by Dylan on 2026-12-24; this record awaits Dylan's review
+- Status: Accepted by Dylan, 2026-12-25
 - Date: 2026-12-24
 - Spec: `docs/superpowers/specs/2026-12-24-m4-api-design.md`, sections 4, 7 and 8 (part 1)
 - Evidence: [the name check, measured](../m4/osm-name-check.md)
