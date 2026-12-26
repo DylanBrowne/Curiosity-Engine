@@ -28,6 +28,12 @@ record Range(Double lat, Double lon, Double minKm, Double maxKm) {
         }
     }
 
+    /** Without the position, so that a range in a log line or an error cannot give it away. */
+    @Override
+    public String toString() {
+        return "Range[position=" + (hasPosition() ? "given" : "none") + ", minKm=" + minKm + ", maxKm=" + maxKm + "]";
+    }
+
     boolean hasPosition() {
         return lat != null;
     }

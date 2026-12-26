@@ -1,5 +1,6 @@
 package com.curiosityengine.api.suggestion;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -48,5 +49,13 @@ class RangeTest {
         assertThatThrownBy(() -> new Range(lat, lon, minKm, maxKm))
                 .isInstanceOf(InvalidRangeException.class)
                 .hasMessage(message);
+    }
+
+    /** A range may end up in a log line or in an exception's text, and the position must not go with it. */
+    @Test
+    void textOfARangeLeavesThePositionOut() {
+        assertThat(new Range(47.61234, -122.33987, 1.0, 2.5))
+                .hasToString("Range[position=given, minKm=1.0, maxKm=2.5]");
+        assertThat(new Range(null, null, null, null)).hasToString("Range[position=none, minKm=null, maxKm=null]");
     }
 }

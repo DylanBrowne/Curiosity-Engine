@@ -26,3 +26,5 @@ logging:
   level:
     # Tomcat logs a whole request address that holds a forbidden character, and an address can hold a position.
     org.apache.coyote.http11: warn
+    # Spring warns about some unknown paths and repeats them, and a path can hold a mistyped position.
+    org.springframework.web.servlet.resource: error

@@ -15,9 +15,12 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.RequestBuilder;
@@ -25,6 +28,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The position is always 47.6, -122.3. The places are north of it, or east where the two must not be confused. */
+@ExtendWith(OutputCaptureExtension.class)
 class RandomSuggestionIT extends ApiTestBase {
 
     private static final String HERE = "/api/v1/suggestions/random?lat=47.6&lon=-122.3";
@@ -205,7 +209,7 @@ class RandomSuggestionIT extends ApiTestBase {
 
     @ParameterizedTest
     @CsvSource({"''", "?lat=47.6&lon=-122.3", "?lat=47.6&lon=-122.3&maxKm=5"})
-    void emptyGraphIs503(String query) throws Exception {
+    void emptyGraphIs503(String query, CapturedOutput output) throws Exception {
         graph.place("Q1", "Not suggested", 47.6, -122.3);
 
         mvc.perform(get(ANYWHERE + query))
@@ -218,6 +222,9 @@ class RandomSuggestionIT extends ApiTestBase {
                           "detail": "There are no places to suggest at the moment. Try again later."
                         }
                         """, JsonCompareMode.STRICT));
+
+        // A build went wrong, so somebody should see it. The line holds nothing of the request.
+        assertThat(output).containsOnlyOnce("No place may be suggested").doesNotContain("47.6", "-122.3");
     }
 
     @Test

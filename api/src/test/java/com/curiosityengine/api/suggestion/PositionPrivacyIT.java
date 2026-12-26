@@ -63,14 +63,29 @@ class PositionPrivacyIT extends ApiTestBase {
         expectRaw("200", "/api/v1/items/Q1?lat=47.61234%zz&lon=-122.33987%zz");
         expectRaw("404", "/api/v1/nothing?lat=47.61234%zz&lon=-122.33987%zz");
 
+        // A position in the path, where no parameter is: an encoded "?", a path made up, and one Spring warns about.
+        String nothing = "There is nothing at this address.";
+        String encoded = PATH + "%3Flat=47.61234&lon=-122.33987";
+        String inThePath = PATH + "/47.61234/-122.33987";
+        expect(404, nothing, encoded);
+        expect(404, nothing, inThePath);
+        expect("POST", 404, nothing, inThePath);
+        expect(404, nothing, "/url:47.61234");
+
         assertThat(output).contains("The data could not be read", "st_distance");
         assertThat(output).doesNotContain("61234").doesNotContain("33987");
     }
 
     private void expect(int status, String text, String address) {
+        expect("GET", status, text, address);
+    }
+
+    private void expect(String method, int status, String text, String address) {
         try {
             HttpResponse<String> response = http.send(
-                    HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + address)).build(),
+                    HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + address))
+                            .method(method, HttpRequest.BodyPublishers.noBody())
+                            .build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(response.statusCode()).isEqualTo(status);
             assertThat(response.body()).contains(text).doesNotContain("61234").doesNotContain("33987");

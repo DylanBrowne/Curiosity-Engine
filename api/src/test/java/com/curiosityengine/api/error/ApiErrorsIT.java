@@ -63,7 +63,10 @@ class ApiErrorsIT extends ApiTestBase {
     void unknownAddressIs404() throws Exception {
         mvc.perform(get("/api/v1/nothing"))
                 .andExpect(status().isNotFound())
-                .andExpect(content().contentType("application/problem+json"));
+                .andExpect(content().contentType("application/problem+json"))
+                .andExpect(content().json("""
+                        {"title": "Not Found", "status": 404, "detail": "There is nothing at this address."}
+                        """, JsonCompareMode.STRICT));
     }
 
     /** Every query stays under the limit of 2 seconds, and together they pass the 5 of the request. */

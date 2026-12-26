@@ -19,12 +19,14 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Turns every failure into a problem answer that is not to be kept, because the next try may succeed. A 503 or a 500
  * never carries the exception's own text, which can hold SQL and table names. A 400 or a 404 carries the text of our own
  * exception, and Spring's other 4xx answers carry Spring's text. A position is private: no answer repeats one, and
- * neither the request's address nor a position goes to the log. The cause of a 503 or 500 does go to the log.
+ * neither the request's address nor a position goes to the log. A 503 or a 500 leaves a line in the log, with its cause
+ * where there is one.
  */
 @RestControllerAdvice
 class ApiErrors extends ResponseEntityExceptionHandler {
@@ -53,6 +55,7 @@ class ApiErrors extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(NoSuggestionsException.class)
     ResponseEntity<ProblemDetail> noSuggestions(NoSuggestionsException e) {
+        log.warn("No place may be suggested. Check the last build of the graph.");
         return problem(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
     }
 
@@ -78,6 +81,14 @@ class ApiErrors extends ResponseEntityExceptionHandler {
             HttpStatusCode status, WebRequest request) {
         ProblemDetail body = ProblemDetail.forStatusAndDetail(status,
                 "The parameter '" + e.getPropertyName() + "' must be a number.");
+        return handleExceptionInternal(e, body, headers, status, request);
+    }
+
+    /** Nothing is at the address. Spring's own text would repeat the path, which may hold a mistyped position. */
+    @Override
+    protected ResponseEntity<Object> handleNoResourceFoundException(NoResourceFoundException e, HttpHeaders headers,
+            HttpStatusCode status, WebRequest request) {
+        ProblemDetail body = ProblemDetail.forStatusAndDetail(status, "There is nothing at this address.");
         return handleExceptionInternal(e, body, headers, status, request);
     }
 
