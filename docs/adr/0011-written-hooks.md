@@ -4,6 +4,7 @@
 - Date: 2026-12-26
 - Spec: `docs/superpowers/specs/2026-12-24-m4-api-design.md`, section 8, part 2
 - Plan: `docs/superpowers/plans/2026-12-26-m4c-written-hooks.md`
+- Replaces the picker of [ADR 0007](0007-story-picker-model.md), whose picks were never published
 - Rule for the writers: [`docs/m4/hook-rule.md`](../m4/hook-rule.md)
 
 ## Decision
@@ -47,12 +48,14 @@ The model is the one from the trial. Another one would need another trial.
 ## Rules worth defending
 
 - **The build checks what a program can check.** The words a hook rests on must be in the summary, word for word, and so
-  must every number and every name in it. A hook that fails is left out and counted. So an edit of the article removes a
-  hook only if it touches those words.
+  must its numbers in digits and its words with a capital letter. A hook that fails is left out and named. So an edit of the
+  article removes a hook only if it touches those words.
 - **The build names what is missing.** A suggested place with a summary, without a hook and without a line in the file is a
   place nobody has read yet. The check `written_hooks` warns and names it. It never blocks, because the graph itself is fine.
-- **It cannot check the sense.** A true number in a wrong claim passes, and so does an invented name at the start of a
-  sentence. For that there are the second reader and Dylan's sample.
+- **It cannot check the sense.** A true number in a wrong claim passes. So does a number in words ("two islands"), because
+  it is usually an honest count that the summary does not state, a new name made of known words ("Mount Tacoma"), and any
+  name at the start of a sentence or after a colon or an abbreviation. For that there are the second reader and Dylan's
+  sample.
 - **In doubt there is no hook.** The file then holds the reason, so nobody reads that place twice.
 - **A reader is told.** The API marks these hooks as `written`, and its documentation asks a client to say that AI wrote
   them from the Wikipedia article. A hook is a changed version of the article's text, so it is under CC BY-SA 4.0 and links

@@ -8,16 +8,23 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Whether a written hook still fits the summary it was written from (ADR 0011). It compares words and numbers, not the
- * sense: a true number in a wrong claim passes, and so does an invented name at the start of a sentence, where any word
- * has a capital letter. Those are for whoever reads the hooks before they go into the file.
+ * Whether a written hook still fits the summary it was written from (ADR 0011). It compares single words and digits, not
+ * the sense, so it lets through:
+ * <ul>
+ *   <li>a true number or name in a wrong claim
+ *   <li>a number in words ("two islands"), which is usually an honest count
+ *   <li>a new name made of words that are in the summary ("Mount Tacoma" from Mount Rainier and Tacoma)
+ *   <li>a name at the start of a sentence, or after a colon or an abbreviation with a period, where any word may have a
+ *       capital letter
+ * </ul>
+ * Those are for whoever reads the hooks before they go into the file.
  */
 final class WrittenHookCheck {
 
     enum Problem {
         /** The words it rests on are not in the summary any more. */
         QUOTE,
-        /** It has a number that is not in the summary or the place's name. */
+        /** It has a number in digits that is not in the summary or the place's name. */
         NUMBER,
         /** It has a word with a capital letter that is not in the summary or the place's name. */
         NAME
@@ -29,6 +36,8 @@ final class WrittenHookCheck {
     private static final Pattern WORD = Pattern.compile("\\p{L}[\\p{L}\\p{M}']*");
     /** The text before a word, if a sentence starts with it. */
     private static final Pattern SENTENCE_STARTS = Pattern.compile("(?:^|[.?!:][\"')]*\\s+)[\"'(]*$");
+    /** Also the spaces that do not break a line, and a line break itself. */
+    private static final Pattern WHITE_SPACE = Pattern.compile("[\\s\\p{Z}]+");
     private static final Pattern POSSESSIVE = Pattern.compile("'s?$");
 
     private WrittenHookCheck() {}
@@ -50,8 +59,9 @@ final class WrittenHookCheck {
 
     /** Wikipedia writes quotation marks, dashes and spaces in several ways, and they all mean the same here. */
     private static String plain(String text) {
-        return text.replace('’', '\'').replace('‘', '\'').replace('“', '"').replace('”', '"')
-                .replace('–', '-').replace('—', '-').replace('\u00a0', ' ');
+        String characters = text.replace('’', '\'').replace('‘', '\'').replace('“', '"').replace('”', '"')
+                .replace('–', '-').replace('—', '-');
+        return WHITE_SPACE.matcher(characters).replaceAll(" ");
     }
 
     private static Set<String> numbers(String text) {

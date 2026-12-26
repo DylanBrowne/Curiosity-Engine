@@ -45,8 +45,9 @@ These are Claude's readings of the rule, from 1,624 places:
 - **If nobody may enter,** the hook says so, or there is none.
 - **Two facts are not a cause.** "Because", "so" and "thanks to" only where the summary says it.
 
-**Somebody else than the writer reads every hook** with the whole summary next to it, and corrects or drops it. Of 710 hooks that
-was needed for about one in five.
+**Somebody else than the writer reads every hook** with the whole summary next to it, and corrects or drops it. They also
+check the counts, because no program looks at a number in words ("two islands"). Of 710 hooks about one in five was corrected
+or dropped.
 
 ## Result of the trial
 

@@ -59,6 +59,15 @@ class WrittenHookFileTest {
                 .hasMessageContaining("cannot read");
     }
 
+    /** An editor may save the file in another encoding. A hook with a broken letter must not be published. */
+    @Test
+    void bytesThatAreNotUtf8StopTheProgram() {
+        byte[] latin1 = (HEADER + "\nQ1\tA Place\t42\tSee the café.\tcafé\t\ttest\n").getBytes(StandardCharsets.ISO_8859_1);
+
+        assertThatThrownBy(() -> new WrittenHookFile(props(new ByteArrayResource(latin1))))
+                .hasMessageContaining("cannot read");
+    }
+
     /** The real one. Whether its hooks fit the summaries is for the build to say. */
     @Test
     void theRealFileCanBeRead() {

@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Rebuilds the {@code curated} schema from {@code staging}. The steps are set-based SQL, so no rows travel through
- * Java, except in {@link SuggestionBuilder}, whose rules are in Java. The OpenStreetMap layer has a
+ * Java, except in {@link SuggestionBuilder} and {@link HookBuilder}, whose rules are in Java. The OpenStreetMap layer has a
  * license of its own, so {@link OsmLayerBuilder} builds it and nothing here reads it (ADR 0004).
  * {@link MusicLayerBuilder} adds what MusicBrainz knows, {@link BookLayerBuilder} the books,
  * {@link StoryLayerBuilder} the approved history sentences, {@link SuggestionBuilder} the places that may be
