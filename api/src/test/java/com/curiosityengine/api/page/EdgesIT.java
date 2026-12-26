@@ -11,11 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.curiosityengine.api.support.ApiTestBase;
-import com.zaxxer.hikari.HikariDataSource;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,9 +29,6 @@ class EdgesIT extends ApiTestBase {
 
     @Autowired
     private EdgeRepository edges;
-
-    @Autowired
-    private DataSource dataSource;
 
     @BeforeEach
     void onePlace() {
@@ -118,12 +112,7 @@ class EdgesIT extends ApiTestBase {
         graph.edge("Q1", "Q4", "genre", "P136", null);
         graph.edge("Q1", "Q3", "genre", "P136", null);
 
-        compareLabelsAs("en-x-icu");
-        try {
-            page("Q1").andExpect(jsonPath("$.connected[*].item.qid").value(contains("Q3", "Q4", "Q2")));
-        } finally {
-            compareLabelsAs("default");
-        }
+        page("Q1").andExpect(jsonPath("$.connected[*].item.qid").value(contains("Q3", "Q4", "Q2")));
     }
 
     @Test
@@ -302,12 +291,6 @@ class EdgesIT extends ApiTestBase {
         }
 
         assertThat(queries()).isEqualTo(withOneOfEach);
-    }
-
-    /** A connection keeps its query plans, and Postgres refuses a plan made before a column changed. */
-    private void compareLabelsAs(String collation) throws SQLException {
-        graph.labelCollation(collation);
-        dataSource.unwrap(HikariDataSource.class).getHikariPoolMXBean().softEvictConnections();
     }
 
     /** An artist the hall is linked to, and a place next to it. */

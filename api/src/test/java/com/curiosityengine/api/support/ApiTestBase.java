@@ -39,8 +39,13 @@ public abstract class ApiTestBase {
     /** Made for this run only. The role has no password until somebody sets one. */
     private static final String API_PASSWORD = UUID.randomUUID().toString();
 
+    /**
+     * The database compares text as a dictionary does. The Alpine image compares by code point by default, so a query
+     * that lacks {@code collate "C"} would pass here and order differently on another computer.
+     */
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer(DockerImageName.parse(IMAGE).asCompatibleSubstituteFor("postgres"));
+            new PostgreSQLContainer(DockerImageName.parse(IMAGE).asCompatibleSubstituteFor("postgres"))
+                    .withEnv("POSTGRES_INITDB_ARGS", "--locale-provider=icu --icu-locale=en-US");
 
     /** Writes the test data, as the container's own user. */
     protected static final GraphFixture graph;

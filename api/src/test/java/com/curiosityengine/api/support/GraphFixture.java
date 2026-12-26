@@ -72,15 +72,6 @@ public final class GraphFixture {
                 .update();
     }
 
-    /**
-     * Sets how the database compares labels: {@code default}, or a collation of its own such as {@code en-x-icu}. The
-     * test image compares by code point anyway, which other computers do not. Set {@code default} back after the test.
-     * The name goes into the statement as it is, so it must come from a test and never from data.
-     */
-    public void labelCollation(String collation) {
-        jdbc.sql("alter table curated.item alter column label type text collate \"" + collation + "\"").update();
-    }
-
     public void summary(String qid, String extract) {
         jdbc.sql("""
                         insert into curated.item_summary (qid, title, extract, source_url, revision_id, license)
