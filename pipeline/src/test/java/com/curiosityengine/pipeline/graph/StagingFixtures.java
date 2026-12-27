@@ -34,6 +34,7 @@ public class StagingFixtures {
         jdbc.sql("delete from curated.item_summary").update();
         jdbc.sql("delete from curated.item_image").update();
         jdbc.sql("delete from staging.wikipedia_summary").update();
+        jdbc.sql("delete from staging.wikipedia_article").update();
         jdbc.sql("delete from staging.item_image").update();
         jdbc.sql("delete from staging.osm_link").update(); // references staging.osm_feature
         jdbc.sql("delete from staging.osm_feature").update();
@@ -253,6 +254,12 @@ public class StagingFixtures {
                 values (:q, :t, 1, 42, :e, :u, 'CC-BY-SA-4.0', :r)
                 """).param("q", qid).param("t", "Title " + qid).param("e", "Extract " + qid + suffix)
                 .param("u", "https://en.wikipedia.org/wiki/Title_" + qid).param("r", runId).update();
+    }
+
+    /** Stages the full Wikipedia article of {@code qid}, introduction included. */
+    public void article(String qid, String fullText, long runId) {
+        jdbc.sql("insert into staging.wikipedia_article (qid, revision_id, full_text, source_run_id) values (:q, 42, :t, :r)")
+                .param("q", qid).param("t", fullText).param("r", runId).update();
     }
 
     /** Stages a Commons image for {@code qid} with the given license code, attribution required, artist set. */

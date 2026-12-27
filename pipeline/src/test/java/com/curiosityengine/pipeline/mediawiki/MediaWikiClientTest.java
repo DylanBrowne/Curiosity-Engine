@@ -159,6 +159,49 @@ class MediaWikiClientTest {
         });
     }
 
+    /** With {@code exintro} the answer would be the introduction again. */
+    @Test
+    void articleIsAskedForWithoutExintro() {
+        server.on(WIKIPEDIA, r -> Response.ok(fixture("wikipedia-extracts.json")));
+
+        assertThat(client.wikipediaArticle("Space Needle")).hasValueSatisfying(page -> {
+            assertThat(page.requestedTitle()).isEqualTo("Space Needle");
+            assertThat(page.sourceUrl()).startsWith(server.uri(WIKIPEDIA).toString());
+            JsonNode json = mapper.readTree(page.json());
+            assertThat(json.path("extract").asString()).startsWith("The Space Needle is an observation tower");
+            assertThat(json.path("lastrevid").asLong()).isEqualTo(1391502860L);
+        });
+        assertThat(server.requestsTo(WIKIPEDIA)).singleElement().satisfies(request -> assertThat(request.query())
+                .doesNotContainKey("exintro")
+                .containsEntry("prop", "extracts|info|pageprops")
+                .containsEntry("explaintext", "1")
+                .containsEntry("exlimit", "1")
+                .containsEntry("ppprop", "wikibase_item")
+                .containsEntry("redirects", "1")
+                .containsEntry("titles", "Space Needle"));
+    }
+
+    @Test
+    void articleOfARedirectIsFound() {
+        server.on(WIKIPEDIA, r -> Response.ok("""
+                {"batchcomplete": true, "query": {
+                  "redirects": [{"from": "The Needle", "to": "Space Needle"}],
+                  "pages": [{"pageid": 1, "ns": 0, "title": "Space Needle", "extract": "A tower."}]}}"""));
+
+        assertThat(client.wikipediaArticle("The Needle")).hasValueSatisfying(page -> {
+            assertThat(page.requestedTitle()).isEqualTo("The Needle");
+            assertThat(page.json()).contains("A tower.");
+        });
+    }
+
+    @Test
+    void missingArticleIsEmpty() {
+        server.on(WIKIPEDIA, r -> Response.ok("""
+                {"batchcomplete": true, "query": {"pages": [{"ns": 0, "title": "Gone", "missing": true}]}}"""));
+
+        assertThat(client.wikipediaArticle("Gone")).isEmpty();
+    }
+
     @Test
     void missingFileReturnedWithMissingFlag() {
         server.on(COMMONS, r -> Response.ok(fixture("commons-files.json")));

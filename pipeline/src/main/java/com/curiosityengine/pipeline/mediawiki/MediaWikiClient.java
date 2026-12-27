@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -108,10 +109,27 @@ public class MediaWikiClient {
         for (String title : titles) {
             ObjectNode page = result.pageFor(title);
             if (exists(page)) {
-                pages.add(new FetchedPage(title, result.sourceUrl(), mapper.writeValueAsString(page), result.fetchedAt()));
+                pages.add(fetched(title, page, result));
             }
         }
         return pages;
+    }
+
+    /**
+     * Returns one whole article as plain text, introduction included, with its current revision and Wikidata item,
+     * or empty if there is no such page. One title per request: TextExtracts gives several extracts only with
+     * {@code exintro}. Tables, infoboxes and references are not in the text; section headings are, as {@code == Name ==}.
+     */
+    public Optional<FetchedPage> wikipediaArticle(String title) {
+        QueryResult result = query(wikipedia.apiUrl(), Map.of(
+                "prop", "extracts|info|pageprops",
+                "explaintext", "1",
+                "exlimit", "1",
+                "ppprop", "wikibase_item",
+                "redirects", "1",
+                "titles", title));
+        ObjectNode page = result.pageFor(title);
+        return exists(page) ? Optional.of(fetched(title, page, result)) : Optional.empty();
     }
 
     /**
@@ -143,7 +161,7 @@ public class MediaWikiClient {
             if (!exists(page) || !page.path("imageinfo").path(0).isObject()) {
                 missing.add(name);
             }
-            pages.add(new FetchedPage(name, result.sourceUrl(), mapper.writeValueAsString(page), result.fetchedAt()));
+            pages.add(fetched(name, page, result));
         }
         return new CommonsBatch(pages, missing);
     }
@@ -221,6 +239,10 @@ public class MediaWikiClient {
         for (JsonNode mapping : list) {
             into.put(mapping.path("from").asString(), mapping.path("to").asString());
         }
+    }
+
+    private FetchedPage fetched(String requestedTitle, ObjectNode page, QueryResult result) {
+        return new FetchedPage(requestedTitle, result.sourceUrl(), mapper.writeValueAsString(page), result.fetchedAt());
     }
 
     /** A page that is present: neither {@code missing} nor {@code invalid}. */

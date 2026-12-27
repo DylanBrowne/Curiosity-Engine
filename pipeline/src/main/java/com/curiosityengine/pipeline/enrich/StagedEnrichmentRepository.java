@@ -4,7 +4,10 @@ import java.util.Collection;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Writes parsed Wikipedia summaries and Commons images ({@code staging.wikipedia_summary}, {@code staging.item_image}). */
+/**
+ * Writes parsed Wikipedia summaries, full articles and Commons images ({@code staging.wikipedia_summary},
+ * {@code staging.wikipedia_article}, {@code staging.item_image}).
+ */
 @Repository
 public class StagedEnrichmentRepository {
 
@@ -50,6 +53,27 @@ public class StagedEnrichmentRepository {
                 .param("extract", s.extract())
                 .param("sourceUrl", s.sourceUrl())
                 .param("license", s.license())
+                .param("runId", runId)
+                .update() == 1;
+    }
+
+    /**
+     * Stores the full article of a place. Same no-op rule as {@link #upsertSummary}.
+     *
+     * @param article the parsed page, whose extract is the whole text
+     */
+    public boolean upsertArticle(String qid, WikipediaSummary article, long runId) {
+        return jdbc.sql("""
+                insert into staging.wikipedia_article (qid, revision_id, full_text, source_run_id, updated_at)
+                values (:qid, :revisionId, :fullText, :runId, now())
+                on conflict (qid) do update set
+                    revision_id = excluded.revision_id, full_text = excluded.full_text,
+                    source_run_id = excluded.source_run_id, updated_at = now()
+                where (wikipedia_article.revision_id, wikipedia_article.full_text)
+                      is distinct from (excluded.revision_id, excluded.full_text)""")
+                .param("qid", qid)
+                .param("revisionId", article.revisionId())
+                .param("fullText", article.extract())
                 .param("runId", runId)
                 .update() == 1;
     }
@@ -110,6 +134,12 @@ public class StagedEnrichmentRepository {
      */
     public int deleteSummariesNotIn(Collection<String> qids) {
         return jdbc.sql("delete from staging.wikipedia_summary where qid <> all(:qids)")
+                .param("qids", qids.toArray(String[]::new)).update();
+    }
+
+    /** Article counterpart of {@link #deleteSummariesNotIn}; an empty collection deletes all rows. */
+    public int deleteArticlesNotIn(Collection<String> qids) {
+        return jdbc.sql("delete from staging.wikipedia_article where qid <> all(:qids)")
                 .param("qids", qids.toArray(String[]::new)).update();
     }
 

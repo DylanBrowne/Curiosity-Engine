@@ -6,6 +6,7 @@ import com.curiosityengine.pipeline.graph.StagingFixtures;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +56,34 @@ class StagedEnrichmentRepositoryIT extends PostgresTestBase {
                 .query(Integer.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("select count(*) from staging.item_image where updated_at < now() - interval '12 hours'")
                 .query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void unchangedArticleIsNotWrittenAgain() {
+        assertThat(repo.upsertArticle("Q1", summary("The whole article."), run1)).isTrue();
+        assertThat(repo.upsertArticle("Q1", summary("The whole article."), run2)).isFalse();
+        assertThat(articleOfQ1()).containsEntry("source_run_id", run1);
+
+        assertThat(repo.upsertArticle("Q1", summary("The whole article, edited."), run2)).isTrue();
+        assertThat(articleOfQ1()).containsEntry("source_run_id", run2).containsEntry("revision_id", 456L)
+                .containsEntry("full_text", "The whole article, edited.");
+    }
+
+    private Map<String, Object> articleOfQ1() {
+        return jdbc.sql("select revision_id, full_text, source_run_id from staging.wikipedia_article where qid = 'Q1'")
+                .query().singleRow();
+    }
+
+    @Test
+    void onlyListedArticlesStay() {
+        repo.upsertSummary("Q1", summary("x"), run1);
+        for (String q : List.of("Q1", "Q2", "Q3")) {
+            repo.upsertArticle(q, summary("x"), run1);
+        }
+
+        assertThat(repo.deleteArticlesNotIn(List.of("Q1", "Q9"))).isEqualTo(2);
+        assertThat(repo.deleteArticlesNotIn(List.of())).isEqualTo(1);
+        assertThat(repo.summaryCount()).isEqualTo(1);
     }
 
     @Test

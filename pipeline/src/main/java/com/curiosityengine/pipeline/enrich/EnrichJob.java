@@ -9,6 +9,7 @@ import com.curiosityengine.pipeline.mediawiki.FetchedPage;
 import com.curiosityengine.pipeline.mediawiki.MediaWikiClient;
 import com.curiosityengine.pipeline.raw.RawCommonsRepository;
 import com.curiosityengine.pipeline.raw.RawWikipediaRepository;
+import com.curiosityengine.pipeline.raw.RawWikipediaRepository.Text;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.run.RunCounter;
 import com.curiosityengine.pipeline.staging.RejectionSource;
@@ -143,7 +144,7 @@ public class EnrichJob {
         missing.removeAll(upstream.keySet());
         counter.skipped = missing.size();
 
-        Map<String, Long> stored = rawWikipedia.latestRevisions(upstream.keySet());
+        Map<String, Long> stored = rawWikipedia.latestRevisions(Text.INTRODUCTION, upstream.keySet());
         List<String> toFetch = upstream.entrySet().stream()
                 .filter(e -> IngestRegionJob.needsFetch(e.getValue(), stored.get(e.getKey())))
                 .map(Map.Entry::getKey)
@@ -155,7 +156,7 @@ public class EnrichJob {
             Set<String> unanswered = new HashSet<>(batch);
             for (FetchedPage page : mediaWiki.wikipediaExtracts(batch)) {
                 unanswered.remove(page.requestedTitle());
-                if (rawWikipedia.insertIfNew(page, runId)) {
+                if (rawWikipedia.insertIfNew(Text.INTRODUCTION, page, runId)) {
                     counter.rawInserted++;
                 }
             }
@@ -196,7 +197,7 @@ public class EnrichJob {
      */
     private Derived<WikipediaSummary> parseSummaries(List<Target> summaryTargets, Set<String> missingTitles) {
         List<Target> present = summaryTargets.stream().filter(t -> !missingTitles.contains(t.key())).toList();
-        Map<String, String> payloads = rawWikipedia.latestPayloads(distinctKeys(present));
+        Map<String, String> payloads = rawWikipedia.latestPayloads(Text.INTRODUCTION, distinctKeys(present));
         Derived<WikipediaSummary> derived = new Derived<>(new LinkedHashMap<>(), new LinkedHashMap<>());
         for (Target target : summaryTargets) {
             String payload = missingTitles.contains(target.key()) ? null : payloads.get(target.key());

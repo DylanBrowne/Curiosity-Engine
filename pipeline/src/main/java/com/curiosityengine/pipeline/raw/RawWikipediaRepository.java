@@ -8,9 +8,24 @@ import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Append-only store of Wikipedia pages exactly as received ({@code raw.wikipedia_page}). */
+/**
+ * Append-only store of Wikipedia pages exactly as received. Introductions and full articles have the same shape and the
+ * same rules, and a table each, because the same page is fetched as both and often in different revisions.
+ */
 @Repository
 public class RawWikipediaRepository {
+
+    /** How much of a page was fetched, and where it is stored. */
+    public enum Text {
+        INTRODUCTION("raw.wikipedia_page"),
+        ARTICLE("raw.wikipedia_article");
+
+        private final String tableName;
+
+        Text(String tableName) {
+            this.tableName = tableName;
+        }
+    }
 
     private final JdbcClient jdbc;
 
@@ -24,11 +39,11 @@ public class RawWikipediaRepository {
      *
      * @return true if a new row was inserted (new page, or the article changed upstream)
      */
-    public boolean insertIfNew(FetchedPage page, long runId) {
+    public boolean insertIfNew(Text text, FetchedPage page, long runId) {
         int inserted = jdbc.sql("""
-                insert into raw.wikipedia_page (title, payload, payload_sha256, source_url, fetched_at, run_id)
+                insert into %s (title, payload, payload_sha256, source_url, fetched_at, run_id)
                 values (:title, cast(:payload as jsonb), :sha, :url, :fetchedAt, :runId)
-                on conflict (title, payload_sha256) do nothing""")
+                on conflict (title, payload_sha256) do nothing""".formatted(text.tableName))
                 .param("title", page.requestedTitle())
                 .param("payload", page.json())
                 .param("sha", Hashing.sha256(page.json()))
@@ -43,16 +58,16 @@ public class RawWikipediaRepository {
      * The highest stored revision ({@code lastrevid}) per requested title. Titles with no stored row,
      * or only rows without a revision (a missing page), are left out.
      */
-    public Map<String, Long> latestRevisions(Collection<String> titles) {
+    public Map<String, Long> latestRevisions(Text text, Collection<String> titles) {
         if (titles.isEmpty()) {
             return Map.of();
         }
         Map<String, Long> revisions = new HashMap<>();
         jdbc.sql("""
                 select title, max(lastrevid) as rev
-                from raw.wikipedia_page
+                from %s
                 where title = any(:titles) and lastrevid is not null
-                group by title""")
+                group by title""".formatted(text.tableName))
                 .param("titles", titles.toArray(String[]::new))
                 .query((rs, rowNum) -> {
                     revisions.put(rs.getString("title"), rs.getLong("rev"));
@@ -68,7 +83,7 @@ public class RawWikipediaRepository {
      *
      * @return requested title to payload as JSON text
      */
-    public Map<String, String> latestPayloads(Collection<String> titles) {
-        return LatestPayloads.read(jdbc, "raw.wikipedia_page", "title", titles);
+    public Map<String, String> latestPayloads(Text text, Collection<String> titles) {
+        return LatestPayloads.read(jdbc, text.tableName, "title", titles);
     }
 }
