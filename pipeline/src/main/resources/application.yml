@@ -331,6 +331,10 @@ curiosity:
       Q4571985: "1965 Olympia earthquake: a deadly event, not a place"
       Q7623040: "Street of Dreams arson fires: a crime at private homes, not a place"
       Q131459805: "1959 Washington Boeing 707 crash: a deadly event, not a place"
+      # Found by reading the full articles (ADR 0013): gone, private or a service for people in need
+      Q131742897: "Sand Man: the boat is beyond repair and is being taken apart"
+      Q7493947: "Shelter Bay: a gated community"
+      Q5416988: "Everett Carnegie Library: a service for people in need"
       # Music was made here, but visitors likely cannot go in (Dylan, 2026-12-26)
       Q14713593: "Bear Creek Studio: a working recording studio"
       Q3435656: "Robert Lang Studios: a working recording studio"
