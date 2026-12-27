@@ -55,15 +55,33 @@ class WrittenHooksIT extends PostgresTestBase {
         assertThat(hooks()).isEmpty();
     }
 
+    /** Somebody wrote it because the music of the past is no reason to go there: a zoo where a band played once. */
     @Test
-    void musicHookWins() {
-        fixtures.topic("Q100", runId);
-        fixtures.wikipediaTitle("Q100", "Title Q100");
-        place("Q1", ITS_WORDS);
-        fixtures.moment("Q1", 1, "session", "mbid-a", "Q100", runId);
+    void writtenHookReplacesTheMusicHook() {
+        placeWithMusic("Q1", ITS_WORDS);
 
-        assertThat(rebuild()).isEqualTo(new WrittenHookStats(0, new TreeMap<>(), List.of()));
-        assertThat(hooks()).singleElement().asString().startsWith("Q1|music|");
+        assertThat(rebuild()).isEqualTo(new WrittenHookStats(1, new TreeMap<>(), List.of()));
+        assertThat(hooks()).containsExactly("Q1|written|A whale skeleton hangs over the stairs."
+                + "|https://en.wikipedia.org/wiki/Title_Q1|CC-BY-SA-4.0");
+    }
+
+    @Test
+    void musicHookStaysWithoutAWrittenOneThatFits() {
+        placeWithMusic("Q1", ". A whale skeleton hung over the stairs."); // no longer the words the hook rests on
+        placeWithMusic("Q2", ITS_WORDS); // the file says that there is none
+        placeWithMusic("Q4", ITS_WORDS); // the file does not know it, and nobody has to write one
+
+        assertThat(rebuild()).isEqualTo(
+                new WrittenHookStats(0, new TreeMap<>(Map.of(Problem.QUOTE, List.of("Q1"))), List.of()));
+        assertThat(hooks()).hasSize(3).allMatch(hook -> hook.contains("|music|"));
+    }
+
+    private void placeWithMusic(String qid, String restOfTheSummary) {
+        String artist = "Q10" + qid.substring(1);
+        fixtures.topic(artist, runId);
+        fixtures.wikipediaTitle(artist, "Title " + artist);
+        place(qid, restOfTheSummary);
+        fixtures.moment(qid, 1, "session", "mbid-" + qid, artist, runId);
     }
 
     @Test

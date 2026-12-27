@@ -582,8 +582,9 @@ create schema raw; create schema staging; create schema curated; create schema o
 
 ### Suggestions and main hooks: `build-graph`
 
-The app should put forward only places worth a visit. `build-graph` writes them to `curated.suggestion`. A
-place is in it if it passes seven rules, checked in this order:
+The app should put forward a place only if there is a reasonable, lawful way for an ordinary person to experience the thing
+that makes it interesting. `build-graph` writes these places to `curated.suggestion`. A place is in it if it passes seven
+rules, checked in this order:
 
 | Rule | A place is left out if | Counted as |
 |---|---|---|
@@ -592,7 +593,9 @@ place is in it if it passes seven rules, checked in this order:
 | 3 | the first "is", "are", "was" or "were" of its summary, outside parentheses, says that it is gone ("was a restaurant") and it is not on `still-there` | `gone` |
 | 4 | it has a closing date | `closed` |
 | 5 | it is on the `never` list | `exception` |
-| 6 | whoever read its summary found that one surely cannot go there or that it is no destination (`suggest` is `no` in the [file of written hooks](#written-hooks)) | `no_destination` |
+| 6 | whoever read its summary answered something other than `yes` in the [file of written hooks](#written-hooks): there is surely no way, or it is no place to go to | `no_destination` |
+| | nothing we know makes it interesting, or nothing speaks for a way in | `unknown` |
+| | it is closed for now | `closed_for_now` |
 | 7 | nobody has read its summary yet, and it has no music moment | `not_read` |
 
 So a place without a hook is suggested too, if somebody has read about it. The API gives these lesser-known places a share
@@ -625,12 +628,13 @@ one. If an entry of `never` matches no item, the check
 `suggestion_exceptions_found` warns and names it (10 at most). Otherwise a private home that Wikidata merged into another
 ID would come back without anyone knowing.
 
-**Main hooks** (`curated.place_hook`) go to suggested places only:
+**Main hooks** (`curated.place_hook`) go to suggested places only. The first of these that a place has:
 
+- the written hook (see [below](#written-hooks)). Where music happened, one is written only if the music is no reason to go
+  there today, as at a zoo where a band once played. The music moments stay on the page.
 - a release or session by an artist whose item has an English Wikipedia article. The artist with the most
   sitelinks wins, then the moment ranked first. Events are no hooks.
-- else the place's history sentence, if it has one (none is published now).
-- else the written hook, if there is one (see [below](#written-hooks)).
+- the place's history sentence (none is published now).
 
 If the record names the exact day, the hook reads "<artist> played here on 4 October 1992.", and for a
 release it adds that you can still hear the show on it. The moment's own sentence stays if there is no exact
@@ -656,7 +660,8 @@ between them:
 | `hook` | One or two sentences, at most 160 characters. Empty if there is none. |
 | `based_on` | The exact words of the summary it rests on. Between two passages stands ` [...] `, with a space on each side. |
 | `no_hook_because` | The reason, if there is no hook. A line has either a hook or a reason. |
-| `suggest` | `yes` or `no`: whether one can, or likely can, legally go there or see it, and whether it is a destination at all. With a hook always `yes`. |
+| `suggest` | `yes`, `unknown`, `closed for now` or `no`, by the question at the top of [Suggestions and main hooks](#suggestions-and-main-hooks-build-graph). With a hook always `yes` or `closed for now`. |
+| `look_again` | Only for a place that is closed for now: the date to find out whether it is open again, such as `2027-06-30`. |
 | `written_by` | Who wrote or corrected it: the model, or a person. Never empty. |
 
 `build-graph` publishes a hook only if it still fits the place's current summary: the words it rests on must be there, word
@@ -670,6 +675,9 @@ for each case:
 
 The check compares single words, not the sense. It does not see a number in words ("two islands"), a new name made of known
 words, or a name at the start of a sentence. So somebody else than the writer has to read every new hook.
+
+**When a closed place is due:** from its date on, the check `closed_places_due` warns and names it. Find out whether it is open and
+set `suggest` to `yes` or to `no`, or write a later date. It never comes back by itself.
 
 **License:** the hooks and the passages in the file are taken from Wikipedia articles, partly changed, and are available under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The authors are in the history of each article.
@@ -1080,7 +1088,8 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
     - Another blocking check, `image_license_allowed`: every curated image must have an allow-listed
       license and its required attribution.
     - Warnings: isolated places, hub topics, entries of the `never` list that match no item
-      (`suggestion_exceptions_found`), and written hooks that no longer fit or are missing (`written_hooks`).
+      (`suggestion_exceptions_found`), closed places whose date to look again has come (`closed_places_due`), and
+      written hooks that no longer fit or are missing (`written_hooks`).
     - Reports, for information only: `enrichment_coverage` reports how many places and
       topics have a summary and an image. `osm_coverage` reports how many places have an OpenStreetMap
       link, an outline and visit info that may be shown (a street, website or wheelchair access that passed the

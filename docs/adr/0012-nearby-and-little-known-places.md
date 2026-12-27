@@ -75,6 +75,8 @@ there or see it? The next sorting uses the definition, for the places already re
   see is on the list `never`: 46 places joined it: 43 found by reading, and two recording studios and a radio
   station that have a music hook but likely no way in (Dylan). A place that is only no destination may be a link on the way, as a
   library system links its libraries. It is never the end of a trail.
+- **A written hook comes before a music hook.** A band once played at the zoo, but nobody can experience that there. For such a place
+  somebody writes a hook about what one finds there today. The music moments stay on its page.
 - **A photo is not needed.** A place is not worse because nobody has photographed it.
 - **`connected` stays complete.** It states facts, such as who built a school. It is not a suggestion.
 - **The mix is one setting,** `curiosity.api.little-known-share`, for `nearby` and for random suggestions. It can be changed at the start
