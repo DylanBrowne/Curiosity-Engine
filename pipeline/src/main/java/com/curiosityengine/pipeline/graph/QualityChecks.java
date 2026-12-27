@@ -146,22 +146,18 @@ public class QualityChecks {
 
     /**
      * Informational: the share of places with a music moment, with a main hook by kind and with books, and of topics
-     * with books. Also how many history hooks were left out, and why.
+     * with books.
      */
     static QualityCheckResult reasonsCoverage(GraphStats stats) {
         ReasonStats reasons = stats.reasons();
         int written = stats.writtenHooks().published();
-        String detail = ("places: moments=%s hook=%s (music=%d, history=%d, written=%d) books=%s; topics: books=%s; "
-                + "stories left out: unapproved=%d stale=%d").formatted(
+        String detail = "places: moments=%s hook=%s (music=%d, written=%d) books=%s; topics: books=%s".formatted(
                 share(reasons.placesWithMoments(), stats.places()),
-                share(reasons.musicHooks() + reasons.historyHooks() + written, stats.places()),
+                share(reasons.musicHooks() + written, stats.places()),
                 reasons.musicHooks(),
-                reasons.historyHooks(),
                 written,
                 share(reasons.placesWithBooks(), stats.places()),
-                share(reasons.topicsWithBooks(), stats.topics()),
-                reasons.unapprovedStories(),
-                reasons.staleStories());
+                share(reasons.topicsWithBooks(), stats.topics()));
         return new QualityCheckResult(REASONS_COVERAGE, Severity.INFO, true, detail);
     }
 

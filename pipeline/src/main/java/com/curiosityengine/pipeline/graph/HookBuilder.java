@@ -35,13 +35,13 @@ class HookBuilder {
     }
 
     /**
-     * Fills the empty table, and marks the suggestions that have a hook. Call it after the music and story layers are
+     * Fills the empty table, and marks the suggestions that have a hook. Call it after the music layer is
      * built and the suggestions are chosen.
      *
      * @param notRead places that are not suggested only because nobody has read their summary
      */
     WrittenHookStats rebuild(List<String> notRead) {
-        insertMusicAndHistory();
+        insertMusic();
         WrittenHookStats written = insertWritten(notRead);
         jdbc.sql("update curated.suggestion set has_hook = true where qid in (select qid from curated.place_hook)")
                 .update();
@@ -51,42 +51,36 @@ class HookBuilder {
     /**
      * A place's music hook is a release or session by an artist people can look up, one whose item has an English
      * Wikipedia article: a name nobody knows is no reason to go. The best known artist wins, by the number of
-     * sitelinks, then the moment ranked first. A place without such a moment gets its history sentence, if it has one.
+     * sitelinks, then the moment ranked first.
      *
      * <p>If the record names the day, the hook says that the artist played there then, under the name of the artist's
      * item: a joint credit can name people by last name only. At a studio or a radio station nobody played to an
      * audience, so the moment's own text stays. So does that of a release that was only partly recorded at the place.
      */
-    private void insertMusicAndHistory() {
+    private void insertMusic() {
         jdbc.sql("""
                 insert into curated.place_hook (qid, kind, text, source_url, license)
-                select distinct on (c.qid) c.qid, c.kind, c.text, c.source_url, c.license
-                from (
-                    select m.qid, 'music' as kind,
-                           case
-                               when m.happened_on is null or p.instance_of && cast(:studios as text[]) then m.text
-                               -- Only a release the text says was recorded here gets the new wording. Asking for that,
-                               -- and not for "partly", leaves a true sentence if MomentBuilder's wording changes.
-                               when m.kind = 'release' and m.text not like '% was recorded here on %' then m.text
-                               else artist.label || ' played here on '
-                                    || to_char(m.happened_on, 'FMDD FMMonth YYYY') || '.'
-                                    || case when m.kind = 'release'
-                                           then ' You can still hear that show on “' || m.title || '”.'
-                                           else ''
-                                       end
-                           end as text,
-                           m.source_url, m.license, 1 as preference, coalesce(t.sitelinks, 0) as sitelinks, m.position
-                    from curated.music_moment m
-                    join staging.place p on p.qid = m.qid
-                    join curated.item artist on artist.qid = m.artist_qid and artist.wikipedia_en_title is not null
-                    left join staging.topic t on t.qid = m.artist_qid
-                    where m.kind in ('release', 'session')
-                    union all
-                    select qid, 'history', sentence, source_url, license, 2 as preference, 0, 1
-                    from curated.story_hook
-                ) c
-                join curated.suggestion s on s.qid = c.qid
-                order by c.qid, c.preference, c.sitelinks desc, c.position
+                select distinct on (m.qid) m.qid, 'music',
+                       case
+                           when m.happened_on is null or p.instance_of && cast(:studios as text[]) then m.text
+                           -- Only a release the text says was recorded here gets the new wording. Asking for that,
+                           -- and not for "partly", leaves a true sentence if MomentBuilder's wording changes.
+                           when m.kind = 'release' and m.text not like '% was recorded here on %' then m.text
+                           else artist.label || ' played here on '
+                                || to_char(m.happened_on, 'FMDD FMMonth YYYY') || '.'
+                                || case when m.kind = 'release'
+                                       then ' You can still hear that show on “' || m.title || '”.'
+                                       else ''
+                                   end
+                       end,
+                       m.source_url, m.license
+                from curated.music_moment m
+                join curated.suggestion s on s.qid = m.qid
+                join staging.place p on p.qid = m.qid
+                join curated.item artist on artist.qid = m.artist_qid and artist.wikipedia_en_title is not null
+                left join staging.topic t on t.qid = m.artist_qid
+                where m.kind in ('release', 'session')
+                order by m.qid, coalesce(t.sitelinks, 0) desc, m.position
                 """)
                 .param("studios", props.studioTypes().toArray(String[]::new))
                 .update();
@@ -119,7 +113,7 @@ class HookBuilder {
         return new WrittenHookStats(fitting.size(), leftOut, withoutLine);
     }
 
-    /** A suggested place with a summary, and whether it has a hook about music or history. */
+    /** A suggested place with a summary, and whether it has a hook about music. */
     private record Suggested(String qid, String label, String summary, boolean hasHook) {}
 
     private List<Suggested> suggestedWithSummary() {

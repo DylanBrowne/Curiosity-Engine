@@ -293,14 +293,13 @@ class ItemPageIT extends ApiTestBase {
     }
 
     /** What AI wrote from an article has the article's license, and the reader can compare it with the article. */
-    @ParameterizedTest
-    @ValueSource(strings = {"history", "written"})
-    void hooksFromAnArticleNameWikipedia(String kind) throws Exception {
+    @Test
+    void writtenHookNamesWikipedia() throws Exception {
         graph.place("Q1", "A fort", 47.6, -122.3);
-        graph.placeHook("Q1", kind, "Something happened here.");
+        graph.placeHook("Q1", "written", "Something happened here.");
 
         mvc.perform(get("/api/v1/items/Q1"))
-                .andExpect(jsonPath("$.hook.kind").value(kind))
+                .andExpect(jsonPath("$.hook.kind").value("written"))
                 .andExpect(jsonPath("$.hook.source.name").value("Wikipedia"))
                 .andExpect(jsonPath("$.hook.source.url").value("https://example.org/Q1"))
                 .andExpect(jsonPath("$.hook.source.license").value("CC-BY-SA-4.0"));

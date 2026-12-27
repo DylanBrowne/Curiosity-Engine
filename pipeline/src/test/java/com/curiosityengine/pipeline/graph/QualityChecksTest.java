@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 class QualityChecksTest {
 
     private static final OsmStats NO_OSM = new OsmStats(0, 0, 0);
-    private static final ReasonStats NO_REASONS = new ReasonStats(0, 0, 0, 0, 0, 0, 0);
+    private static final ReasonStats NO_REASONS = new ReasonStats(0, 0, 0, 0);
     private static final WrittenHookStats NO_WRITTEN_HOOKS = new WrittenHookStats(0, new TreeMap<>(), List.of());
     private static final SuggestionStats NO_SUGGESTIONS = suggestions(0, 0, 0, 0, 0, 0);
 
@@ -268,7 +268,7 @@ class QualityChecksTest {
     @Test
     void reasonsCoverageReportsShares() {
         GraphStats stats = new GraphStats(8, 4, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM,
-                new ReasonStats(3, 2, 4, 1, 3, 6, 5), NO_SUGGESTIONS,
+                new ReasonStats(3, 2, 4, 1), NO_SUGGESTIONS,
                 new WrittenHookStats(1, new TreeMap<>(), List.of()));
 
         QualityCheckResult result = QualityChecks.reasonsCoverage(stats);
@@ -277,8 +277,8 @@ class QualityChecksTest {
         assertThat(result.severity()).isEqualTo(Severity.INFO);
         assertThat(result.passed()).isTrue();
         assertThat(result.detail()).isEqualTo(
-                "places: moments=3/8 (37.5%) hook=6/8 (75.0%) (music=2, history=3, written=1) books=4/8 (50.0%);"
-                        + " topics: books=1/4 (25.0%); stories left out: unapproved=6 stale=5");
+                "places: moments=3/8 (37.5%) hook=3/8 (37.5%) (music=2, written=1) books=4/8 (50.0%);"
+                        + " topics: books=1/4 (25.0%)");
     }
 
     @Test
@@ -290,8 +290,8 @@ class QualityChecksTest {
 
         assertThat(result.passed()).isTrue();
         assertThat(result.detail()).isEqualTo(
-                "places: moments=0/0 (n/a) hook=0/0 (n/a) (music=0, history=0, written=0) books=0/0 (n/a);"
-                        + " topics: books=0/0 (n/a); stories left out: unapproved=0 stale=0");
+                "places: moments=0/0 (n/a) hook=0/0 (n/a) (music=0, written=0) books=0/0 (n/a);"
+                        + " topics: books=0/0 (n/a)");
     }
 
     @Test

@@ -71,5 +71,6 @@ The model is the one from the trial. Another one would need another trial.
 - **After an `ingest` that brings new places,** someone writes hooks for those the build names (README, "Written hooks").
 - **`has_hook` is a column of `curated.suggestion`,** filled by the build. How a place is picked stays one line in the API
   (ADR 0008).
-- **The job `pick-stories`, its tables and the Claude API library have no use any more.** They are removed in a change of
-  their own.
+- **The job `pick-stories`, its tables and the Claude API library had no use any more.** They were removed in a change of
+  their own on 2026-12-27 (migration V37). That is the one exception to "raw data is only added to": Dylan chose to save the
+  stored answers to a file and to drop their table, because nothing reads them.

@@ -179,7 +179,7 @@ public final class GraphFixture {
                 .update();
     }
 
-    /** {@code kind} is {@code music}, {@code history} or {@code written}; the license follows from it. */
+    /** {@code kind} is {@code music} or {@code written}; the license follows from it. */
     public void placeHook(String qid, String kind, String text) {
         jdbc.sql("""
                         insert into curated.place_hook (qid, kind, text, source_url, license)
