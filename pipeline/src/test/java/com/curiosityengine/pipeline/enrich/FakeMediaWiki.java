@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -14,21 +15,24 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * An in-memory English Wikipedia and Commons, served on a {@link FakeWikidataServer} in the
- * response shape of the recorded fixtures under {@code resources/mediawiki/}. Tests script it
- * through {@link #articles}, {@link #files}, {@link #down} and {@link #vanished}, and call
- * {@link #reset()} before each test.
+ * response shape of the recorded fixtures under {@code resources/mediawiki/}. Tests script it through its
+ * open fields and {@link #failAfterArticles}, and call {@link #reset()} before each test.
  */
 final class FakeMediaWiki {
 
     static final String WIKIPEDIA = "/wikipedia/api.php";
     static final String COMMONS = "/commons/api.php";
 
-    /** A Wikipedia article as the fake serves it. */
+    /** A Wikipedia article as the fake serves it. The extract is its introduction. */
     record Article(long pageId, long revision, String qid, String extract) {}
 
     private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     final Map<String, Article> articles = new ConcurrentHashMap<>();
+    /** What follows the introduction in the full article, by title. Absent means nothing. */
+    final Map<String, String> bodies = new ConcurrentHashMap<>();
+    /** The Wikidata item that only the answer with the full article names, by title. Absent means that of the article. */
+    final Map<String, String> articleItems = new ConcurrentHashMap<>();
     /** Commons files by name, valued by their License code. Absent means missing. */
     final Map<String, String> files = new ConcurrentHashMap<>();
     /** Both APIs answer 503 while set. */
@@ -36,6 +40,7 @@ final class FakeMediaWiki {
     /** Titles the revision check still finds but the extracts response leaves out (deleted in between). */
     final Set<String> vanished = ConcurrentHashMap.newKeySet();
 
+    private final AtomicInteger articlesLeft = new AtomicInteger();
     private final FakeWikidataServer server;
 
     FakeMediaWiki(FakeWikidataServer server) {
@@ -45,11 +50,19 @@ final class FakeMediaWiki {
     /** Clears all scripted content and (re)registers both handlers. */
     void reset() {
         articles.clear();
+        bodies.clear();
+        articleItems.clear();
         files.clear();
         vanished.clear();
         down.set(false);
+        failAfterArticles(Integer.MAX_VALUE);
         server.on(WIKIPEDIA, this::wikipedia);
         server.on(COMMONS, this::commons);
+    }
+
+    /** After {@code n} more full articles, requests for one answer 503. */
+    void failAfterArticles(int n) {
+        articlesLeft.set(n);
     }
 
     private Response wikipedia(Request request) {
@@ -57,6 +70,13 @@ final class FakeMediaWiki {
             return Response.status(503);
         }
         boolean extracts = request.query().get("prop").startsWith("extracts");
+        boolean full = extracts && !request.query().containsKey("exintro");
+        if (full && request.query().get("titles").contains("|")) {
+            return Response.status(400); // the real API would answer only the first title
+        }
+        if (full && articlesLeft.getAndUpdate(left -> Math.max(0, left - 1)) == 0) {
+            return Response.status(503);
+        }
         ObjectNode root = JSON.createObjectNode().put("batchcomplete", true);
         ArrayNode pages = root.putObject("query").putArray("pages");
         for (String title : request.query().get("titles").split("\\|")) {
@@ -72,8 +92,10 @@ final class FakeMediaWiki {
             page.put("pageid", article.pageId()).put("ns", 0).put("title", title);
             page.put("lastrevid", article.revision());
             if (extracts) {
-                page.put("extract", article.extract());
-                page.putObject("pageprops").put("wikibase_item", article.qid());
+                String body = full ? bodies.get(title) : null;
+                page.put("extract", article.extract() + (body == null ? "" : "\n\n\n" + body));
+                page.putObject("pageprops").put("wikibase_item",
+                        full ? articleItems.getOrDefault(title, article.qid()) : article.qid());
             }
         }
         return Response.ok(JSON.writeValueAsString(root));

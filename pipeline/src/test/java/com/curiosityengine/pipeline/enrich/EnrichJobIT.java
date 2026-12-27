@@ -89,8 +89,9 @@ class EnrichJobIT extends PostgresTestBase {
 
         assertThat(result.written()).isTrue();
         assertThat(result.checks()).extracting(c -> c.name(), c -> c.passed())
-                .containsExactly(tuple("summary_count_drop", true), tuple("image_count_drop", true));
-        assertThat(result.counts()).isEqualTo(new RunCounts(2, 2, 2, 0, 0, 0, 0, 0, 2));
+                .containsExactly(tuple("summary_count_drop", true), tuple("image_count_drop", true),
+                        tuple("article_count_drop", true));
+        assertThat(result.counts()).isEqualTo(new RunCounts(3, 3, 3, 0, 0, 0, 0, 0, 3));
         assertThat(rawCount("raw.wikipedia_page", "title", title)).isEqualTo(1);
         assertThat(rawCount("raw.commons_file", "file_name", file)).isEqualTo(1);
         assertThat(jdbc.sql("select title, revision_id, extract, license, source_run_id from staging.wikipedia_summary where qid = 'Q100'")
@@ -103,7 +104,7 @@ class EnrichJobIT extends PostgresTestBase {
                 .containsEntry("file_name", file).containsEntry("license_code", "pd")
                 .containsEntry("source_run_id", result.runId());
         assertThat(run(result.runId())).containsEntry("job_name", "enrich").containsEntry("status", "SUCCEEDED")
-                .containsEntry("enriched", 2).containsEntry("region_code", null);
+                .containsEntry("enriched", 3).containsEntry("region_code", null);
     }
 
     @Test
@@ -123,7 +124,7 @@ class EnrichJobIT extends PostgresTestBase {
         List<Request> secondRun = SERVER.requests().subList(requestsBefore, SERVER.requests().size());
         assertThat(secondRun).noneMatch(r -> r.query().getOrDefault("prop", "").startsWith("extracts"));
         // The revision check and the Commons metadata are always fetched; raw drops the duplicate.
-        assertThat(second.counts()).isEqualTo(new RunCounts(2, 1, 0, 0, 0, 0, 0, 0, 0));
+        assertThat(second.counts()).isEqualTo(new RunCounts(3, 1, 0, 0, 0, 0, 0, 0, 0));
         assertThat(rawCount("raw.wikipedia_page", "title", title)).isEqualTo(1);
         assertThat(rawCount("raw.commons_file", "file_name", file)).isEqualTo(1);
     }
@@ -148,8 +149,8 @@ class EnrichJobIT extends PostgresTestBase {
                 .filter(r -> r.query().getOrDefault("prop", "").startsWith("extracts"))
                 .map(r -> r.query().get("titles"))
                 .toList();
-        assertThat(extractTitles).containsExactly(changed);
-        assertThat(second.counts()).isEqualTo(new RunCounts(2, 1, 1, 0, 0, 0, 0, 0, 1));
+        assertThat(extractTitles).containsExactly(changed, changed); // introduction and full article
+        assertThat(second.counts()).isEqualTo(new RunCounts(4, 2, 2, 0, 0, 0, 0, 0, 2));
         assertThat(summary("Q300")).containsEntry("extract", "New intro.").containsEntry("revision_id", 301L)
                 .containsEntry("source_run_id", second.runId());
         assertThat(summary("Q301")).containsEntry("source_run_id", first.runId());
@@ -207,11 +208,11 @@ class EnrichJobIT extends PostgresTestBase {
         EnrichResult result = job.run(false);
 
         assertThat(run(result.runId())).containsEntry("status", "SUCCEEDED");
-        assertThat(result.counts()).isEqualTo(new RunCounts(4, 3, 3, 0, 2, 1, 0, 0, 2));
+        assertThat(result.counts()).isEqualTo(new RunCounts(5, 4, 4, 0, 2, 1, 0, 0, 3));
         assertThat(requestsSinceStart().stream()
                 .filter(r -> r.query().getOrDefault("prop", "").startsWith("extracts"))
                 .map(r -> r.query().get("titles")))
-                .containsExactly(present);
+                .containsExactly(present, present); // introduction and full article
         assertThat(summary("Q500")).containsEntry("extract", "Here.");
         assertThat(jdbc.sql("select qid from staging.wikipedia_summary").query(String.class).list()).containsExactly("Q500");
         assertThat(jdbc.sql("select qid from staging.item_image").query(String.class).list()).containsExactly("Q500");

@@ -1,7 +1,6 @@
 package com.curiosityengine.pipeline.graph;
 
 import com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy;
-import com.curiosityengine.pipeline.graph.SuggestionRules.Review;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -93,14 +92,8 @@ class SuggestionBuilder {
                 """).query((rs, n) -> new SuggestionRules.Candidate(rs.getString("qid"),
                         List.of((String[]) rs.getArray("instance_of").getArray()), rs.getString("extract"),
                         rs.getBoolean("has_moment"), rs.getBoolean("has_end"),
-                        review(rs.getString("qid"))))
+                        read.review(rs.getString("qid"))))
                 .list();
-    }
-
-    private Review review(String qid) {
-        return read.line(qid)
-                .map(WrittenHook::review)
-                .orElse(Review.NOT_READ);
     }
 
     private void insert(List<String> qids) {

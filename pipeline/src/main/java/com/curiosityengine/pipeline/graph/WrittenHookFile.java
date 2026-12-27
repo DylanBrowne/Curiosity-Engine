@@ -46,6 +46,11 @@ class WrittenHookFile {
         return Optional.ofNullable(lines.get(qid));
     }
 
+    /** What somebody who read about the place decided, or {@link Review#NOT_READ}. */
+    Review review(String qid) {
+        return line(qid).map(WrittenHook::review).orElse(Review.NOT_READ);
+    }
+
     int size() {
         return lines.size();
     }

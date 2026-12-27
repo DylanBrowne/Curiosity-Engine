@@ -15,6 +15,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.curiosityengine.pipeline.graph.ArticleNeeds;
 import com.curiosityengine.pipeline.graph.QualityCheckRepository;
 import com.curiosityengine.pipeline.mediawiki.CommonsBatch;
 import com.curiosityengine.pipeline.mediawiki.MediaWikiClient;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.Test;
 class EnrichJobTest {
 
     EnrichmentTargets targets = mock(EnrichmentTargets.class);
+    ArticleNeeds articleNeeds = mock(ArticleNeeds.class);
     MediaWikiClient mediaWiki = mock(MediaWikiClient.class);
     RawWikipediaRepository rawWikipedia = mock(RawWikipediaRepository.class);
     RawCommonsRepository rawCommons = mock(RawCommonsRepository.class);
@@ -42,7 +44,7 @@ class EnrichJobTest {
     PipelineRunRepository runs = mock(PipelineRunRepository.class);
     QualityCheckRepository qualityChecks = mock(QualityCheckRepository.class);
 
-    EnrichJob job = new EnrichJob(targets, mediaWiki, rawWikipedia, rawCommons, summaryParser, imageParser,
+    EnrichJob job = new EnrichJob(targets, articleNeeds, mediaWiki, rawWikipedia, rawCommons, summaryParser, imageParser,
             staging, rejections, runs, qualityChecks);
 
     @Test

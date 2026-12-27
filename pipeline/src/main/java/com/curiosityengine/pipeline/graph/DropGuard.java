@@ -9,7 +9,8 @@ import java.util.stream.Collectors;
  * what a run would stage must be at least 80% of what is staged now, or staging is left untouched.
  * {@code enrich-music} counts the region's places with a music moment, {@code enrich-books} its places and their linked
  * topics with a book, {@code enrich} the rows of each source, {@code enrich-osm}
- * the region's places with a shown OpenStreetMap link.
+ * the region's places with a shown OpenStreetMap link. The full articles of {@code enrich} are compared with those it
+ * needs and not with those staged now, because fewer are needed whenever somebody finds that a place is no destination.
  * Pure rules, no I/O.
  *
  * <p>The minimum is {@code ceil(0.8 × current)} in integer arithmetic, the same rule as the
@@ -22,6 +23,7 @@ public final class DropGuard {
 
     public static final String SUMMARY_COUNT_DROP = "summary_count_drop";
     public static final String IMAGE_COUNT_DROP = "image_count_drop";
+    public static final String ARTICLE_COUNT_DROP = "article_count_drop";
     public static final String OSM_LINK_COUNT_DROP = "osm_link_count_drop";
     public static final String MUSIC_PLACE_COUNT_DROP = "music_place_count_drop";
     public static final String BOOK_ITEM_COUNT_DROP = "book_item_count_drop";
@@ -31,7 +33,7 @@ public final class DropGuard {
      * The two counts that one check compares.
      *
      * @param name    the check name, the key in {@code ops.quality_check_result}
-     * @param current how many are staged now
+     * @param current how many are staged now, or for {@link #ARTICLE_COUNT_DROP} how many this run needs
      * @param next    how many this run would stage
      */
     public record DropCheck(String name, int current, int next) {
