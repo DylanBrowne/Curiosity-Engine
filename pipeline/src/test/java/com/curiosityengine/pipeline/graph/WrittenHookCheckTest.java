@@ -15,6 +15,9 @@ class WrittenHookCheckTest {
             + "workers. Its “Sky Bar” opened on O’Dea Street in St. Paul’s old tower, 3.5 miles from Mount Rainier, "
             + "with a brick – and — tile front.";
 
+    private static final String ARTICLE = SUMMARY + "\n\n\n== Inside ==\nIt has 40 rooms. The Red Door is in the cellar.\n"
+            + "A whale hangs over the stairs.";
+
     @ParameterizedTest
     @ValueSource(strings = {
         "Have a drink in a tower.",
@@ -50,7 +53,7 @@ class WrittenHookCheckTest {
     void whiteSpaceAndDashesDoNotCount(String passage) {
         assertThat(problem("A bar.", passage)).isEmpty();
         assertThat(WrittenHookCheck.problem(new WrittenHook("Q1", "A bar.", "in Tacoma. It was built", Review.SUGGEST, null), "Kelly Hall Nine",
-                "A landmark " + passage + " in 1906.")).isEmpty();
+                "A landmark " + passage + " in 1906.", null)).isEmpty();
         assertThat(problem("A bar.", "a brick - and - tile front")).isEmpty();
     }
 
@@ -74,7 +77,75 @@ class WrittenHookCheckTest {
         assertThat(problem("A tower from 1907 in Seattle.", "It was built in 1906")).contains(Problem.NUMBER);
     }
 
+    @Test
+    void passageMayBeInTheArticle() {
+        assertThat(problemWithArticle("A whale.", "A whale hangs over the stairs")).isEmpty();
+        assertThat(problemWithArticle("A whale.", "It was built in 1906 [...] A whale hangs over the stairs")).isEmpty();
+        assertThat(problemWithArticle("A whale.", "A whale hangs under the stairs")).contains(Problem.QUOTE);
+        assertThat(problem("A whale.", "A whale hangs over the stairs")).contains(Problem.QUOTE);
+        assertThat(problem("A whale.", "It was built in 1906 [...] A whale hangs over the stairs")).contains(Problem.QUOTE);
+    }
+
+    /** In a long article almost any number and name can be found somewhere. */
+    @Test
+    void theRestOfTheArticleProvesNothing() {
+        assertThat(problemWithArticle("A whale and 40 rooms.", "A whale hangs over the stairs")).contains(Problem.NUMBER);
+        assertThat(problemWithArticle("See the whale by the Red Door.", "A whale hangs over the stairs"))
+                .contains(Problem.NAME);
+    }
+
+    @Test
+    void quotedWordsProveNumbersAndNames() {
+        assertThat(problemWithArticle("A whale and 40 rooms.", "It has 40 rooms [...] A whale hangs over the stairs"))
+                .isEmpty();
+        assertThat(problemWithArticle("See the whale by the Red Door.",
+                "The Red Door is in the cellar [...] A whale hangs over the stairs")).isEmpty();
+        assertThat(problemWithArticle("A whale in Tacoma since 1906.", "A whale hangs over the stairs"))
+                .as("both from the introduction").isEmpty();
+    }
+
+    @Test
+    void aPassageMayRunOverALineBreakOfTheArticle() {
+        assertThat(problemWithArticle("A whale.", "in the cellar. A whale hangs")).isEmpty();
+    }
+
+    /** Otherwise the quoted words would prove a number that the text does not have: 200 out of 1,200. */
+    @Test
+    void aPassageMustNotCutANumberOrAWord() {
+        assertThat(problem("A tower for 200 workers.", "200 workers")).contains(Problem.QUOTE);
+        assertThat(problem("A tower from 190.", "It was built in 190")).contains(Problem.QUOTE);
+        assertThat(problem("A tower 3 miles away.", "3")).contains(Problem.QUOTE); // of 3.5
+        assertThat(problem("A tower like the Rain.", "Mount Rain")).contains(Problem.QUOTE);
+        assertThat(problemWithArticle("A tower with 0 rooms.", "0 rooms")).contains(Problem.QUOTE);
+        assertThat(problem("A tower for 1,200 workers.", "1,200 workers")).isEmpty();
+    }
+
+    /** Nobody wrote such a sentence: it is the end of the introduction and the start of the article. */
+    @Test
+    void aPassageMustNotRunFromOneTextIntoTheOther() {
+        String end = SUMMARY.substring(SUMMARY.length() - 11);
+
+        assertThat(problemWithArticle("A front.", end)).isEmpty();
+        assertThat(problemWithArticle("A front.", end + " " + SUMMARY.substring(0, 10))).contains(Problem.QUOTE);
+    }
+
+    @Test
+    void restsOnATextThatHasEveryPassage() {
+        assertThat(WrittenHookCheck.restsOn("It was built in 1906 [...] 3.5 miles from Mount Rainier", SUMMARY)).isTrue();
+        assertThat(WrittenHookCheck.restsOn("It was built in 1906 [...] It has 40 rooms", SUMMARY)).isFalse();
+        assertThat(WrittenHookCheck.restsOn("It was built in 1906 [...] It has 40 rooms", ARTICLE)).isTrue();
+    }
+
     private static Optional<Problem> problem(String text, String basedOn) {
-        return WrittenHookCheck.problem(new WrittenHook("Q1", text, basedOn, Review.SUGGEST, null), "Kelly Hall Nine, No. 9", SUMMARY);
+        return problem(text, basedOn, null);
+    }
+
+    private static Optional<Problem> problemWithArticle(String text, String basedOn) {
+        return problem(text, basedOn, ARTICLE);
+    }
+
+    private static Optional<Problem> problem(String text, String basedOn, String article) {
+        return WrittenHookCheck.problem(new WrittenHook("Q1", text, basedOn, Review.SUGGEST, null), "Kelly Hall Nine, No. 9",
+                SUMMARY, article);
     }
 }

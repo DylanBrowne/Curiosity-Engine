@@ -15,7 +15,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** The file has the same hook for Q1 and Q3, says that Q2 has none, and does not know any other place. */
+/**
+ * The file has the same hook for Q1 and Q3, one for Q9 that rests on the body of its article, says that Q2 has none, and does
+ * not know any other place.
+ */
 @TestPropertySource(properties = "curiosity.graph.written-hooks=classpath:hooks/some-hooks.tsv")
 class WrittenHooksIT extends PostgresTestBase {
 
@@ -102,6 +105,29 @@ class WrittenHooksIT extends PostgresTestBase {
 
         assertThat(stats).isEqualTo(new WrittenHookStats(1, new TreeMap<>(Map.of(Problem.QUOTE, List.of("Q1"))), List.of()));
         assertThat(hooks()).singleElement().asString().startsWith("Q3|written|");
+    }
+
+    @Test
+    void hookFromTheBodyOfTheArticleIsPublished() {
+        place("Q9", " is a museum.");
+        fixtures.article("Q9", "Extract Q9 is a museum.\n\n\n== Tower ==\nA brass bell from 1911 rings at noon.", runId);
+
+        assertThat(rebuild()).isEqualTo(new WrittenHookStats(1, new TreeMap<>(), List.of()));
+        assertThat(hooks()).containsExactly("Q9|written|A brass bell from 1911 rings at noon."
+                + "|https://en.wikipedia.org/wiki/Title_Q9|CC-BY-SA-4.0");
+    }
+
+    /** Somebody wrote it from an article that {@code enrich} has not fetched, or an edit removed the words. */
+    @Test
+    void hookIsLeftOutWithoutItsArticle() {
+        place("Q9", " is a museum.");
+
+        assertThat(rebuild()).isEqualTo(new WrittenHookStats(0, new TreeMap<>(Map.of(Problem.QUOTE, List.of("Q9"))), List.of()));
+
+        fixtures.article("Q9", "Extract Q9 is a museum.\n\n\n== Tower ==\nA brass bell rang at noon until 1950.", runId);
+
+        assertThat(rebuild()).isEqualTo(new WrittenHookStats(0, new TreeMap<>(Map.of(Problem.QUOTE, List.of("Q9"))), List.of()));
+        assertThat(hooks()).isEmpty();
     }
 
     @Test

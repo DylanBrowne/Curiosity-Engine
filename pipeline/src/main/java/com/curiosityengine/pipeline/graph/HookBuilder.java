@@ -38,7 +38,7 @@ class HookBuilder {
      * Fills the empty table, and marks the suggestions that have a hook. Call it after the music layer is
      * built and the suggestions are chosen.
      *
-     * @param notRead places that are not suggested only because nobody has read their summary
+     * @param notRead places that are not suggested only because nobody has read about them
      */
     WrittenHookStats rebuild(List<String> notRead) {
         insertMusic();
@@ -87,7 +87,7 @@ class HookBuilder {
     }
 
     /**
-     * A place gets the written hook if that fits the place's current summary, also instead of a music hook: whoever wrote
+     * A place gets the written hook if that fits the place's current article, also instead of a music hook: whoever wrote
      * one for such a place found that the music is no reason to go there. The moments stay on the page.
      */
     private WrittenHookStats insertWritten(List<String> notRead) {
@@ -101,7 +101,7 @@ class HookBuilder {
                     withoutLine.add(place.qid());
                 }
             } else if (!line.get().isEmpty()) {
-                Optional<Problem> problem = WrittenHookCheck.problem(line.get(), place.label(), place.summary());
+                Optional<Problem> problem = WrittenHookCheck.problem(line.get(), place.label(), place.summary(), place.article());
                 if (problem.isPresent()) {
                     leftOut.computeIfAbsent(problem.get(), p -> new ArrayList<>()).add(place.qid());
                 } else {
@@ -113,20 +113,26 @@ class HookBuilder {
         return new WrittenHookStats(fitting.size(), leftOut, withoutLine);
     }
 
-    /** A suggested place with a summary, and whether it has a hook about music. */
-    private record Suggested(String qid, String label, String summary, boolean hasHook) {}
+    /**
+     * A suggested place with a summary.
+     *
+     * @param article the full article, null if none is stored
+     * @param hasHook whether it has a hook about music
+     */
+    private record Suggested(String qid, String label, String summary, String article, boolean hasHook) {}
 
     private List<Suggested> suggestedWithSummary() {
         return jdbc.sql("""
-                select i.qid, i.label, m.extract as summary,
+                select i.qid, i.label, m.extract as summary, a.full_text as article,
                        exists (select 1 from curated.place_hook h where h.qid = s.qid) as has_hook
                 from curated.suggestion s
                 join curated.item i on i.qid = s.qid
                 join curated.item_summary m on m.qid = s.qid
+                left join staging.wikipedia_article a on a.qid = s.qid
                 """).query(Suggested.class).list();
     }
 
-    /** A written hook is a changed version of the summary, so it has the same source and license. */
+    /** A written hook is a changed version of the article that the summary is from, so it has the same source and license. */
     private void insert(List<WrittenHook> hooks) {
         jdbc.sql("""
                 insert into curated.place_hook (qid, kind, text, source_url, license)

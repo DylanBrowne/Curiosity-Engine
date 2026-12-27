@@ -38,7 +38,7 @@ class SuggestionRules {
     }
 
     /**
-     * What somebody who read the place's summary decided (ADR 0012). {@code UNKNOWN}: nothing we know makes it
+     * What somebody who read about the place decided (ADR 0012). {@code UNKNOWN}: nothing we know makes it
      * interesting, or nothing speaks for a way in. {@code DO_NOT_SUGGEST}: there is surely no way, or it is no place to
      * go to.
      */
