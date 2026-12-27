@@ -41,7 +41,7 @@ same day. Branch `m4-remove-pick-stories`. Nothing is pushed, and the live table
   `com.anthropic:anthropic-java`, and what `PipelineCommand`, `GraphBuilder`, `HookBuilder`, `ReasonStats`, `QualityChecks`, `DropGuard` and `RejectionSource`
   have for them, and the comments that name the job.
 - [x] **Step 3: V37** drops the three tables and allows only `music` and `written`.
-- [x] **Step 4:** all tests pass: 1,195 (184 of the API, 1,011 of the pipeline). Before it were 1,322; the others tested the removed code.
+- [x] **Step 4:** all tests pass: 1,196 with `HashingTest` (184 of the API, 1,012 of the pipeline). Before it were 1,322; the others tested the removed code.
 
 ### Task 3: Documents
 
@@ -50,6 +50,9 @@ same day. Branch `m4-remove-pick-stories`. Nothing is pushed, and the live table
 
 ### Task 4: Check and finish
 
-- [ ] **Step 1: Rehearsal** on a copy of the live database: V37 runs, `build-graph` promotes, and suggestions, hooks and pages are the same.
-- [ ] **Step 2:** a fresh reviewer reads the branch; one fix pass.
+- [x] **Step 1: Rehearsal** on a copy of the live database: V37 runs, `build-graph` promotes, and suggestions, hooks and pages are the same.
+  Result: 13 of the 14 tables in `curated` are equal to the live ones. In `curated.edge`, 25 of 46,545 rows name another place at the very same
+  spot as the 8th neighbor: `insertNearbyEdges` orders by distance only, and did so before. All 8,789 pages answer.
+- [x] **Step 2:** a fresh reviewer reads the branch; one fix pass. Result: nothing serious. Fixed: no test pinned the hash function any more
+  (`HashingTest`), and two leftovers, in `.gitattributes` and `Hashing`.
 - [ ] **Step 3: Dylan** allows the push, merges, and runs `build-graph`, which drops the live tables. Then the live check.

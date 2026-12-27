@@ -5,8 +5,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/** Content hashing shared by the raw stores and by what is derived from them. */
-public final class Hashing {
+/** Content hashing shared by the raw stores. */
+final class Hashing {
 
     private Hashing() {}
 
@@ -15,7 +15,7 @@ public final class Hashing {
      * (not the stored jsonb, which reorders keys). That payload includes {@code lastrevid}, so every new upstream
      * revision, including a revert to old content, hashes differently and gets its own row.
      */
-    public static String sha256(String text) {
+    static String sha256(String text) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
