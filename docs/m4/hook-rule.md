@@ -1,17 +1,20 @@
 # How a hook is written
 
 A hook is the one or two sentences an app shows first about a place. Claude writes it in a Claude Code session, from the
-place's stored Wikipedia summary and nothing else. All of them are in
+place's stored Wikipedia article and nothing else. All of them are in
 [`written-hooks.tsv`](../../pipeline/src/main/resources/hooks/written-hooks.tsv) (ADR 0011).
+
+**The text** is the full article where `enrich` has stored one, otherwise its introduction ([ADR 0013](../adr/0013-full-articles.md)).
 
 **The test:** would a curious person who reads only this sentence think about going?
 
 ## What it must do
 
 - Name something to see, do, taste or stand in front of, or a story that changes how the place looks.
-- Say only what the summary says. No knowledge from elsewhere, also not if it is true.
+- Say only what the text says. No knowledge from elsewhere, also not if it is true.
 - Be one sentence, two if the first is a short question. At most 160 characters, in plain words.
-- Come with the exact words of the summary it rests on.
+- Come with the exact words of the text it rests on. **They must carry every number and every name in the hook** that is not in the
+  introduction or in the place's name. `build-graph` does not accept them from elsewhere in the article.
 
 ## When there is no hook
 
@@ -43,9 +46,15 @@ These are Claude's readings of the rule, from 1,624 places:
   shades of brick, fishing lures that move in the wind.
 - **A festival that comes back every year** may have a hook that says when it is. An event that is over may not.
 - **If nobody may enter,** the hook says so, or there is none.
-- **Two facts are not a cause.** "Because", "so" and "thanks to" only where the summary says it.
+- **Two facts are not a cause.** "Because", "so" and "thanks to" only where the text says it.
 
-**Somebody else than the writer reads every hook** with the whole summary next to it, and corrects or drops it. They also
+Since the readers have the full article (2026-12-27):
+
+- **A long article holds more old news.** An event, an exhibit or a dish counts only if the article describes it as still going on.
+  "In 2013 the bar held a contest" is no promise for today.
+- **What belongs to another place of ours stays with that place.** A town gets no hook about a lighthouse that has a line of its own.
+
+**Somebody else than the writer reads every hook** with the whole text next to it, and corrects or drops it. They also
 check the counts, because no program looks at a number in words ("two islands"). Of 710 hooks about one in five was corrected
 or dropped.
 

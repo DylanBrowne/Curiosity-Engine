@@ -4,6 +4,7 @@
 - Date: 2026-12-26
 - Changed by [ADR 0012](0012-nearby-and-little-known-places.md): a share of the random suggestions has no hook, and a written hook
   comes before a music hook
+- Changed by [ADR 0013](0013-full-articles.md): a hook may also rest on the rest of the article, not only on its introduction
 - Spec: `docs/superpowers/specs/2026-12-24-m4-api-design.md`, section 8, part 2
 - Plan: `docs/superpowers/plans/2026-12-26-m4c-written-hooks.md`
 - Replaces the picker of [ADR 0007](0007-story-picker-model.md), whose picks were never published
@@ -51,6 +52,8 @@ The model is the one from the trial. Another one would need another trial.
 
 ## Rules worth defending
 
+- *Note, 2026-12-27:* where the next point says "summary", the words may now be anywhere in the article
+  ([ADR 0013](0013-full-articles.md)).
 - **The build checks what a program can check.** The words a hook rests on must be in the summary, word for word, and so
   must its numbers in digits and its words with a capital letter. A hook that fails is left out and named. So an edit of the
   article removes a hook only if it touches those words.

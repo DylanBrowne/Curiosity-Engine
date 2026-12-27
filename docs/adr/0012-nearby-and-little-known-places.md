@@ -2,6 +2,7 @@
 
 - Status: Accepted by Dylan, 2026-12-27. Dylan made the choices marked below on 2026-12-26.
 - Date: 2026-12-26
+- Changed by [ADR 0013](0013-full-articles.md): the readers read the full article where the introduction says too little
 - Changes: [ADR 0011](0011-written-hooks.md) (random suggestions) and the spec, sections 3, 6 and 7
 - Plans: `docs/superpowers/plans/2026-12-26-m4d-nearby-and-little-known.md` and `2026-12-26-m4e-suggestible.md`
 - Rule for the readers: [`docs/m4/hook-rule.md`](../m4/hook-rule.md), "Which places may be suggested?"
