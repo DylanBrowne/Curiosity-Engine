@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-24-m4-api-design.md`, sections 3, 6 and 7. This plan changes them; each change becomes a dated note there. The decisions go into ADR 0012 (Task 1).
 
-**Status:** Dylan approved tasks 1 to 5 on 2026-12-26, with reading 2 below, and without the places that have no photo (Task 5, step 2): those come later.
+**Status:** Dylan approved tasks 1 to 5 on 2026-12-26, with reading 2 below, and without the places that have no photo (Task 5, step 2): those come later. Built, checked by Dylan and live since 2026-12-26 (run 78).
 
 ## Why
 

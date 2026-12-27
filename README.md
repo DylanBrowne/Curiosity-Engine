@@ -953,6 +953,22 @@ M4 live run, part C, the written hooks (2026-12-26, same extract):
 - **The writing:** 710 first drafts. The second reading kept 577 as they were, corrected 60, dropped 73 and added 12. Dylan
   read 10 random ones and found all 10 good.
 
+M4 live run, part D, nearby and lesser-known places (2026-12-26, same extract):
+
+| Run | Result |
+|---|---|
+| `build-graph --accept-drop` | 8 s. All blocking checks passed; the loss of suggestions was intended. |
+| All 8,789 pages, four at a time | 30 s, every answer a 200. Half within 12 ms, 95 of 100 within 20 ms. |
+| 8,000 random places | 25.7% of them lesser known. The share is set to 25%. |
+
+- **Suggestions:** 1,062, so 636 fewer: 692 with a hook (661 written, 31 about music) and 370 lesser-known ones. Left out: 590 that are no
+  destination and 1,169 that nobody has read yet. All 142 exceptions match an item.
+- **`nearby`:** every entry is a suggested place within 5 km. Of the 1,062 pages 745 have a full list of 8, and 42 have none within 5 km.
+- **Trails:** 558 of the 1,062 places have one (53%). Of the same places 623 had one before.
+- **Visit info:** on 1,348 pages. The 8 others belong to new exceptions.
+- **The sorting:** AI sorted the 1,002 places without a hook, and a second reader checked them. Dylan read 10 random lesser-known places and
+  found all 10 good.
+
 Inspect the results as the pipeline's user, so that no query runs with an administrator's rights. Inside the container it
 needs no password either:
 
