@@ -22,7 +22,7 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
   attribution stored per record. Only allow-listed image licenses are kept.
 - An `enrich-music` job adds up to three music moments to a place from MusicBrainz, such as a session or
   a release recorded there. `build-graph` links the place to their artists.
-- `build-graph` also decides which places are worth suggesting (`curated.suggestion`) and gives about 40% of them
+- `build-graph` also decides which places are worth suggesting (`curated.suggestion`) and gives two thirds of them
   one or two sentences to show first, their main hook. Most hooks were written by AI from the place's Wikipedia summary.
 - An `enrich-books` job adds a few books from Open Library: books about a town or county, and books by the
   people that places link to.
@@ -513,8 +513,8 @@ there. So a house or a landing place goes on the `never` list unless its text sa
 park, offices, hotel, public-use airport). Apartment buildings stay: they are not one person's home. The list hides
 only the places somebody put on it, so someone has to look for new houses and landing places. Do it after an `ingest`
 that adds places, once all later jobs up to `build-graph` have run, and again after each later `enrich` or
-`enrich-music` with its `build-graph`: a new place is suggested only once it has a summary with a picture, or a music
-moment. This query only reads. It lists the suggested or shown places that sound like a home; those already on the
+`enrich-music` with its `build-graph`: a new place is suggested only once somebody has read its summary, or once it has a
+music moment. This query only reads. It lists the suggested or shown places that sound like a home; those already on the
 list are neither, so they do not appear. It knows only these words, so it can miss a home with an unusual name:
 
 ```sql
@@ -583,15 +583,20 @@ create schema raw; create schema staging; create schema curated; create schema o
 ### Suggestions and main hooks: `build-graph`
 
 The app should put forward only places worth a visit. `build-graph` writes them to `curated.suggestion`. A
-place is in it if it passes five rules, checked in this order:
+place is in it if it passes seven rules, checked in this order:
 
 | Rule | A place is left out if | Counted as |
 |---|---|---|
-| 1 | it has neither a summary with a picture nor a music moment | `nothing_to_show` |
+| 1 | it has neither a summary nor a music moment. A picture is not needed. | `nothing_to_show` |
 | 2 | it is a school below college level and not on `open-schools` | `school` |
 | 3 | the first "is", "are", "was" or "were" of its summary, outside parentheses, says that it is gone ("was a restaurant") and it is not on `still-there` | `gone` |
 | 4 | it has a closing date | `closed` |
 | 5 | it is on the `never` list | `exception` |
+| 6 | whoever read its summary found that one surely cannot go there or that it is no destination (`suggest` is `no` in the [file of written hooks](#written-hooks)) | `no_destination` |
+| 7 | nobody has read its summary yet, and it has no music moment | `not_read` |
+
+So a place without a hook is suggested too, if somebody has read about it. The API gives these lesser-known places a share
+of its own, see [ADR 0012](docs/adr/0012-nearby-and-little-known-places.md).
 
 Settings (`curiosity.suggestions.*` in [`application.yml`](pipeline/src/main/resources/application.yml)):
 
@@ -600,7 +605,7 @@ Settings (`curiosity.suggestions.*` in [`application.yml`](pipeline/src/main/res
 | `school-types` | Wikidata types of schools below college level. Must not be empty. |
 | `open-schools` | Schools that stay, because anyone can go to their events or classes. |
 | `still-there` | Places that stay although their summary reads as gone. |
-| `never` | Places that are never suggested, such as private homes. Their visit info is not shown either. |
+| `never` | Places that are never suggested, such as private homes, private islands, closed venues and shelters. No trail leads through them, and their visit info is not shown. |
 
 **To add an exception,** add the place's Wikidata ID with a reason to the list, then run `build-graph`:
 
@@ -614,8 +619,9 @@ curiosity:
 An entry without a reason, or with a malformed ID, stops the program at start. So does a place that is on
 `never` and also on `open-schools` or `still-there`. The lists were made for Puget Sound.
 
-`build-graph` also stores the entries of `never` in `curated.suggestion_exception`, as far as they are in the graph.
-The API needs them, because no trail may lead through one. If an entry matches no item, the check
+`build-graph` also stores in `curated.suggestion_exception` where nobody should be led: the entries of `never`, as far as
+they are in the graph, and every place that rules 2 to 5 leave out. The API needs them, because no trail may lead through
+one. If an entry of `never` matches no item, the check
 `suggestion_exceptions_found` warns and names it (10 at most). Otherwise a private home that Wikidata merged into another
 ID would come back without anyone knowing.
 
@@ -650,6 +656,7 @@ between them:
 | `hook` | One or two sentences, at most 160 characters. Empty if there is none. |
 | `based_on` | The exact words of the summary it rests on. Between two passages stands ` [...] `, with a space on each side. |
 | `no_hook_because` | The reason, if there is no hook. A line has either a hook or a reason. |
+| `suggest` | `yes` or `no`: whether one can, or likely can, legally go there or see it, and whether it is a destination at all. With a hook always `yes`. |
 | `written_by` | Who wrote or corrected it: the model, or a person. Never empty. |
 
 `build-graph` publishes a hook only if it still fits the place's current summary: the words it rests on must be there, word
@@ -658,8 +665,8 @@ for each case:
 
 - `left out`: hooks whose words (`quote`), numbers (`number`) or names (`name`) are not in the summary any more. Compare the
   article and correct the line.
-- `places nobody has read yet`: suggested places with a summary but without a hook or a line, for example after an `ingest`.
-  Write a line for each.
+- `places nobody has read yet`: places with a summary that no other rule leaves out, but without a hook or a line, for example
+  after an `ingest`. Write a line for each. Until then they are suggested only if they have a music moment.
 
 The check compares single words, not the sense. It does not see a number in words ("two islands"), a new name made of known
 words, or a name at the start of a sentence. So somebody else than the writer has to read every new hook.
@@ -673,8 +680,8 @@ The API is a program of its own in `api/`. It reads the graph and answers two re
 
 | Request | Answer |
 |---|---|
-| `GET /api/v1/items/{qid}` | The page of a place or topic, by its Wikidata ID. |
-| `GET /api/v1/suggestions/random` | A random place from `curated.suggestion`, with its page. For now one with a hook, and another only if none in the range has one. How it is picked may change. |
+| `GET /api/v1/items/{qid}` | The page of a place or topic, by its Wikidata ID. Its places nearby are picked anew at each request. |
+| `GET /api/v1/suggestions/random` | A random place from `curated.suggestion`, with its page. One in four is a lesser-known one, without a hook. If the range has none of the wanted kind, the other kind answers. How it is picked may change. |
 
 It can only read: its database user, `curiosity_api`, may read 13 tables of `curated` and change nothing. It answers
 this computer only. Why it is built like this: [ADR 0008](docs/adr/0008-separate-read-only-api.md).
@@ -720,6 +727,10 @@ It is ready when the log says `Started ApiApplication`. Gradle then stays below 
 | `CURIOSITY_API_DB_USER` | `curiosity_api` | The database user. Never use the pipeline's: it may change every table. |
 | `CURIOSITY_DB_URL` | `jdbc:postgresql://localhost:5432/curiosity` | The database, as for the pipeline. |
 
+The share of lesser-known places is a setting, `curiosity.api.little-known-share` in
+[`application.yml`](api/src/main/resources/application.yml): from 0 (none) to 1 (only those). It counts for random
+suggestions and for the places nearby.
+
 **Ask it.** <http://127.0.0.1:8080/swagger-ui.html> describes both requests and every field, and can send them. The same
 as a file: <http://127.0.0.1:8080/v3/api-docs>. Or without a browser:
 
@@ -747,7 +758,10 @@ An example of a page, shortened. It is from a test (`ItemPageIT`), so the place 
   "location": { "lat": 47.6, "lon": -122.3 },
   "nearby": [
     { "item": { "qid": "Q3", "kind": "place", "label": "A house", "description": null, "hasContent": false },
-      "distanceMeters": 111 }
+      "distanceMeters": 111,
+      "hook": { "kind": "written", "text": "A house with a slide.",
+                "source": { "name": "Wikipedia", "url": "https://example.org/Q3", "license": "CC-BY-SA-4.0",
+                            "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/" } } }
   ],
   "trails": []
 }
@@ -758,6 +772,11 @@ Left out here are `summary`, `image`, `music`, `books`, `visit`, `connected`, `c
 source and license, or the page's `source` covers it, and whoever shows the part must show them. A hook of the kind `written`
 is by AI: please say so, for example "Written by AI from the Wikipedia article", with the link. A **trail** is a way of 2 or 3
 links to a suggested place.
+
+**`nearby`** holds up to 8 suggested places within 5 km, closest first: 6 with a hook and 2 lesser-known ones, whose `hook`
+is `null`. If there are too few of one kind, the other fills in. They are picked at random, one from the first kilometer, one
+from the second, up to the fifth, and then again from the first, each kind for itself. So the list differs at each request, and the page is sent
+with `Cache-Control: no-store`.
 
 **Errors** are JSON with `title`, `status` and `detail`, the standard problem format (RFC 9457). `detail` says what is
 wrong, and never holds SQL or your position.
@@ -934,6 +953,22 @@ M4 live run, part C, the written hooks (2026-12-26, same extract):
 - **The writing:** 710 first drafts. The second reading kept 577 as they were, corrected 60, dropped 73 and added 12. Dylan
   read 10 random ones and found all 10 good.
 
+M4 live run, part D, nearby and lesser-known places (2026-12-26, same extract):
+
+| Run | Result |
+|---|---|
+| `build-graph --accept-drop` | 8 s. All blocking checks passed; the loss of suggestions was intended. |
+| All 8,789 pages, four at a time | 30 s, every answer a 200. Half within 12 ms, 95 of 100 within 20 ms. |
+| 8,000 random places | 25.7% of them lesser known. The share is set to 25%. |
+
+- **Suggestions:** 1,062, so 636 fewer: 692 with a hook (661 written, 31 about music) and 370 lesser-known ones. Left out: 590 that are no
+  destination and 1,169 that nobody has read yet. All 142 exceptions match an item.
+- **`nearby`:** every entry is a suggested place within 5 km. Of the 1,062 pages 745 have a full list of 8, and 42 have none within 5 km.
+- **Trails:** 558 of the 1,062 places have one (53%). Of the same places 623 had one before.
+- **Visit info:** on 1,348 pages. The 8 others belong to new exceptions.
+- **The sorting:** AI sorted the 1,002 places without a hook, and a second reader checked them. Dylan read 10 random lesser-known places and
+  found all 10 good.
+
 Inspect the results as the pipeline's user, so that no query runs with an administrator's rights. Inside the container it
 needs no password either:
 
@@ -1036,7 +1071,8 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
     - It marks in `curated.osm_link.show_visit` whose visit info may be shown (see the
       [name check](#the-name-check-whose-visit-info-may-be-shown)).
     - It also rebuilds `curated.book` and `curated.book_link` from book staging, for items in the graph.
-    - Each place gets up to 8 `nearby` edges to places within 1.5 km, found with a PostGIS KNN query.
+    - Each place gets up to 8 `nearby` edges to places within 1.5 km, found with a PostGIS KNN query. The API does not show
+      them: its `nearby` list picks among the suggested places.
     - Blocking checks on the graph: the place count may not drop more than 20%, nor may the number of suggested
       places (`suggestion_count_drop`; `--accept-drop` covers both), and at most 10% of links from current places
       may point at a target that is not a curated item (rejected, missing or redirected upstream, or not yet
@@ -1096,8 +1132,8 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   wrong feature whose name fits still passes. A number alone can make two names fit ("Fire Station No. 8" and
   "Pier 8"; on the 1,413 pairs of 2026-12-24 only two matches rested on that, both right). Showing opening
   hours is still a step of its own.
-- **A new region needs its own lists:** common name words, reviewed matches and suggestion exceptions. A
-  recently closed shop can still be suggested, because the rules only know what the texts say.
+- **A new region needs its own lists:** common name words, reviewed matches and suggestion exceptions, and somebody who
+  reads its places.
 - **Most streams have no outline.** OpenStreetMap maps a stream as a `waterway` relation, which osmium
   does not turn into a shape. Such a place still gets its link and visit info.
 - **A run killed during `enrich-osm` leaves files behind:** a `run-<id>` folder or `download.part` in the
@@ -1108,8 +1144,10 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   than 25% and ends the run. The same holds for releases.
 - **No history sentence is published.** In two samples of 20 picks 12 and 14 were good, and 16 are needed (ADR 0007). The
   written hooks took their place (ADR 0011).
-- **Most suggested places have no main hook** (1,003 of 1,698 on 2026-12-26), because their summary gives no reason to go. They remain as pages, neighbors
-  and ends of trails, but a random suggestion shows one only if its range has no place with a hook.
+- **A third of the suggested places have no main hook** (370 of 1,062), because their summary gives no reason to go. They are
+  the lesser-known places: one in four random suggestions, and 2 of 8 places nearby.
+- **A closed venue can still be suggested** if its Wikipedia article has not noticed. The rules know only what the texts say.
+- **A place nobody has read is not suggested.** On 2026-12-26 these are 1,169 places that have a summary but no picture.
 - **A closing date is known only where MusicBrainz has one** (`curated.venue_end`). Such a place is not suggested and has no
   main hook, but its music moments remain. The API does not show the date, because it was wrong for 2 of the 7 places
   that have one: KEXP and the Hall of Justice studio are in use. The summaries of the other 5 say "was".

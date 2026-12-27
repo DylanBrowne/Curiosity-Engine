@@ -36,6 +36,7 @@ class LicenseBoundaryIT extends ApiTestBase {
             "/music/*",
             "/books/*",
             "/connected/*",
+            "/nearby/*/hook",
             "/trails/*/steps/*");
 
     @BeforeEach
@@ -54,7 +55,8 @@ class LicenseBoundaryIT extends ApiTestBase {
         graph.edge("Q2", "Q1", "part_of", "P361", null);
         markedFeature("Q2", "n2");
         graph.place("Q3", "A house", 47.601, -122.3);
-        graph.edge("Q1", "Q3", "nearby", null, 111.0);
+        graph.suggestion("Q3", true);
+        graph.placeHook("Q3", "written", "A house with a slide.");
         markedFeature("Q3", "n3");
         // A place two links away, so that the page has a trail.
         graph.place("Q4", "A tower", 47.61, -122.3);

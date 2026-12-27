@@ -22,8 +22,8 @@ import org.springframework.stereotype.Component;
 class WrittenHookFile {
 
     private static final String SETTING = "curiosity.graph.written-hooks";
-    private static final String HEADER = "qid\tplace\trevision_id\thook\tbased_on\tno_hook_because\twritten_by";
-    private static final int COLUMNS = 7;
+    private static final String HEADER = "qid\tplace\trevision_id\thook\tbased_on\tno_hook_because\tsuggest\twritten_by";
+    private static final int COLUMNS = 8;
     private static final int LONGEST_HOOK = 160; // docs/m4/hook-rule.md
     private static final Pattern QID = Pattern.compile("Q[1-9][0-9]*");
     private static final Pattern REVISION = Pattern.compile("[1-9][0-9]*");
@@ -34,7 +34,7 @@ class WrittenHookFile {
         this.lines = parse(read(props.writtenHooks()));
     }
 
-    /** The line of a place, or empty if nobody has read its summary yet. The line may say that there is no hook. */
+    /** The line of a place, or empty if nobody has read its summary yet. It may say that there is no hook. */
     Optional<WrittenHook> line(String qid) {
         return Optional.ofNullable(lines.get(qid));
     }
@@ -61,7 +61,7 @@ class WrittenHookFile {
             lines.removeLast();
         }
         if (lines.isEmpty() || !lines.getFirst().equals(HEADER)) {
-            throw badLine(1, "the header must be the seven column names, separated by tabs");
+            throw badLine(1, "the header must be the eight column names, separated by tabs");
         }
         Map<String, WrittenHook> hooks = new HashMap<>();
         Map<String, Integer> lineNumbers = new HashMap<>();
@@ -79,7 +79,7 @@ class WrittenHookFile {
 
     private static WrittenHook hook(int number, String[] fields) {
         if (fields.length != COLUMNS) {
-            throw badLine(number, "not seven fields separated by tabs");
+            throw badLine(number, "not eight fields separated by tabs");
         }
         String qid = fields[0];
         String text = fields[3];
@@ -100,10 +100,17 @@ class WrittenHookFile {
         if (text.length() > LONGEST_HOOK) {
             throw badLine(number, text.length() + " characters, and a hook has at most " + LONGEST_HOOK);
         }
-        if (fields[6].isBlank()) {
+        boolean suggest = fields[6].equals("yes");
+        if (!suggest && !fields[6].equals("no")) {
+            throw badLine(number, "suggest must be yes or no");
+        }
+        if (!suggest && !text.isBlank()) {
+            throw badLine(number, "a place with a hook must be suggested");
+        }
+        if (fields[7].isBlank()) {
             throw badLine(number, "it does not say who wrote it");
         }
-        return new WrittenHook(qid, text.strip(), basedOn);
+        return new WrittenHook(qid, text.strip(), basedOn, suggest);
     }
 
     private static IllegalStateException badLine(int number, String wrong) {

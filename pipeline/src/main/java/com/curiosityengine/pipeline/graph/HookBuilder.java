@@ -37,10 +37,12 @@ class HookBuilder {
     /**
      * Fills the empty table, and marks the suggestions that have a hook. Call it after the music and story layers are
      * built and the suggestions are chosen.
+     *
+     * @param notRead places that are not suggested only because nobody has read their summary
      */
-    WrittenHookStats rebuild() {
+    WrittenHookStats rebuild(List<String> notRead) {
         insertMusicAndHistory();
-        WrittenHookStats written = insertWritten();
+        WrittenHookStats written = insertWritten(notRead);
         jdbc.sql("update curated.suggestion set has_hook = true where qid in (select qid from curated.place_hook)")
                 .update();
         return written;
@@ -91,10 +93,10 @@ class HookBuilder {
     }
 
     /** A place that still has no hook gets the written one, if that fits the place's current summary. */
-    private WrittenHookStats insertWritten() {
+    private WrittenHookStats insertWritten(List<String> notRead) {
         List<WrittenHook> fitting = new ArrayList<>();
         SortedMap<Problem, List<String>> leftOut = new TreeMap<>();
-        List<String> withoutLine = new ArrayList<>();
+        List<String> withoutLine = new ArrayList<>(notRead);
         for (Unhooked place : unhooked()) {
             Optional<WrittenHook> line = writtenHooks.line(place.qid());
             if (line.isEmpty()) {

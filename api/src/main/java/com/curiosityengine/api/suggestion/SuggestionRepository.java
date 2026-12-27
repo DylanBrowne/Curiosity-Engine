@@ -14,11 +14,11 @@ import org.springframework.stereotype.Repository;
 class SuggestionRepository {
 
     /**
-     * How one of the places that fit is picked: by even chance among those with a hook, and among the others only if none
-     * has one (ADR 0011). This is the only place that decides it. What a better pick needs to know about a place comes
+     * How one of the places that fit is picked: by even chance among those of the wanted kind, with a hook or little
+     * known, and among the others only if there is none (ADR 0012). What a better pick needs to know about a place comes
      * from the pipeline, as a column of {@code curated.suggestion} (ADR 0009).
      */
-    private static final String PICK_ONE = " order by has_hook desc, random() limit 1";
+    private static final String PICK_ONE = " order by (has_hook <> :littleKnown) desc, random() limit 1";
 
     private static final String NO_DISTANCES = """
             with d as (
@@ -46,8 +46,12 @@ class SuggestionRepository {
     record Pick(String qid, Double km) {
     }
 
-    /** One of the places in the range. Both ends belong to it. */
-    Optional<Pick> random(Range range) {
+    /**
+     * One of the places in the range. Both ends belong to it.
+     *
+     * @param littleKnown whether a place without a hook is wanted, or one with a hook
+     */
+    Optional<Pick> random(Range range, boolean littleKnown) {
         List<String> ends = new ArrayList<>();
         if (range.minKm() != null) {
             ends.add("km >= :minKm");
@@ -58,6 +62,7 @@ class SuggestionRepository {
         String sql = (range.hasPosition() ? DISTANCES : NO_DISTANCES) + "select qid, km from d"
                 + (ends.isEmpty() ? "" : " where " + String.join(" and ", ends)) + PICK_ONE;
         return query(sql, range)
+                .param("littleKnown", littleKnown)
                 .query((row, number) -> new Pick(row.getString("qid"), row.getObject("km", Double.class)))
                 .optional();
     }

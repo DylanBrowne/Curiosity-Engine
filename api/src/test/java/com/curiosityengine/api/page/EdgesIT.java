@@ -155,48 +155,12 @@ class EdgesIT extends ApiTestBase {
     }
 
     @Test
-    void nearbyIsClosestFirst() throws Exception {
-        graph.place("Q2", "Far", 47.61, -122.3);
-        graph.place("Q4", "Near, later ID", 47.601, -122.3);
-        graph.place("Q3", "Near, earlier ID", 47.601, -122.3);
-        graph.edge("Q1", "Q2", "nearby", null, 1112.4);
-        graph.edge("Q1", "Q4", "nearby", null, 111.5);
-        graph.edge("Q1", "Q3", "nearby", null, 111.5);
-
-        page("Q1")
-                .andExpect(jsonPath("$.nearby[*].item.qid").value(contains("Q3", "Q4", "Q2")))
-                .andExpect(jsonPath("$.nearby[*].distanceMeters").value(contains(112, 112, 1112)))
-                .andExpect(jsonPath("$.nearby[0].item.label").value("Near, earlier ID"));
-    }
-
-    @Test
-    void atMostEightNearby() throws Exception {
-        for (int i = 10; i < 19; i++) {
-            graph.place("Q" + i, "Place " + i, 47.601, -122.3);
-            graph.edge("Q1", "Q" + i, "nearby", null, (double) i);
-        }
-
-        page("Q1")
-                .andExpect(jsonPath("$.nearby.length()").value(8))
-                .andExpect(jsonPath("$.nearby[7].item.qid").value("Q17"));
-    }
-
-    @Test
-    void nearbyIsReadFromThePlacesOwnSide() throws Exception {
-        graph.place("Q2", "A house", 47.601, -122.3);
-        // Q2 counts the hall among its nearest, the hall does not count Q2.
-        graph.edge("Q2", "Q1", "nearby", null, 111.0);
-
-        page("Q1").andExpect(jsonPath("$.nearby").isEmpty());
-    }
-
-    @Test
     void hasContentForEachKind() throws Exception {
         List<String> labels = List.of("a summary", "b picture", "c moment", "d book", "e none");
         for (int i = 0; i < labels.size(); i++) {
             graph.place("Q" + (i + 2), labels.get(i), 47.6, -122.3);
             graph.edge("Q" + (i + 2), "Q1", "part_of", "P361", null);
-            graph.edge("Q1", "Q" + (i + 2), "nearby", null, (double) i);
+            graph.suggestion("Q" + (i + 2));
         }
         graph.summary("Q2", "A summary.");
         graph.image("Q3");
@@ -300,7 +264,8 @@ class EdgesIT extends ApiTestBase {
         graph.topic("Q" + i, "Artist " + i);
         graph.edge("Q1", "Q" + i, "recorded_here", null, null);
         graph.place("Q10" + i, "Place " + i, 47.6, -122.3);
-        graph.edge("Q1", "Q10" + i, "nearby", null, (double) i);
+        graph.suggestion("Q10" + i, true);
+        graph.placeHook("Q10" + i, "written", "Something to see.");
     }
 
     /** How many statements the page of the hall takes. Every query of the API starts with {@code sql}. */

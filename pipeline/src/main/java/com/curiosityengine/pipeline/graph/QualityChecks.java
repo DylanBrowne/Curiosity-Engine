@@ -65,7 +65,8 @@ public class QualityChecks {
 
     /**
      * The same rule as {@link #placeCountDrop}, for the places that may be suggested. They can drop while the places
-     * stay, for example if enrichment loses images or a setting of the suggestion rules is wrong.
+     * stay, for example if enrichment loses summaries, the file of written hooks loses
+     * lines, or a setting of the suggestion rules is wrong.
      */
     static QualityCheckResult suggestionCountDrop(int baseline, int current, boolean acceptDrop) {
         return countDrop(SUGGESTION_COUNT_DROP, baseline, current, acceptDrop);
@@ -192,8 +193,8 @@ public class QualityChecks {
     }
 
     /**
-     * Every written hook must still fit its summary, and somebody must have read every suggested place that has a
-     * summary and no other hook. An {@code ingest} can break both. Then there is a hook to write, but the graph is fine.
+     * Every written hook must still fit its summary, and somebody must have read every place that has a summary and that
+     * no other rule leaves out. An {@code ingest} can break both. Then there is something to read, but the graph is fine.
      */
     static QualityCheckResult writtenHooks(GraphStats stats) {
         WrittenHookStats written = stats.writtenHooks();

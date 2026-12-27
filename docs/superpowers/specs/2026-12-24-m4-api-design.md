@@ -195,6 +195,8 @@ somewhere. **(my call, shown to Dylan)**
 
 *Notes, 2026-12-25:*
 
+- **`nearby` changed on 2026-12-26** (ADR 0012): up to 8 places worth going to within 5 km, picked anew at each request, each with its
+  hook if it has one.
 - **There is no field `closed`.** The table above and the example below still show it. It would be filled for 7 places
   and wrong for 2: KEXP and the Hall of Justice studio are in use. None of the 7 is suggested, and the summaries of the
   other 5 already say "was".
@@ -393,6 +395,10 @@ visitors. Expected on the live data: 1,700 suggested places. The whole list with
 **What the rules do.** They cover what the app puts forward by itself: random suggestions and the ends of trails. No
 trail leads through a place on the list of exceptions. Every place keeps its page and stays in `connected` and
 `nearby`, which describe the surroundings as they are.
+
+*Note, 2026-12-26 (ADR 0012):* no longer so for `nearby`. It shows only places that may be suggested. Trails do not lead
+through a school or a gone or closed place either. A photo is not needed any more to be
+suggested, but somebody must have read the place's text and found that one may go there.
 
 **Checks.** `build-graph` reports how many places each rule drops. If the number of suggestions falls by more than
 20%, the build is blocked, like today for the number of places.

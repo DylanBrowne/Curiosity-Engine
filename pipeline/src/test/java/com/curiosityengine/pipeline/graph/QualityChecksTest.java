@@ -91,14 +91,15 @@ class QualityChecksTest {
         assertThat(result.severity()).isEqualTo(Severity.INFO);
         assertThat(result.passed()).isTrue();
         assertThat(result.detail()).isEqualTo(
-                "suggested=10; left out: nothing_to_show=6 school=5 gone=4 closed=3 exception=2");
+                "suggested=10; left out: nothing_to_show=6 school=5 gone=4 closed=3 exception=2 "
+                        + "no_destination=0 not_read=0");
     }
 
     private static SuggestionStats suggestions(int suggested, int nothingToShow, int school, int gone, int closed,
             int exception) {
         return new SuggestionStats(suggested, new TreeMap<>(Map.of(
                 DroppedBy.NOTHING_TO_SHOW, nothingToShow, DroppedBy.SCHOOL, school, DroppedBy.GONE, gone,
-                DroppedBy.CLOSED, closed, DroppedBy.EXCEPTION, exception)), 0, List.of(), 0);
+                DroppedBy.CLOSED, closed, DroppedBy.EXCEPTION, exception)), List.of(), 0, List.of(), 0);
     }
 
     @Test
@@ -135,7 +136,7 @@ class QualityChecksTest {
 
     private static GraphStats exceptions(int listed, List<String> notFound, int byList, int earlier) {
         SuggestionStats suggestions = new SuggestionStats(0,
-                new TreeMap<>(Map.of(DroppedBy.EXCEPTION, byList)), listed, notFound, earlier);
+                new TreeMap<>(Map.of(DroppedBy.EXCEPTION, byList)), List.of(), listed, notFound, earlier);
         return new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS, suggestions,
                 NO_WRITTEN_HOOKS);
     }

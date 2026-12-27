@@ -10,19 +10,36 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
- * The five rules that decide which places may be suggested, that is, put forward by the app on its own. In doubt a
- * place is left out. Pure rules, no I/O.
+ * The seven rules that decide which places may be suggested, that is, put forward by the app on its own. Pure rules, no
+ * I/O.
  */
 @Component
 class SuggestionRules {
 
     /** The rule that drops a place, in the order the rules are checked. */
     enum DroppedBy {
-        NOTHING_TO_SHOW, SCHOOL, GONE, CLOSED, EXCEPTION;
+        NOTHING_TO_SHOW, SCHOOL, GONE, CLOSED, EXCEPTION, NO_DESTINATION, NOT_READ;
+
+        /**
+         * Whether a trail must go around such a place. No trail ends at a place that any rule drops, but one that is no
+         * destination may link two others, as a library system links its libraries. Of the rest the app only knows too
+         * little.
+         */
+        boolean isToBeAvoided() {
+            return switch (this) {
+                case SCHOOL, GONE, CLOSED, EXCEPTION -> true;
+                case NOTHING_TO_SHOW, NO_DESTINATION, NOT_READ -> false;
+            };
+        }
 
         String dbValue() {
             return name().toLowerCase(Locale.ROOT);
         }
+    }
+
+    /** What somebody who read the place's summary decided (ADR 0012). */
+    enum Review {
+        NOT_READ, SUGGEST, DO_NOT_SUGGEST
     }
 
     /**
@@ -33,8 +50,8 @@ class SuggestionRules {
      * @param hasMoment whether it has a music moment
      * @param hasEnd    whether it has a closing date
      */
-    record Candidate(String qid, List<String> types, String summary, boolean hasImage, boolean hasMoment,
-            boolean hasEnd) {
+    record Candidate(String qid, List<String> types, String summary, boolean hasMoment, boolean hasEnd,
+            Review review) {
     }
 
     private static final Pattern PARENTHESES = Pattern.compile("\\([^()]*\\)");
@@ -65,7 +82,7 @@ class SuggestionRules {
     /** The first rule that drops the place, or empty if it may be suggested. */
     Optional<DroppedBy> droppedBy(Candidate place) {
         boolean hasSummary = place.summary() != null && !place.summary().isBlank();
-        if (!(hasSummary && place.hasImage()) && !place.hasMoment()) {
+        if (!hasSummary && !place.hasMoment()) {
             return Optional.of(DroppedBy.NOTHING_TO_SHOW);
         }
         if (!Collections.disjoint(place.types(), props.schoolTypes())
@@ -80,6 +97,13 @@ class SuggestionRules {
         }
         if (props.never().containsKey(place.qid())) {
             return Optional.of(DroppedBy.EXCEPTION);
+        }
+        if (place.review() == Review.DO_NOT_SUGGEST) {
+            return Optional.of(DroppedBy.NO_DESTINATION);
+        }
+        // Without having read about a place, nobody can say that one may go there. Where music happened, one could.
+        if (place.review() == Review.NOT_READ && !place.hasMoment()) {
+            return Optional.of(DroppedBy.NOT_READ);
         }
         return Optional.empty();
     }

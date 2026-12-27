@@ -49,6 +49,37 @@ These are Claude's readings of the rule, from 1,624 places:
 check the counts, because no program looks at a number in words ("two islands"). Of 710 hooks about one in five was corrected
 or dropped.
 
+## Places without a hook: which stay?
+
+A place without a hook can still come up, as a lesser-known one (ADR 0012). The column `suggest` says so: `yes` or `no`.
+
+**The question for every sorting from now on** (Dylan, 2026-12-26): is there a reasonable, lawful way for an ordinary person to
+experience the thing that makes the place interesting?
+
+- Popularity, a long article or good looks do not count.
+- A view from the street is not always enough: it does not necessarily let anybody experience the history of a building. Claude's
+  reading, still to be tried out: the view counts where the look is the point, not where a story has left nothing to see.
+- A text that names nothing interesting means "unknown", not `no`. Such a place waits until somebody knows more.
+- Closed for now, as for a renovation, is not closed for good. It needs a date to look again.
+
+The file has no words for "unknown" and "closed for now" yet (ADR 0012). The places in it so far were sorted by the earlier question and
+the rules below. Where the two differ, the new question counts.
+
+**The earlier question:** can you legally go there or see it, and is it somewhere to go at all?
+
+- **In doubt about the interest: `yes`.** The text may only say little about a gem. A tavern, a park, a church, a bridge, a river, a
+  mountain, a sculpture or a mine on public land stays, even if nothing more is said.
+- **Likely open is enough: `yes`** (Dylan, 2026-12-26). `no` is for what is surely not available, such as a private island, a
+  club for members or a park behind a road that is closed for good. Unlike a hook, this answer may also rest on what the
+  reader knows, not only on the text. If nothing at all speaks for a way in, as with a pond without any park on it, it is `no`.
+- **`yes` for abandoned places on public land,** for private ones with tours, reservations or guests, and for what can be seen from
+  the street. Never for a place one would have to trespass to see.
+- **`no` for what is no destination:** offices, apartments, plain neighborhoods and towns, hospitals, schools, colleges and
+  their buildings, stations, airports, freeways and tunnels one only passes through, malls, casinos, cannabis and sex shops,
+  services for people in need, clubs for members, organizations, areas on a map, and whatever is closed or gone.
+- **What is closed, private or a service for people in need also goes on the list `never`** in `application.yml`. A `no` alone still
+  lets a trail lead through the place and does not hide its visit info.
+
 ## Result of the trial
 
 Dylan read 20 hooks of random new places on 2026-12-24 and found 19 good. The gate was 16.

@@ -2,6 +2,7 @@
 
 - Status: Accepted by Dylan, 2026-12-26
 - Date: 2026-12-26
+- Changed by [ADR 0012](0012-nearby-and-little-known-places.md): a share of the random suggestions has no hook
 - Spec: `docs/superpowers/specs/2026-12-24-m4-api-design.md`, section 8, part 2
 - Plan: `docs/superpowers/plans/2026-12-26-m4c-written-hooks.md`
 - Replaces the picker of [ADR 0007](0007-story-picker-model.md), whose picks were never published
@@ -39,6 +40,8 @@ has no hook until somebody writes one. The build names these places.
 The model is the one from the trial. Another one would need another trial.
 
 ### What a random suggestion shows
+
+*Note, 2026-12-26:* replaced by B, one in four, in [ADR 0012](0012-nearby-and-little-known-places.md).
 
 | | Option | Trade-off |
 |---|---|---|

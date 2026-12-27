@@ -77,8 +77,8 @@ public class GraphBuilder {
         musicLayer.rebuild();
         bookLayer.rebuild();
         storyLayer.rebuild(); // needs the summaries
-        SuggestionStats suggested = suggestions.rebuild(); // needs the summaries, images and music
-        WrittenHookStats written = hooks.rebuild(); // last: it chooses from what the others wrote
+        SuggestionStats suggested = suggestions.rebuild(); // needs the summaries and music
+        WrittenHookStats written = hooks.rebuild(suggested.notRead()); // last: it chooses from what the others wrote
         return stats(osm, suggested, written);
     }
 

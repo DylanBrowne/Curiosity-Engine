@@ -12,6 +12,9 @@ What the API may suggest and show is decided by the pipeline, see [ADR 0009](000
 `docker/postgres/roles.sql` makes `curiosity_api` too, and V35 only gives it its tables. The list of what hosting still
 needs is up to date.
 
+*Note, 2026-12-26.* The places in `nearby` are picked anew at each request, so a page is not to be kept either, see
+[ADR 0012](0012-nearby-and-little-known-places.md).
+
 ## Decision
 
 | Question | Answer |
@@ -86,7 +89,8 @@ The API is different: it runs all the time and answers whoever asks.
   something else. It needs to know that reader, so it would be a request of its own next to this one.
 - **Today the pick is even and has no memory.** Every suggested place in the range is equally likely, because we have no
   measure yet of which one is better. (Since ADR 0011, 2026-12-26: places with a hook come first, and among them the pick is
-  even. The others come only if none in the range has a hook.) The server does not remember what it has shown, because that would mean keeping
+  even. The others come only if none in the range has a hook.
+  Since [ADR 0012](0012-nearby-and-little-known-places.md), 2026-12-26: one in four is a place without a hook.) The server does not remember what it has shown, because that would mean keeping
   something about each reader, and the API stores nothing. So the same place can come twice: 1 in 6 where only six
   places fit.
   Most answers lie near Seattle, because most places do: 1,028 of the 1,719 are within 20 km of downtown. Whoever wants
@@ -109,6 +113,7 @@ The API is different: it runs all the time and answers whoever asks.
   Postgres misjudges how few places are suggested; that was not checked again. The steady time should grow with the
   number of places. By that estimate it reaches about 50 ms at some 20,000, and then the index is worth another look.
   The index itself stays, because `build-graph` finds the `nearby` links with it.
+  *Note, 2026-12-26:* the API uses it too now, for the places within 5 km of a page ([ADR 0012](0012-nearby-and-little-known-places.md)).
 - **A client may send little, and may not go silent.** The address and the headers may have 8 KB together. No request has
   a body. If one comes all the same, the connection is closed after its first piece; Tomcat would read up to 2 MB. A
   client that is silent for 10 seconds in the middle of a request is given up; with Tomcat's own limit it would be 60.

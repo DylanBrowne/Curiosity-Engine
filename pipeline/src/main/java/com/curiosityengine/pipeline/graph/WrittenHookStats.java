@@ -12,7 +12,8 @@ import java.util.TreeMap;
  * @param published   places whose main hook is a written one
  * @param leftOut     places whose written hook no longer fits their summary, sorted, under the first problem found. Every
  *                    problem has an entry, also an empty one.
- * @param withoutLine suggested places that have a summary but no hook, and that nobody has read yet, sorted
+ * @param withoutLine places that somebody has to read: they have a summary but no hook and no line in the file, sorted.
+ *                    Without a music moment they are not suggested until then.
  */
 record WrittenHookStats(int published, SortedMap<Problem, List<String>> leftOut, List<String> withoutLine) {
 

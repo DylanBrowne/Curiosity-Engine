@@ -1,5 +1,7 @@
 package com.curiosityengine.api.suggestion;
 
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -98,24 +100,53 @@ class RandomSuggestionIT extends ApiTestBase {
         assertThat(near).containsExactly("Q2");
     }
 
-    /** A hook is a reason to go. Fails by chance less than once in a million runs. */
+    /** One place of the two kinds is wanted, and all of that kind have the same chance. By chance it fails less than once
+     * in a million runs. */
     @Test
-    void placesWithAHookComeFirstAndAreEquallyLikely() {
+    void theWantedGroupComesFirstAndIsEquallyLikely() {
         suggested("Q1", 47.6, -122.3);
+        suggested("Q4", 48.6, -122.3);
         graph.place("Q2", "With a hook", 47.7, -122.3);
         graph.suggestion("Q2", true);
         graph.place("Q3", "With a hook, far away", 48.6, -122.3);
         graph.suggestion("Q3", true);
         for (Range range : new Range[] {new Range(null, null, null, null), new Range(47.6, -122.3, null, null)}) {
-            Map<String, Integer> picks = new HashMap<>();
+            for (boolean littleKnown : new boolean[] {false, true}) {
+                Map<String, Integer> picks = new HashMap<>();
 
-            for (int i = 0; i < 200; i++) {
-                picks.merge(suggestions.random(range).orElseThrow().qid(), 1, Integer::sum);
+                for (int i = 0; i < 200; i++) {
+                    picks.merge(suggestions.random(range, littleKnown).orElseThrow().qid(), 1, Integer::sum);
+                }
+
+                assertThat(picks).containsOnlyKeys(littleKnown ? Set.of("Q1", "Q4") : Set.of("Q2", "Q3"));
+                assertThat(picks.values()).allSatisfy(count -> assertThat(count).isGreaterThanOrEqualTo(60));
             }
-
-            assertThat(picks).containsOnlyKeys("Q2", "Q3");
-            assertThat(picks.values()).allSatisfy(count -> assertThat(count).isGreaterThanOrEqualTo(60));
         }
+    }
+
+    @Test
+    void withoutTheWantedGroupTheOtherAnswers() {
+        graph.place("Q1", "With a hook", 47.6, -122.3);
+        graph.suggestion("Q1", true);
+        suggested("Q2", 48.6, -122.3);
+
+        assertThat(suggestions.random(new Range(47.6, -122.3, null, 20.0), true).orElseThrow().qid()).isEqualTo("Q1");
+        assertThat(suggestions.random(new Range(47.6, -122.3, 20.0, null), false).orElseThrow().qid()).isEqualTo("Q2");
+    }
+
+    /** The share is 0.25, so 75 of 300 on average. By chance it fails less than once in a million runs. */
+    @Test
+    void aboutAQuarterIsLittleKnown() {
+        suggested("Q1", 47.6, -122.3);
+        graph.place("Q2", "With a hook", 47.7, -122.3);
+        graph.suggestion("Q2", true);
+        int littleKnown = 0;
+
+        for (int i = 0; i < 300; i++) {
+            littleKnown += service.random(new Range(null, null, null, null)).place().qid().equals("Q1") ? 1 : 0;
+        }
+
+        assertThat(littleKnown).isBetween(36, 114);
     }
 
     @Test
@@ -127,7 +158,7 @@ class RandomSuggestionIT extends ApiTestBase {
         Set<String> picks = new HashSet<>();
 
         for (int i = 0; i < 40; i++) {
-            picks.add(suggestions.random(new Range(47.6, -122.3, null, 20.0)).orElseThrow().qid());
+            picks.add(suggestions.random(new Range(47.6, -122.3, null, 20.0), false).orElseThrow().qid());
         }
 
         assertThat(picks).containsExactlyInAnyOrder("Q1", "Q2");
@@ -143,7 +174,7 @@ class RandomSuggestionIT extends ApiTestBase {
             Map<String, Integer> picks = new HashMap<>();
 
             for (int i = 0; i < 300; i++) {
-                picks.merge(suggestions.random(range).orElseThrow().qid(), 1, Integer::sum);
+                picks.merge(suggestions.random(range, false).orElseThrow().qid(), 1, Integer::sum);
             }
 
             assertThat(picks).containsOnlyKeys("Q1", "Q2", "Q3");
@@ -161,7 +192,7 @@ class RandomSuggestionIT extends ApiTestBase {
                 suggested("Q2", 47.8, -122.3);
             });
             return pick;
-        }).doCallRealMethod().when(suggestions).random(new Range(47.6, -122.3, null, null));
+        }).doCallRealMethod().when(suggestions).random(eq(new Range(47.6, -122.3, null, null)), anyBoolean());
 
         JsonNode old = ok(HERE);
         JsonNode next = ok(HERE);
@@ -176,12 +207,12 @@ class RandomSuggestionIT extends ApiTestBase {
     @Test
     void bothEndsBelongToTheRange() {
         suggested("Q1", 47.7, -122.3);
-        double km = suggestions.random(new Range(47.6, -122.3, null, null)).orElseThrow().km();
+        double km = suggestions.random(new Range(47.6, -122.3, null, null), false).orElseThrow().km();
         assertThat(km).isNotEqualTo(Math.round(km * 10) / 10.0);
 
         assertThat(service.random(new Range(47.6, -122.3, km, km)).place().qid()).isEqualTo("Q1");
-        assertThat(suggestions.random(new Range(47.6, -122.3, Math.nextUp(km), null))).isEmpty();
-        assertThat(suggestions.random(new Range(47.6, -122.3, null, Math.nextDown(km)))).isEmpty();
+        assertThat(suggestions.random(new Range(47.6, -122.3, Math.nextUp(km), null), false)).isEmpty();
+        assertThat(suggestions.random(new Range(47.6, -122.3, null, Math.nextDown(km)), false)).isEmpty();
     }
 
     /** Q1 is 0 km away, Q2 about 11 km and Q3 about 111 km. */
