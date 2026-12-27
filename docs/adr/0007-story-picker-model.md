@@ -1,7 +1,10 @@
 # ADR 0007: Claude Haiku picks the history sentence, although it missed the bar
 
-- Status: Accepted by Dylan, 2026-12-23. **Outcome the same day: the picks missed the check on real places twice, so no history
-  sentence is published.** Replaced by [ADR 0011](0011-written-hooks.md) on 2026-12-26: hooks are written in advance.
+- Status: **Superseded by [ADR 0011](0011-written-hooks.md) on 2026-12-26:** hooks are written in advance. Accepted by Dylan on
+  2026-12-23. The same day the picks missed the check on real places twice, so no history sentence was ever published.
+- **Removed on 2026-12-27:** the job `pick-stories`, its settings, its three tables and Anthropic's SDK. The rest of this text is as
+  it was, so it describes code that is now only in the Git history (last in commit `70619dc`). Dylan has the 3,284 stored
+  answers in a backup file, outside this repository.
 - Date: 2026-12-23
 - Spec: `docs/superpowers/specs/2026-12-23-m3c-reasons-to-go-design.md`, section 5
 

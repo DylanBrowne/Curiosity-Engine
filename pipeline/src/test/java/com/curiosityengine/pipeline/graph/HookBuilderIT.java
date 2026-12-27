@@ -12,11 +12,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Builds the whole graph each time, because hooks are chosen from what the other builders wrote. */
-@TestPropertySource(properties = "curiosity.stories.approved-picker=test-model/1")
 class HookBuilderIT extends PostgresTestBase {
 
     @Autowired GraphBuilder builder;
@@ -53,7 +51,7 @@ class HookBuilderIT extends PostgresTestBase {
         assertThat(hooks()).containsExactly(
                 "Q1|music|Moment 2 of Q1.|https://musicbrainz.org/session/Q1-2|CC0-1.0",
                 "Q2|music|Moment 2 of Q2.|https://musicbrainz.org/release/Q2-2|CC0-1.0");
-        assertThat(stats).isEqualTo(new ReasonStats(2, 2, 0, 0, 0, 0, 0));
+        assertThat(stats).isEqualTo(new ReasonStats(2, 2, 0, 0));
     }
 
     @Test
@@ -69,7 +67,7 @@ class HookBuilderIT extends PostgresTestBase {
         ReasonStats stats = rebuild();
 
         assertThat(hooks()).isEmpty();
-        assertThat(stats).isEqualTo(new ReasonStats(2, 0, 0, 0, 0, 0, 0));
+        assertThat(stats).isEqualTo(new ReasonStats(2, 0, 0, 0));
     }
 
     @Test
@@ -106,7 +104,8 @@ class HookBuilderIT extends PostgresTestBase {
     void placeThatIsNotSuggestedHasNoHook() {
         place("Q1");
         fixtures.artistMoment("Q1", "Q100", runId);
-        story("Q1");
+        fixtures.summary("Q1", "", runId);
+        fixtures.image("Q1", "pd", runId); // without the end, a summary and a picture make the place one to suggest
         fixtures.venueEnd("Q1", "1968", runId);
 
         rebuild();
@@ -203,7 +202,7 @@ class HookBuilderIT extends PostgresTestBase {
 
         assertThat(rows("select qid from curated.suggestion order by qid")).containsExactly("Q1", "Q3");
         assertThat(rows("select qid from curated.place_hook")).containsExactly("Q1");
-        assertThat(stats).isEqualTo(new ReasonStats(1, 1, 0, 0, 0, 0, 0));
+        assertThat(stats).isEqualTo(new ReasonStats(1, 1, 0, 0));
     }
 
     @Test
@@ -218,36 +217,7 @@ class HookBuilderIT extends PostgresTestBase {
 
         assertThat(rows("select qid from curated.book_link")).containsExactly("Q1");
         assertThat(rows("select qid from curated.place_hook")).isEmpty();
-        assertThat(stats).isEqualTo(new ReasonStats(0, 0, 1, 0, 0, 0, 0));
-    }
-
-    @Test
-    void historyBeatsAnUnknownArtist() {
-        place("Q1");
-        fixtures.moment("Q1", 1, "release", "mbid-a", null, runId);
-        fixtures.moment("Q1", 2, "session", "mbid-b", "Q999", runId); // Wikidata did not deliver Q999
-        fixtures.moment("Q1", 3, "event", "mbid-c", "Q100", runId); // events have no artist, so one would not count
-        story("Q1");
-
-        ReasonStats stats = rebuild();
-
-        assertThat(hooks()).containsExactly(
-                "Q1|history|A ship sank here.|https://en.wikipedia.org/wiki/Title_Q1|CC-BY-SA-4.0");
-        assertThat(stats).isEqualTo(new ReasonStats(1, 0, 0, 0, 1, 0, 0));
-    }
-
-    @Test
-    void knownArtistBeatsHistory() {
-        place("Q1");
-        fixtures.moment("Q1", 1, "release", "mbid-a", null, runId);
-        fixtures.moment("Q1", 2, "session", "mbid-b", "Q100", runId);
-        story("Q1");
-
-        ReasonStats stats = rebuild();
-
-        assertThat(hooks()).containsExactly(
-                "Q1|music|Moment 2 of Q1.|https://musicbrainz.org/session/Q1-2|CC0-1.0");
-        assertThat(stats).isEqualTo(new ReasonStats(1, 1, 0, 0, 0, 0, 0));
+        assertThat(stats).isEqualTo(new ReasonStats(0, 0, 1, 0));
     }
 
     @Test
@@ -258,19 +228,15 @@ class HookBuilderIT extends PostgresTestBase {
 
         assertRejected("update curated.place_hook set kind = 'rumor'", "place_hook_kind_known");
         assertRejected("update curated.place_hook set license = 'ODbL-1.0'", "place_hook_license_of_kind");
-        assertRejected("update curated.place_hook set kind = 'history'", "place_hook_license_of_kind");
+        assertRejected("update curated.place_hook set kind = 'written'", "place_hook_license_of_kind");
+        // The kind of the sentences that a small model picked until M4 (ADR 0007).
+        assertRejected("update curated.place_hook set kind = 'history', license = 'CC-BY-SA-4.0'", "place_hook_kind_known");
         assertRejected("insert into curated.place_hook select * from curated.place_hook", "place_hook_pkey");
     }
 
     private void assertRejected(String sql, String constraint) {
         assertThatThrownBy(() -> jdbc.sql(sql).update()).as(sql)
                 .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining(constraint);
-    }
-
-    private void story(String qid) {
-        fixtures.summary(qid, ". A ship sank here.", runId);
-        fixtures.image(qid, "pd", runId); // a summary and a picture make the place one to suggest
-        fixtures.storyHook(qid, "A ship sank here.", "test-model", 1, runId);
     }
 
     private void place(String qid) {

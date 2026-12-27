@@ -26,9 +26,6 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
   one or two sentences to show first, their main hook. Most hooks were written by AI from the place's Wikipedia summary.
 - An `enrich-books` job adds a few books from Open Library: books about a town or county, and books by the
   people that places link to.
-- A `pick-stories` job lets a language model, Claude Haiku, pick the one sentence of a place's Wikipedia summary that
-  makes it worth a visit. **Off for now:** its picks are shown only once a person finds 16 of 20 good, and two samples had
-  12 and 14.
 - An `enrich-osm` job links places to OpenStreetMap by ID for outlines, opening hours, website, address
   and wheelchair access, and reports where OpenStreetMap and Wikidata disagree. It also checks that a
   linked feature has the place's name: in doubt, its address and website are not to be shown. That data
@@ -154,7 +151,7 @@ afterwards.
 
 | Module | What it does |
 |---|---|
-| `pipeline/` | Batch jobs: `ingest` (Wikidata → `raw` → `staging`), `enrich-music` (MusicBrainz → `raw` → `staging`), `enrich-books` (Open Library → `raw` → `staging`), `enrich` (Wikipedia and Commons → `raw` → `staging`), `pick-stories` (Claude's answers → `raw` → `staging`), `enrich-osm` (OpenStreetMap → `raw` → `staging`) and `build-graph` (`staging` → `curated`), with a run log and quality-check results in `ops` |
+| `pipeline/` | Batch jobs: `ingest` (Wikidata → `raw` → `staging`), `enrich-music` (MusicBrainz → `raw` → `staging`), `enrich-books` (Open Library → `raw` → `staging`), `enrich` (Wikipedia and Commons → `raw` → `staging`), `enrich-osm` (OpenStreetMap → `raw` → `staging`) and `build-graph` (`staging` → `curated`), with a run log and quality-check results in `ops` |
 | `api/` | A read-only web program over `curated`: the page of a place or topic, and a random place worth suggesting. It shares the database schema with the pipeline, but no code |
 
 ## Running the pipeline
@@ -172,14 +169,12 @@ read -rsp "Pipeline password: " CURIOSITY_DB_PASSWORD && export CURIOSITY_DB_PAS
 ./gradlew :pipeline:bootRun --args="enrich-music --region=puget-sound"   # --accept-drop works here too
 ./gradlew :pipeline:bootRun --args="enrich-books --region=puget-sound"   # --accept-drop works here too
 ./gradlew :pipeline:bootRun --args="enrich"                 # add --accept-drop to accept an intended shrink
-./gradlew :pipeline:bootRun --args="pick-stories --curiosity.stories.model=claude-haiku-5-5"   # costs money, see below
 docker compose build osmium                                 # once; the image enrich-osm needs
 ./gradlew :pipeline:bootRun --args="enrich-osm --region=puget-sound"   # --accept-drop works here too
 ./gradlew :pipeline:bootRun --args="build-graph"            # add --accept-drop to promote an intended shrink
 ```
 
-Run them in this order: `ingest` → `enrich-music` → `enrich-books` → `enrich` → `pick-stories` → `enrich-osm` →
-`build-graph`.
+Run them in this order: `ingest` → `enrich-music` → `enrich-books` → `enrich` → `enrich-osm` → `build-graph`.
 Nothing enforces it, but each step reads what an earlier one wrote:
 - `enrich-music` looks up the region's current places by their MusicBrainz IDs, so it needs an `ingest`
   first. It runs before `enrich` because the artists it finds become topics, and `enrich` fetches their
@@ -195,9 +190,6 @@ Nothing enforces it, but each step reads what an earlier one wrote:
   `no town has a MusicBrainz area ID and no person an Open Library ID; run ingest first`.
 - `enrich` picks its targets (items with a Wikipedia sitelink or a P18 image) from staging, so it
   finds nothing before the first `ingest`.
-- `pick-stories` reads the summaries, so it needs an `enrich` first. After a later `enrich` it asks only about places whose
-  text has changed. You can leave it out: the places then keep the history sentences they have, as
-  long as the sentence is still in the summary.
 - `enrich-osm` links the region's current places, so it needs an `ingest` first. It does not depend on
   `enrich`, and either can fail without affecting the other.
 - **If you upgrade a database from M3, run `ingest` once before `enrich-osm`,** even if it already holds
@@ -205,16 +197,17 @@ Nothing enforces it, but each step reads what an earlier one wrote:
   still works but only logs a warning and misses the places that only Wikidata links.
 - **If you upgrade a database from M3c, run `enrich-osm` before `build-graph`.** The links that are already
   there have no name check yet, so a build alone marks no visit info as fit to show.
+- **If you upgrade a database from before 2026-12-27,** the first run of any job drops the three tables of the removed job
+  `pick-stories`, also the answers it paid for (`raw.story_answer`). Nothing reads them any more. Save them first if you
+  want to keep them ([ADR 0007](docs/adr/0007-story-picker-model.md)).
 - `build-graph` copies enrichment staging into `curated`. If you `ingest` and then `build-graph`
   without the jobs in between, the graph is rebuilt from fresh places
-  but the music, books, summaries, images, history sentences and OpenStreetMap data are whatever the last
-  run left in staging,
+  but the music, books, summaries, images and OpenStreetMap data are whatever the last run left in staging,
   which can be stale or missing for new items.
 
 Exit codes: `0` success, `1` the run failed or was blocked (a quality gate in `build-graph`, or the
-drop guard in `enrich-music`, `enrich-books`, `enrich`, `pick-stories` or `enrich-osm`; see `ops.pipeline_runs` and
-`ops.quality_check_result`), `2` bad arguments,
-or `pick-stories` without a model.
+drop guard in `enrich-music`, `enrich-books`, `enrich` or `enrich-osm`; see `ops.pipeline_runs` and
+`ops.quality_check_result`), `2` bad arguments.
 Re-running is always safe. Unchanged Wikidata items and Wikipedia pages are not fetched again (Commons metadata is re-fetched
 and deduplicated in raw, as are MusicBrainz records and Open Library replies), and staging is re-derived from
 raw.
@@ -343,59 +336,6 @@ Open Library names no license for its data, so the `license` field says `none-na
 work and author keys, titles, author names, first publication years and edition counts, with a link to the
 book's page. Descriptions and covers are never requested. See
 [ADR 0006](docs/adr/0006-music-and-book-sources.md).
-
-### History hooks: `pick-stories`
-
-`pick-stories` looks for one sentence in a place's Wikipedia summary that would make someone want to go there. A language
-model, Claude Haiku, chooses the sentence or says that there is none. It never writes text of its own for the app: a hook is
-the sentence as Wikipedia has it, stored with a link to its article under Wikipedia's license, CC BY-SA 4.0.
-
-It asks about every current place with a summary, except places whose every Wikidata type is on a list
-(`not-a-destination`): things nobody visits, such as radio stations and voting districts, and businesses and sports venues,
-whose sentences were mostly no reason to go. It needs an `enrich` first.
-
-**A run costs money,** so the job only runs if you name the model. The first full run, on 2026-12-23,
-asked about 3,284 places in 84 minutes, found 779 hooks and cost about $0.73 (an estimate from the measured token counts
-of 200 test calls). Sign in first:
-
-```bash
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-./gradlew :pipeline:bootRun --args="pick-stories --curiosity.stories.model=claude-haiku-5-5"   # --accept-drop works here too
-```
-
-What is sent to Anthropic is public text: the place's name, its Wikidata description and its summary. The pipeline neither
-stores nor logs the credential.
-
-- **Every answer is stored at once** in `raw.story_answer`. A place is asked again only when its text, the model or the
-  prompt version changes, or when it got no answer. So a stopped run can simply be started again, and a second run over
-  the same places costs nothing.
-- **An answer is checked before it is used.** One that is not in the expected form, or names a sentence that does not
-  exist, is rejected with a reason and not asked again.
-- **The run gives up** when ten places in a row, or more than 25% of all, get no answer. It stops at the first place if the
-  service refuses the request, and names the fix when the credential, the credit or the model name is at fault.
-- Before writing staging, it checks that at least 80% of the hooks staged now would remain (`story_hook_count_drop`), as
-  `enrich` does.
-
-**Nothing is shown until a person has read a sample.** `build-graph` publishes only the hooks of the model and prompt version
-that `approved-picker` names. To try another model or prompt version:
-
-1. Run `pick-stories` with it, with `--accept-drop` if it finds far fewer hooks.
-2. **Do not run `build-graph` yet.** Staging holds one hook per place, so the trial has replaced the approved ones, and a
-   build would publish no history hooks at all. It would not warn you.
-3. Read 20 random rows of `staging.story_hook`. If at least 16 are good, set `approved-picker` to it.
-4. If not, run `pick-stories` with the approved model again. Its answers are stored, so this is free. After a trial of new
-   instructions, first restore the old ones and their version number in the code.
-
-`reasons_coverage` reports how many hooks a build left out, because their picker is not approved or because the summary has
-changed since. Why this model, and how it scored: [ADR 0007](docs/adr/0007-story-picker-model.md).
-
-| Setting (`curiosity.stories.*`) | Default | Meaning |
-|---|---|---|
-| `model` | not set | The model to ask. Give it with the run. |
-| `approved-picker` | not set | `<model>/<prompt version>` whose hooks are published. |
-| `not-a-destination` | a list of types | A place whose Wikidata types are all on it is not asked about. |
-| `max-attempts` | `2` | Attempts per place, on top of the two retries of Anthropic's SDK. |
-| `retry-delay-ms` | `1000` | Sets the pause before another attempt: twice this, then doubling, up to 60 s. |
 
 ### OpenStreetMap: `enrich-osm`
 
@@ -634,7 +574,6 @@ ID would come back without anyone knowing.
   there today, as at an art museum where a saxophonist once played. The music moments stay on the page.
 - a release or session by an artist whose item has an English Wikipedia article. The artist with the most
   sitelinks wins, then the moment ranked first. Events are no hooks.
-- the place's history sentence (none is published now).
 
 If the record names the exact day, the hook reads "<artist> played here on 4 October 1992.", and for a
 release it adds that you can still hear the show on it. The moment's own sentence stays if there is no exact
@@ -916,7 +855,8 @@ M3c live runs (2026-12-23, Puget Sound):
 - **Music:** 121 moments at 58 places, with 97 `recorded_here` edges to artists. Each of the 58 has a main hook.
 - **Books:** 346 books for 58 places and 68 people.
 - **History sentences: none is published.** Dylan read 20 random ones and found 12 good. After businesses and sports venues
-  were left out, 14 of 20 new ones were good. The check asks for 16. See [ADR 0007](docs/adr/0007-story-picker-model.md).
+  were left out, 14 of 20 new ones were good. The check asked for 16, so M4 replaced
+  the job. See [ADR 0007](docs/adr/0007-story-picker-model.md).
 
 M4 live runs, part A (2026-12-25, Puget Sound, extract with data up to 2026-12-25 21:21 UTC):
 
@@ -1081,18 +1021,14 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
    `raw.wikipedia_page` and `raw.commons_file`, parses them in memory, applies the drop guard, then
    writes `staging.wikipedia_summary` and `staging.item_image`. Items that fail a rule are removed
    from staging and recorded in `ops.rejected_record` with their `source`.
-9. **Stories** (`pick-stories`): splits each summary into sentences, asks the model about places with no stored answer,
-   stores each reply in `raw.story_answer`, checks them all, applies the drop guard, then writes `staging.story_hook`.
-10. **OpenStreetMap** (`enrich-osm`): downloads the region's extract, filters it with osmium, stores the
-    linked features in `raw.osm_feature`, then links, cross-checks, applies the drop guard and writes
-    `staging.osm_feature` and `staging.osm_link` in one transaction.
-11. **Graph** (`build-graph`): rebuilds `curated.item` and `curated.edge` in one REPEATABLE READ
+9. **OpenStreetMap** (`enrich-osm`): downloads the region's extract, filters it with osmium, stores the
+   linked features in `raw.osm_feature`, then links, cross-checks, applies the drop guard and writes
+   `staging.osm_feature` and `staging.osm_link` in one transaction.
+10. **Graph** (`build-graph`): rebuilds `curated.item` and `curated.edge` in one REPEATABLE READ
     transaction, plus `curated.item_summary` and `curated.item_image` from enrichment staging, and
     `curated.osm_*` from the OpenStreetMap staging tables.
     - It also rebuilds `curated.music_moment` and `curated.venue_end` from music staging, and links each place
       to the artists of its moments with a `recorded_here` edge.
-    - It copies the history sentences of the approved picker into `curated.story_hook`, if the sentence is still in the
-      summary.
     - It writes the places worth suggesting to `curated.suggestion`. Each of them that has one gets a main hook in
       `curated.place_hook` (see [Suggestions and main hooks](#suggestions-and-main-hooks-build-graph)).
     - It stores the places that must never be suggested in `curated.suggestion_exception`.
@@ -1121,8 +1057,8 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
     See [ADR 0002](docs/adr/0002-curated-graph-postgis-and-transactional-build.md) and, for
     enrichment, [ADR 0003](docs/adr/0003-enrichment-sources-and-licensing.md). For OpenStreetMap, see
     [ADR 0004](docs/adr/0004-osm-odbl-boundary.md) and [ADR 0005](docs/adr/0005-osm-extract-and-osmium.md).
-    For music and books, see [ADR 0006](docs/adr/0006-music-and-book-sources.md), and for history sentences
-    [ADR 0007](docs/adr/0007-story-picker-model.md). For what is suggested and shown, see
+    For music and books, see [ADR 0006](docs/adr/0006-music-and-book-sources.md), and for written hooks
+    [ADR 0011](docs/adr/0011-written-hooks.md). For what is suggested and shown, see
     [ADR 0009](docs/adr/0009-pipeline-decides-what-is-shown.md).
 
 ## Known limitations
@@ -1171,8 +1107,6 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   next, its old moments show again until MusicBrainz answers.
 - **A small region has no room for a skipped venue.** With three or fewer venues, one skipped venue is more
   than 25% and ends the run. The same holds for releases.
-- **No history sentence is published.** In two samples of 20 picks 12 and 14 were good, and 16 are needed (ADR 0007). The
-  written hooks took their place (ADR 0011).
 - **Two in five suggested places have no main hook** (658 of 1,584), because their summary gives no reason to go. They are
   the lesser-known places: one in four random suggestions, and 2 of 8 places nearby.
 - **A closed venue can still be suggested** if its Wikipedia article has not noticed. The rules know only what the texts say.

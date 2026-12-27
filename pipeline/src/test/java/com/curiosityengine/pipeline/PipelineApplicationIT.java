@@ -2,7 +2,6 @@ package com.curiosityengine.pipeline;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.curiosityengine.pipeline.story.PickStoriesJob;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,9 +11,6 @@ class PipelineApplicationIT extends PostgresTestBase {
 
     @Autowired
     JdbcClient jdbc;
-
-    @Autowired
-    PickStoriesJob pickStories;
 
     @Test
     void contextLoadsAndFlywayRuns() {
@@ -31,15 +27,16 @@ class PipelineApplicationIT extends PostgresTestBase {
         assertThat(schemas).isEqualTo(3);
     }
 
+    /** V29 and V30 made them for a job that is gone, V37 dropped them. */
+    @Test
+    void noTableOfTheStoryPickerIsLeft() {
+        assertThat(jdbc.sql("select relname from pg_class where relname like '%story\\_hook%' or relname like '%story\\_answer%'")
+                .query(String.class).list()).isEmpty();
+    }
+
     @Test
     void postgisIsAvailable() {
         String version = jdbc.sql("select postgis_version()").query(String.class).single();
         assertThat(version).isNotBlank();
-    }
-
-    /** The base class blanks the model, so this shows only that no model means no picker. */
-    @Test
-    void thereIsNoStoryPickerUnlessAskedFor() {
-        assertThat(pickStories.hasPicker()).isFalse();
     }
 }

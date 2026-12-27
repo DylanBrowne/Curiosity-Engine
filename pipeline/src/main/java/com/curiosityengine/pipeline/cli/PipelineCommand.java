@@ -12,7 +12,6 @@ import com.curiosityengine.pipeline.music.EnrichMusicJob;
 import com.curiosityengine.pipeline.osm.EnrichOsmJob;
 import com.curiosityengine.pipeline.region.Region;
 import com.curiosityengine.pipeline.region.RegionCatalog;
-import com.curiosityengine.pipeline.story.PickStoriesJob;
 import java.io.PrintStream;
 import java.util.List;
 import java.util.Set;
@@ -29,7 +28,6 @@ import org.springframework.stereotype.Component;
  * The single command-line entry point: {@code ingest --region=<code>},
  * {@code enrich-music --region=<code> [--accept-drop]},
  * {@code enrich-books --region=<code> [--accept-drop]}, {@code enrich [--accept-drop]},
- * {@code pick-stories --curiosity.stories.model=<model> [--accept-drop]},
  * {@code enrich-osm --region=<code> [--accept-drop]} and {@code build-graph [--accept-drop]}, listed in
  * the order they are run. It routes on the one non-option argument, so adding a command means adding a
  * case to {@link #run}.
@@ -47,14 +45,13 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
     static final int BAD_ARGUMENTS = 2;
     private static final String USAGE = "Usage: ingest --region=<code> "
             + "| enrich-music --region=<code> [--accept-drop] | enrich-books --region=<code> [--accept-drop] "
-            + "| enrich [--accept-drop] | pick-stories --curiosity.stories.model=<model> [--accept-drop] "
-            + "| enrich-osm --region=<code> [--accept-drop] | build-graph [--accept-drop]";
+            + "| enrich [--accept-drop] | enrich-osm --region=<code> [--accept-drop] "
+            + "| build-graph [--accept-drop]";
 
     private final IngestRegionJob ingestJob;
     private final EnrichMusicJob enrichMusicJob;
     private final EnrichBooksJob enrichBooksJob;
     private final EnrichJob enrichJob;
-    private final PickStoriesJob pickStoriesJob;
     private final EnrichOsmJob enrichOsmJob;
     private final BuildGraphJob buildGraphJob;
     private final RegionCatalog regions;
@@ -63,20 +60,17 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
 
     @Autowired
     public PipelineCommand(IngestRegionJob ingestJob, EnrichMusicJob enrichMusicJob, EnrichBooksJob enrichBooksJob,
-            EnrichJob enrichJob, PickStoriesJob pickStoriesJob, EnrichOsmJob enrichOsmJob,
-            BuildGraphJob buildGraphJob, RegionCatalog regions) {
-        this(ingestJob, enrichMusicJob, enrichBooksJob, enrichJob, pickStoriesJob, enrichOsmJob, buildGraphJob,
-                regions, System.err);
+            EnrichJob enrichJob, EnrichOsmJob enrichOsmJob, BuildGraphJob buildGraphJob, RegionCatalog regions) {
+        this(ingestJob, enrichMusicJob, enrichBooksJob, enrichJob, enrichOsmJob, buildGraphJob, regions, System.err);
     }
 
     PipelineCommand(IngestRegionJob ingestJob, EnrichMusicJob enrichMusicJob, EnrichBooksJob enrichBooksJob,
-            EnrichJob enrichJob, PickStoriesJob pickStoriesJob, EnrichOsmJob enrichOsmJob,
-            BuildGraphJob buildGraphJob, RegionCatalog regions, PrintStream err) {
+            EnrichJob enrichJob, EnrichOsmJob enrichOsmJob, BuildGraphJob buildGraphJob, RegionCatalog regions,
+            PrintStream err) {
         this.ingestJob = ingestJob;
         this.enrichMusicJob = enrichMusicJob;
         this.enrichBooksJob = enrichBooksJob;
         this.enrichJob = enrichJob;
-        this.pickStoriesJob = pickStoriesJob;
         this.enrichOsmJob = enrichOsmJob;
         this.buildGraphJob = buildGraphJob;
         this.regions = regions;
@@ -93,7 +87,6 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
                 case "enrich-music" -> enrichMusic(args);
                 case "enrich-books" -> enrichBooks(args);
                 case "enrich" -> enrich(args);
-                case "pick-stories" -> pickStories(args);
                 case "enrich-osm" -> enrichOsm(args);
                 case "build-graph" -> buildGraph(args);
                 default -> throw new BadArguments(USAGE);
@@ -135,17 +128,6 @@ public class PipelineCommand implements ApplicationRunner, ExitCodeGenerator {
         requireOnly(args, "accept-drop");
         boolean acceptDrop = acceptDrop(args);
         runGuarded("Enrich", "Enrichment", () -> enrichJob.run(acceptDrop));
-    }
-
-    private void pickStories(ApplicationArguments args) {
-        // The model is a setting, but one that is usually given here, for the run that is to cost money.
-        requireOnly(args, "accept-drop", "curiosity.stories.model");
-        boolean acceptDrop = acceptDrop(args);
-        if (!pickStoriesJob.hasPicker()) {
-            throw new BadArguments("No story picker is configured, so pick-stories cannot run. A run costs money; "
-                    + "add --curiosity.stories.model=claude-haiku-5-5 to turn the picker on.");
-        }
-        runGuarded("Pick-stories", "Stories", () -> pickStoriesJob.run(acceptDrop));
     }
 
     private void enrichOsm(ApplicationArguments args) {

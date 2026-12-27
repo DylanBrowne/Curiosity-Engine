@@ -19,8 +19,7 @@ import java.util.Map;
  * @param topicsWithSummary curated topics that have a summary
  * @param topicsWithImage   curated topics that have an image
  * @param osm               what the OpenStreetMap layer covers
- * @param reasons           how many places have a music moment, how many a main hook from music or from history and
- *                          how many places with books, and how many topics have books
+ * @param reasons           how many places have a music moment, a music hook and books, and how many topics have books
  * @param suggestions       how many places may be suggested, and why the others may not
  * @param writtenHooks      how many written hooks were published and left out
  */
