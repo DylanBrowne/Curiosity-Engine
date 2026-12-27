@@ -1,9 +1,11 @@
 package com.curiosityengine.pipeline.graph;
 
 import com.curiosityengine.pipeline.enrich.LicensePolicy;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -30,6 +32,7 @@ public class QualityChecks {
     static final String SUGGESTION_COUNT_DROP = "suggestion_count_drop";
     static final String SUGGESTION_COVERAGE = "suggestion_coverage";
     static final String SUGGESTION_EXCEPTIONS_FOUND = "suggestion_exceptions_found";
+    static final String CLOSED_PLACES_DUE = "closed_places_due";
     static final String WRITTEN_HOOKS = "written_hooks";
 
     /** A topic linked from more than this many distinct items is a hub: probably too generic to be interesting. */
@@ -41,7 +44,7 @@ public class QualityChecks {
 
     private static final int MISSING_EXCEPTIONS_LISTED = 10;
 
-    private static final int HOOK_PLACES_LISTED = 10;
+    private static final int PLACES_LISTED = 10;
 
     /** The license fields of one {@code curated.item_image} row. */
     record ImageRow(String qid, String licenseCode, boolean attributionRequired, String artist, String credit) {}
@@ -208,13 +211,26 @@ public class QualityChecks {
         return new QualityCheckResult(WRITTEN_HOOKS, Severity.WARNING, passed, detail);
     }
 
+    /**
+     * A place that is closed for now has a date on which somebody should find out whether it is open again. Until somebody
+     * writes that into the file, it stays out: a date alone opens no door.
+     */
+    static QualityCheckResult closedPlacesDue(GraphStats stats, LocalDate today) {
+        Map<String, LocalDate> closed = stats.suggestions().closedForNow();
+        List<String> due = closed.entrySet().stream()
+                .filter(place -> !place.getValue().isAfter(today))
+                .map(Map.Entry::getKey).sorted().toList();
+        String detail = "closed for now=%d; time to look again=%s".formatted(closed.size(), countAndNames(due));
+        return new QualityCheckResult(CLOSED_PLACES_DUE, Severity.WARNING, due.isEmpty(), detail);
+    }
+
     private static String countAndNames(List<String> qids) {
         if (qids.isEmpty()) {
             return "0";
         }
-        String more = qids.size() > HOOK_PLACES_LISTED ? ", ..." : "";
+        String more = qids.size() > PLACES_LISTED ? ", ..." : "";
         return qids.size() + " ("
-                + String.join(", ", qids.subList(0, Math.min(HOOK_PLACES_LISTED, qids.size()))) + more + ")";
+                + String.join(", ", qids.subList(0, Math.min(PLACES_LISTED, qids.size()))) + more + ")";
     }
 
     private static String share(int part, int whole) {
@@ -238,6 +254,7 @@ public class QualityChecks {
                 suggestionCountDrop(baseline.suggestions(), stats.suggestions().suggested(), acceptDrop),
                 suggestionCoverage(stats),
                 suggestionExceptionsFound(stats),
+                closedPlacesDue(stats, LocalDate.now()),
                 writtenHooks(stats));
     }
 

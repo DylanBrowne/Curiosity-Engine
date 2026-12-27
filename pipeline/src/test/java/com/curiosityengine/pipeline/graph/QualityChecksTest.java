@@ -8,6 +8,7 @@ import com.curiosityengine.pipeline.graph.QualityChecks.ImageRow;
 import com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy;
 import com.curiosityengine.pipeline.graph.WrittenHookCheck.Problem;
 import java.util.ArrayList;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -92,14 +93,14 @@ class QualityChecksTest {
         assertThat(result.passed()).isTrue();
         assertThat(result.detail()).isEqualTo(
                 "suggested=10; left out: nothing_to_show=6 school=5 gone=4 closed=3 exception=2 "
-                        + "no_destination=0 not_read=0");
+                        + "no_destination=0 unknown=0 closed_for_now=0 not_read=0");
     }
 
     private static SuggestionStats suggestions(int suggested, int nothingToShow, int school, int gone, int closed,
             int exception) {
         return new SuggestionStats(suggested, new TreeMap<>(Map.of(
                 DroppedBy.NOTHING_TO_SHOW, nothingToShow, DroppedBy.SCHOOL, school, DroppedBy.GONE, gone,
-                DroppedBy.CLOSED, closed, DroppedBy.EXCEPTION, exception)), List.of(), 0, List.of(), 0);
+                DroppedBy.CLOSED, closed, DroppedBy.EXCEPTION, exception)), List.of(), Map.of(), 0, List.of(), 0);
     }
 
     @Test
@@ -136,7 +137,30 @@ class QualityChecksTest {
 
     private static GraphStats exceptions(int listed, List<String> notFound, int byList, int earlier) {
         SuggestionStats suggestions = new SuggestionStats(0,
-                new TreeMap<>(Map.of(DroppedBy.EXCEPTION, byList)), List.of(), listed, notFound, earlier);
+                new TreeMap<>(Map.of(DroppedBy.EXCEPTION, byList)), List.of(), Map.of(), listed, notFound, earlier);
+        return new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS, suggestions,
+                NO_WRITTEN_HOOKS);
+    }
+
+    /** The day itself counts: whoever wrote the date expected the place to be open then. */
+    @Test
+    void closedPlacesWarnWhenTheirDateHasCome() {
+        LocalDate today = LocalDate.of(2027, 6, 30);
+
+        QualityCheckResult due = QualityChecks.closedPlacesDue(closed(Map.of(
+                "Q1", today.plusDays(1), "Q3", today, "Q2", today.minusYears(1))), today);
+        QualityCheckResult later = QualityChecks.closedPlacesDue(closed(Map.of("Q1", today.plusDays(1))), today);
+
+        assertThat(due.name()).isEqualTo("closed_places_due");
+        assertThat(due.severity()).isEqualTo(Severity.WARNING);
+        assertThat(due.passed()).isFalse();
+        assertThat(due.detail()).isEqualTo("closed for now=3; time to look again=2 (Q2, Q3)");
+        assertThat(later.passed()).isTrue();
+        assertThat(later.detail()).isEqualTo("closed for now=1; time to look again=0");
+    }
+
+    private static GraphStats closed(Map<String, LocalDate> closedForNow) {
+        SuggestionStats suggestions = new SuggestionStats(0, new TreeMap<>(), List.of(), closedForNow, 0, List.of(), 0);
         return new GraphStats(0, 0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, NO_OSM, NO_REASONS, suggestions,
                 NO_WRITTEN_HOOKS);
     }

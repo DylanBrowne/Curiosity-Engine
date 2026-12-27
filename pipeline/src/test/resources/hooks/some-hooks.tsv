@@ -1,4 +1,4 @@
-qid	place	revision_id	hook	based_on	no_hook_because	suggest	written_by
-Q1	Place Q1	42	A whale skeleton hangs over the stairs.	A whale skeleton hangs over the stairs		yes	test
-Q3	Place Q3	42	A whale skeleton hangs over the stairs.	A whale skeleton hangs over the stairs		yes	test
-Q2	Place Q2	42			only a street	yes	test
+qid	place	revision_id	hook	based_on	no_hook_because	suggest	look_again	written_by
+Q1	Place Q1	42	A whale skeleton hangs over the stairs.	A whale skeleton hangs over the stairs		yes		test
+Q3	Place Q3	42	A whale skeleton hangs over the stairs.	A whale skeleton hangs over the stairs		yes		test
+Q2	Place Q2	42			only a street	yes		test

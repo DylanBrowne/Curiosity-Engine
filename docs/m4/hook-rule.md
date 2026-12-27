@@ -49,36 +49,55 @@ These are Claude's readings of the rule, from 1,624 places:
 check the counts, because no program looks at a number in words ("two islands"). Of 710 hooks about one in five was corrected
 or dropped.
 
-## Places without a hook: which stay?
+## Which places may be suggested?
 
-A place without a hook can still come up, as a lesser-known one (ADR 0012). The column `suggest` says so: `yes` or `no`.
+**The question** (Dylan, 2026-12-26): is there a reasonable, lawful way for an ordinary person to experience the thing that makes the
+place interesting? The column `suggest` has the answer, for places with and without a hook. A `yes` without a hook comes up as a
+lesser-known place (ADR 0012).
 
-**The question for every sorting from now on** (Dylan, 2026-12-26): is there a reasonable, lawful way for an ordinary person to
-experience the thing that makes the place interesting?
+Ask in this order:
 
-- Popularity, a long article or good looks do not count.
-- A view from the street is not always enough: it does not necessarily let anybody experience the history of a building. Claude's
-  reading, still to be tried out: the view counts where the look is the point, not where a story has left nothing to see.
-- A text that names nothing interesting means "unknown", not `no`. Such a place waits until somebody knows more.
-- Closed for now, as for a renovation, is not closed for good. It needs a date to look again.
+1. **What makes the place interesting?** Often the place itself: a park, a lake, a peak, a trail, a restaurant, a shop, a museum, a
+   sculpture. Then a text that says little is no problem. For a building, a town or a neighborhood it is something particular.
+2. **How does an ordinary person experience exactly that?** They see it, go in, walk it, taste it, hear it or take part.
 
-The file has no words for "unknown" and "closed for now" yet (ADR 0012). The places in it so far were sorted by the earlier question and
-the rules below. Where the two differ, the new question counts.
+| `suggest` | When |
+|---|---|
+| `yes` | There is a way, or there likely is one. Tours, reservations, tickets and guests count, and so do ruins on public land |
+| `unknown` | Nothing we know makes the place interesting, or nothing speaks for a way in. Somebody would have to find out |
+| `closed for now` | It is shut and likely to open again: a renovation, damage, a new operator. With a date to look again |
+| `no` | There is surely no way, or it is no place to go to |
 
-**The earlier question:** can you legally go there or see it, and is it somewhere to go at all?
+Made clear by Dylan:
 
-- **In doubt about the interest: `yes`.** The text may only say little about a gem. A tavern, a park, a church, a bridge, a river, a
-  mountain, a sculpture or a mine on public land stays, even if nothing more is said.
-- **Likely open is enough: `yes`** (Dylan, 2026-12-26). `no` is for what is surely not available, such as a private island, a
-  club for members or a park behind a road that is closed for good. Unlike a hook, this answer may also rest on what the
-  reader knows, not only on the text. If nothing at all speaks for a way in, as with a pond without any park on it, it is `no`.
-- **`yes` for abandoned places on public land,** for private ones with tours, reservations or guests, and for what can be seen from
-  the street. Never for a place one would have to trespass to see.
-- **`no` for what is no destination:** offices, apartments, plain neighborhoods and towns, hospitals, schools, colleges and
-  their buildings, stations, airports, freeways and tunnels one only passes through, malls, casinos, cannabis and sex shops,
-  services for people in need, clubs for members, organizations, areas on a map, and whatever is closed or gone.
-- **What is closed, private or a service for people in need also goes on the list `never`** in `application.yml`. A `no` alone still
-  lets a trail lead through the place and does not hide its visit info.
+- **Likely is enough.** Now and then somebody finds a door closed.
+- **It is about access, not about popularity, a long article or good looks.** "The text says too little" is never a reason for `no`.
+- **A view from the street is not always enough.** It does not necessarily let anybody experience the history of a building.
+- **Never:** private homes, private land without public access, restaurants that closed for good, schools below college.
+- **A plain neighborhood is no reason to go** (Ravenna).
+
+Claude's readings of that:
+
+- **The view counts where the look is the point:** an unusual tower, a facade the text describes, a mural, a mountain. It does not count
+  where the text only tells who once met, worked or lived inside. Then the place is `unknown`, unless something of the story can still
+  be seen, such as an exhibit, a sign or a room that is open.
+- **A peak or a glacier on public land is `yes`,** also if only climbers reach the top. A lake, a creek or an island is `yes` if anything
+  speaks for a public shore, park, trail or ferry, otherwise `unknown`.
+- **A restaurant, bar, shop, theater, library, community center or church that is in use is `yes`:** one can go in, which is what it is
+  for.
+- **A concert or a recording of the past counts only where one can still go in and hear or see something,** as in a music venue or a
+  hall. At a hotel or an office it does not.
+- **A campus is `yes`** if the text names something a visitor can see there. Offices, apartments, stations, malls, plain towns and
+  neighborhoods are `unknown`, unless the text names something particular to see or do.
+- **A road or trail that closes every winter is open.** A place is `closed for now` only while it is shut in its usual season.
+- **`no` is also for what is no place to go to:** agencies, tribes, areas on a map, events that are over, hospitals, freeways, services for
+  people in need, clubs for members, casinos, and shops for cannabis or sex.
+- **The reader's own knowledge counts for the access,** unlike for a hook. It must be sure knowledge.
+- **Closed, private and off limits, a service for people in need, or a deadly event: also on the list `never`** in `application.yml`. A `no` or `unknown`
+  alone still lets a trail lead through the place and does not hide its visit info.
+
+**A hook needs a `yes`.** It names the thing that makes the place interesting, so it must be something one can experience. The one
+exception is a place that is closed for now: it keeps its hook in the file, and nobody sees it until the place opens.
 
 ## Result of the trial
 

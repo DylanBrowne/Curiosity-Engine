@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -48,6 +49,8 @@ class SuggestionBuilderIT extends PostgresTestBase {
         fixtures.place("Q1007", 16.0, 20.0, runId); // a moment alone is enough
         fixtures.moment("Q1007", 1, "event", null, null, runId);
         showable("Q1008", 17.0, ""); // the file says that it is no destination
+        showable("Q1009", 19.0, ""); // that nobody knows what is there
+        showable("Q1010", 21.0, ""); // and that this one is closed for now
         showable("Q1099", 18.0, ""); // not in the file, so nobody has read it
 
         GraphStats stats = rebuild();
@@ -56,7 +59,8 @@ class SuggestionBuilderIT extends PostgresTestBase {
         assertThat(stats.suggestions().suggested()).isEqualTo(2);
         assertThat(stats.suggestions().dropped()).containsExactlyEntriesOf(new TreeMap<>(Map.of(
                 DroppedBy.NOTHING_TO_SHOW, 1, DroppedBy.SCHOOL, 1, DroppedBy.GONE, 1, DroppedBy.CLOSED, 1,
-                DroppedBy.EXCEPTION, 1, DroppedBy.NO_DESTINATION, 1, DroppedBy.NOT_READ, 1)));
+                DroppedBy.EXCEPTION, 1, DroppedBy.NO_DESTINATION, 1, DroppedBy.UNKNOWN, 1,
+                DroppedBy.CLOSED_FOR_NOW, 1, DroppedBy.NOT_READ, 1)));
         assertThat(stats.writtenHooks().withoutLine()).containsExactly("Q1099");
     }
 
@@ -73,10 +77,13 @@ class SuggestionBuilderIT extends PostgresTestBase {
         showable("Q1006", 15.0, "");
         showable("Q1008", 17.0, ""); // nor is being no destination: a library system may link two libraries
         showable("Q1099", 18.0, ""); // nor is not having been read
+        showable("Q1009", 19.0, ""); // nor is not knowing what is there
+        showable("Q1010", 21.0, ""); // closed for now
 
         SuggestionStats stats = rebuild().suggestions();
 
-        assertThat(exceptions()).containsExactly("Q1003", "Q1004", "Q1005", "Q1006");
+        assertThat(exceptions()).containsExactly("Q1003", "Q1004", "Q1005", "Q1006", "Q1010");
+        assertThat(stats.closedForNow()).containsExactly(Map.entry("Q1010", LocalDate.of(2027, 6, 30)));
         assertThat(stats.exceptionsNotFound()).doesNotContain("Q1006").hasSize(properties.never().size() - 1);
     }
 
