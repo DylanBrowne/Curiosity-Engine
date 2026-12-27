@@ -105,7 +105,7 @@ So the file has four answers. The first sorting on the same day had only asked w
 - **A new region shows nothing until somebody has read its places,** except those with a music moment. The build names the
   places nobody has read yet. It does not name those with a music hook: nothing is missing on their page.
 - **Distances are straight lines.** A place across the water can look close.
-- **1,584 places are suggested,** 926 with a hook and 658 without (rehearsal on a copy of the live database). There were 1,698 before this
+- **1,584 places are suggested,** 926 with a hook and 658 without (live since 2026-12-27). There were 1,698 before this
   decision and 1,062 after the first sorting.
 - **The list `never` has 224 entries.** It holds what a trail must not lead through. Should it grow much further, a fifth answer in the file
   would be the better place for it.

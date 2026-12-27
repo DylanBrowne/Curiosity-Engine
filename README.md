@@ -982,6 +982,21 @@ M4 live run, part D, nearby and lesser-known places (2026-12-26, same extract):
 - **The sorting:** AI sorted the 1,002 places without a hook, and a second reader checked them. Dylan read 10 random lesser-known places and
   found all 10 good.
 
+M4 live run, part E, every place sorted by the new definition (2026-12-27, same extract):
+
+| Run | Result |
+|---|---|
+| `build-graph` | 23 s. All blocking checks passed, without `--accept-drop`. |
+| All 8,789 pages, on a copy with the same data | 30 s, every answer a 200. Half within 12 ms, 95 of 100 within 21 ms. |
+
+- **Suggestions:** 1,584, so 522 more: 926 with a hook (908 written, 18 about music) and 658 lesser-known ones. Left out: 846 unknown, 18 closed
+  for now and 291 that are no destination. All 224 exceptions match an item, and no place is waiting to be read.
+- **`nearby`,** on the copy: 1,160 of the 1,584 pages have a full list of 8, and 40 have none within 5 km.
+- **Trails,** on the copy: 862 of the 1,584 places have one (54%).
+- **Visit info:** on 1,342 pages.
+- **The sorting:** a second reader checked every new place, every new hook and every changed answer. Dylan read 10 random new places and found 9
+  good. The other one is a small cemetery.
+
 Inspect the results as the pipeline's user, so that no query runs with an administrator's rights. Inside the container it
 needs no password either:
 
@@ -1158,7 +1173,7 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   than 25% and ends the run. The same holds for releases.
 - **No history sentence is published.** In two samples of 20 picks 12 and 14 were good, and 16 are needed (ADR 0007). The
   written hooks took their place (ADR 0011).
-- **Two in five suggested places have no main hook** (658 of 1,584 in the rehearsal of 2026-12-26), because their summary gives no reason to go. They are
+- **Two in five suggested places have no main hook** (658 of 1,584), because their summary gives no reason to go. They are
   the lesser-known places: one in four random suggestions, and 2 of 8 places nearby.
 - **A closed venue can still be suggested** if its Wikipedia article has not noticed. The rules know only what the texts say.
 - **A place nobody has read is not suggested,** unless it has a music moment. After an `ingest`, the check `written_hooks` counts the new ones.
