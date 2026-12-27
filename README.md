@@ -937,6 +937,11 @@ M4 live run, part E, every place sorted by the new definition (2026-12-27, same 
 - **The sorting:** a second reader checked every new place, every new hook and every changed answer. Dylan read 10 random new places and found 9
   good. The other one is a small cemetery.
 
+M4 live run, part F, `pick-stories` removed (2026-12-27, same extract): `build-graph` took 8 s, dropped the three story tables
+(migration V37) and promoted the graph. The suggestions, the hooks and everything else in `curated` stayed the same, but for the
+8th neighbor (`nearby` edge) of a few places, where several places share one spot. On a copy of that database all 8,789 pages
+answered.
+
 Inspect the results as the pipeline's user, so that no query runs with an administrator's rights. Inside the container it
 needs no password either:
 

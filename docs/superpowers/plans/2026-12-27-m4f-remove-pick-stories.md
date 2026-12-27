@@ -46,7 +46,7 @@ same day. Branch `m4-remove-pick-stories`. Nothing is pushed, and the live table
 ### Task 3: Documents
 
 - [x] README, ADR 0007 (superseded), ADR 0011.
-- [ ] The roadmap, after the live run.
+- [x] The roadmap, after the live run.
 
 ### Task 4: Check and finish
 
@@ -55,4 +55,9 @@ same day. Branch `m4-remove-pick-stories`. Nothing is pushed, and the live table
   spot as the 8th neighbor: `insertNearbyEdges` orders by distance only, and did so before. All 8,789 pages answer.
 - [x] **Step 2:** a fresh reviewer reads the branch; one fix pass. Result: nothing serious. Fixed: no test pinned the hash function any more
   (`HashingTest`), and two leftovers, in `.gitattributes` and `Hashing`.
-- [ ] **Step 3: Dylan** allows the push, merges, and runs `build-graph`, which drops the live tables. Then the live check.
+- [x] **Step 3: Dylan** runs `build-graph` from the branch, which drops the live tables. Before the push and not after the merge as first planned, so
+  that this pull request can hold the result. Run 80, 2026-12-27: V37 applied, promoted, no story table left, 1,584 suggestions, 18 music
+  and 908 written hooks as before.
+- [x] **Step 4: Live check.** 13 of 14 tables in `curated` are equal to those before the run, and `curated.edge` but for ties. All 8,789 pages answer on
+  a copy of the live database, because the live API was not running.
+- [ ] **Step 5: Dylan** allows the push and merges.
