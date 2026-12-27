@@ -243,6 +243,10 @@ curiosity:
       # Found by reading: a danger to a person, or an incident and not a place
       Q256829: "George Washington Memorial Bridge: its text calls it a popular location for suicide"
       Q28100199: "Man in Tree: an incident, not a place"
+      # Music was made here, but visitors likely cannot go in (Dylan, 2026-12-26)
+      Q14713593: "Bear Creek Studio: a working recording studio"
+      Q3435656: "Robert Lang Studios: a working recording studio"
+      Q6334221: "KNDD: a radio station"
   stories:
     # The model that picks the history sentences; pick-stories needs it. Not set here, because every run costs money:
     # give it with the run.

@@ -53,7 +53,8 @@ likely can, legally go there or see it. Where music happened, the music moment i
   surely not available goes, and what nothing speaks for a way into. The price: now and then somebody finds a door closed.
 - **No trespassing, also not to a gem.** Ruins on public land, tours and a view from the street are in.
 - **Trails go around schools, around what is gone, closed or private, and around services for people in need.** What the rules cannot
-  see is on the list `never`: 43 places found by reading joined it. A place that is only no destination may be a link on the way, as a
+  see is on the list `never`: 46 places joined it: 43 found by reading, and two recording studios and a radio
+  station that have a music hook but likely no way in (Dylan). A place that is only no destination may be a link on the way, as a
   library system links its libraries. It is never the end of a trail.
 - **A photo is not needed.** A place is not worse because nobody has photographed it.
 - **`connected` stays complete.** It states facts, such as who built a school. It is not a suggestion.
@@ -67,7 +68,7 @@ likely can, legally go there or see it. Where music happened, the music moment i
 - **Distances are straight lines.** A place across the water can look close.
 - **1,169 places without a photo wait to be read.** Dylan put that off on 2026-12-26. Until then the check `written_hooks`
   warns, and its list of ten names can hide a new place among them. The count shows it.
-- **Fewer places are suggested: 1,065 instead of 1,698.** 633 of the 1,002 places without a hook in the file are left out,
+- **Fewer places are suggested: 1,062 instead of 1,698.** 633 of the 1,002 places without a hook in the file are left out,
   among them 92 found earlier. The first build with this file therefore needs `--accept-drop`, because the guard blocks a loss
   of more than 20%.
 - **Fewer pages have a trail,** because there are fewer places for one to end at: 560 of the 1,065 suggested places, against 625 of

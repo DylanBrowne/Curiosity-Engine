@@ -1128,7 +1128,7 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   than 25% and ends the run. The same holds for releases.
 - **No history sentence is published.** In two samples of 20 picks 12 and 14 were good, and 16 are needed (ADR 0007). The
   written hooks took their place (ADR 0011).
-- **A third of the suggested places have no main hook** (370 of 1,065), because their summary gives no reason to go. They are
+- **A third of the suggested places have no main hook** (370 of 1,062), because their summary gives no reason to go. They are
   the lesser-known places: one in four random suggestions, and 2 of 8 places nearby.
 - **A closed venue can still be suggested** if its Wikipedia article has not noticed. The rules know only what the texts say.
 - **A place nobody has read is not suggested.** On 2026-12-26 these are 1,169 places that have a summary but no picture.
