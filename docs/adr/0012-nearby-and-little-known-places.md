@@ -27,20 +27,21 @@ Dylan's definition, 2026-12-26, after the first live run:
 - **Closed for now is not closed for good.** A restaurant under renovation is not the same as one that closed five years ago.
 
 So the file has four answers. The first sorting on the same day had only asked whether one can legally go there or see it, and knew only
-`yes` and `no`. All its places were read again, and so were the 1,169 without a photo.
+`yes` and `no`. All its places were read again, except those on the list `never`, and so were the 1,169 without a photo.
 
 | `suggest` | Meaning | Suggested | A trail may lead through it | Places |
 |---|---|---|---|---|
-| `yes` | There is a way, or there likely is one | yes | yes | 1,587 |
-| `unknown` | Nothing we know makes it interesting, or nothing speaks for a way in | no | yes | 841 |
-| `closed for now` | Shut, and likely to open again. With a date to look again | no | no | 18 |
-| `no` | There is surely no way, or it is no place to go to | no | yes, unless it is on `never` | 413 |
+| `yes` | There is a way, or there likely is one | yes | yes | 1,579 |
+| `unknown` | Nothing we know makes it interesting, or nothing speaks for a way in | no | yes | 846 |
+| `closed for now` | Shut, and likely to open again, or not open yet. With a date to look again | no | no | 18 |
+| `no` | There is surely no way, or it is no place to go to | no | yes, unless it is on `never` | 416 |
 
 - **A closed place never comes back by itself.** When its date has come, the build warns and names it, and somebody finds out. The Egyptian
   Theater in Seattle shows why: it was on the list `never` as closed, and it opened again in December 2026.
 - **The readers' knowledge has limits.** They had no network. Doubtful cases were looked up: there is no road to Mowich Lake since
-  the Fairfax Bridge closed for good in 2025, so the ten places around it are closed for now. None of the restaurants, bars and shops is on
-  the lists of closed ones that were found, but those lists are not complete.
+  the Fairfax Bridge closed for good in 2025, so the ten places around it are closed for now. The 90 restaurants,
+  bars and shops that OpenStreetMap does not show were looked up one by one: two had closed for good, and the position of four was an old
+  address. For many others the web shows only that nothing speaks against them.
 
 ## Context
 
@@ -81,7 +82,7 @@ So the file has four answers. The first sorting on the same day had only asked w
   surely not available goes, and what nothing speaks for a way into. The price: now and then somebody finds a door closed.
 - **No trespassing, also not to a gem.** Ruins on public land, tours and a view from the street are in.
 - **Trails go around schools, around what is gone, closed or private, and around services for people in need.** What the rules cannot
-  see is on the list `never`: 43 places joined it after the first sorting, 76 after the second, and two recording studios and a radio
+  see is on the list `never`: 43 places joined it after the first sorting, 83 after the second, and two recording studios and a radio
   station that have a music hook but likely no way in (Dylan). A place that is only no destination may be a link on the way, as a
   library system links its libraries. It is never the end of a trail.
 - **A written hook comes before a music hook.** A saxophonist once played at the art museum, but nobody can experience that
@@ -91,8 +92,8 @@ So the file has four answers. The first sorting on the same day had only asked w
 - **The mix is one setting,** `curiosity.api.little-known-share`, for `nearby` and for random suggestions. It can be changed at the start
   of the program, without a change to the code.
 - **25% is a starting value, not a rule of the product** (Dylan). The goal is that lesser-known places get meaningful exposure. A fixed
-  share does not promise that: among 370 of them, one came up 62% as often in the random suggestions as a place with a hook. Among the 665
-  of today it is 46%. At a share of 35% it would be 75%, and at 42% both would come up equally often.
+  share does not promise that: among 370 of them, one came up 62% as often in the random suggestions as a place with a hook. Among the 658
+  of today it is 47%. At a share of 35% it would be 76%, and at 42% both would come up equally often.
 
 ## Consequences
 
@@ -104,8 +105,8 @@ So the file has four answers. The first sorting on the same day had only asked w
 - **A new region shows nothing until somebody has read its places,** except those with a music moment. The build names the
   places nobody has read yet. It does not name those with a music hook: nothing is missing on their page.
 - **Distances are straight lines.** A place across the water can look close.
-- **1,592 places are suggested,** 927 with a hook and 665 without (rehearsal on a copy of the live database). There were 1,698 before this
+- **1,584 places are suggested,** 926 with a hook and 658 without (rehearsal on a copy of the live database). There were 1,698 before this
   decision and 1,062 after the first sorting.
-- **The list `never` has 217 entries.** It holds what a trail must not lead through. Should it grow much further, a fifth answer in the file
+- **The list `never` has 224 entries.** It holds what a trail must not lead through. Should it grow much further, a fifth answer in the file
   would be the better place for it.
-- **Fewer pages have a trail** than before this decision: 864 of the 1,592 (54%), against 60%.
+- **Fewer pages have a trail** than before this decision: 862 of the 1,584 (54%), against 60%.

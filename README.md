@@ -623,7 +623,7 @@ An entry without a reason, or with a malformed ID, stops the program at start. S
 `never` and also on `open-schools` or `still-there`. The lists were made for Puget Sound.
 
 `build-graph` also stores in `curated.suggestion_exception` where nobody should be led: the entries of `never`, as far as
-they are in the graph, and every place that rules 2 to 5 leave out. The API needs them, because no trail may lead through
+they are in the graph, and every place that rules 2 to 5 leave out or that is closed for now. The API needs them, because no trail may lead through
 one. If an entry of `never` matches no item, the check
 `suggestion_exceptions_found` warns and names it (10 at most). Otherwise a private home that Wikidata merged into another
 ID would come back without anyone knowing.
@@ -676,8 +676,13 @@ for each case:
 The check compares single words, not the sense. It does not see a number in words ("two islands"), a new name made of known
 words, or a name at the start of a sentence. So somebody else than the writer has to read every new hook.
 
-**When a closed place is due:** from its date on, the check `closed_places_due` warns and names it. Find out whether it is open and
-set `suggest` to `yes` or to `no`, or write a later date. It never comes back by itself.
+**When a closed place is due:** from its date on, the check `closed_places_due` warns and names it. Find out whether it is open.
+It never comes back by itself.
+
+- Open: set `suggest` to `yes` and empty `look_again`.
+- Closed for good: set `suggest` to `no` and empty `look_again`. If the line has a hook, empty `hook` and `based_on` too, and write the
+  reason into `no_hook_because`. Then add the place to `never`.
+- Neither: write a later date.
 
 **License:** the hooks and the passages in the file are taken from Wikipedia articles, partly changed, and are available under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The authors are in the history of each article.
@@ -1153,10 +1158,12 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   than 25% and ends the run. The same holds for releases.
 - **No history sentence is published.** In two samples of 20 picks 12 and 14 were good, and 16 are needed (ADR 0007). The
   written hooks took their place (ADR 0011).
-- **A third of the suggested places have no main hook** (370 of 1,062), because their summary gives no reason to go. They are
+- **Two in five suggested places have no main hook** (658 of 1,584 in the rehearsal of 2026-12-26), because their summary gives no reason to go. They are
   the lesser-known places: one in four random suggestions, and 2 of 8 places nearby.
 - **A closed venue can still be suggested** if its Wikipedia article has not noticed. The rules know only what the texts say.
-- **A place nobody has read is not suggested.** On 2026-12-26 these are 1,169 places that have a summary but no picture.
+- **A place nobody has read is not suggested,** unless it has a music moment. After an `ingest`, the check `written_hooks` counts the new ones.
+- **Some positions are wrong.** They come from Wikidata. A place that moved can still have its old position, and the Suquamish Museum is 3 km
+  from the building that OpenStreetMap shows.
 - **A closing date is known only where MusicBrainz has one** (`curated.venue_end`). Such a place is not suggested and has no
   main hook, but its music moments remain. The API does not show the date, because it was wrong for 2 of the 7 places
   that have one: KEXP and the Hall of Justice studio are in use. The summaries of the other 5 say "was".

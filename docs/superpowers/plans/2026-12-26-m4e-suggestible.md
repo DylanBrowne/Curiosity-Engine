@@ -52,8 +52,8 @@ tests, `no-hooks.tsv`, `some-hooks.tsv`, `written-hooks.tsv` (column `look_again
 ### Task 3: Rehearsal, review, documents
 
 - [x] **Step 1:** rehearsal on a copy of the live database: numbers, every page, random answers, `nearby`.
-- [ ] **Step 2:** final review by a fresh reviewer, fixes with a failing test first.
-- [ ] **Step 3:** README, ADR 0012, commit.
+- [x] **Step 2:** final review by a fresh reviewer, fixes with a failing test first.
+- [x] **Step 3:** README, ADR 0012, commit.
 
 ### Task 4: Dylan
 

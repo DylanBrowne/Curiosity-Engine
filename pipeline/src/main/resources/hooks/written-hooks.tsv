@@ -43,7 +43,7 @@ Q360141	Whidbey Island	1390528177			the text gives size, location and population
 Q384969	Hunts Point	1392224228			a small residential town, the text only gives its neighbors and population	unknown		claude-opus-5-6
 Q386819	5th Avenue Theatre	1391604091	Musicals such as Hairspray and Aladdin were tried out in this 1926 theater before they made it to Broadway.	since it opened in 1926 [...] has established a tradition of being a "testing ground" for new musicals before they make their debut on Broadway, launching hits such as Jekyll & Hyde, Hairspray, Aladdin, and The Wedding Singer		yes		claude-opus-5-6
 Q388376	Burke Museum of Natural History and Culture	1378467774	This museum goes back to a high school naturalist club from 1879, and today it has the world's largest collection of spread bird wings.	the museum traces its origins to a high school naturalist club formed in 1879. The museum is the oldest in Washington state and boasts a collection of more than 16 million artifacts, including the world's largest collection of spread bird wings.		yes		claude-opus-5-6
-Q392599	Everett	1391240444			the text tells the history and economy of a large city, nothing particular to go and see	yes		claude-opus-5-6
+Q392599	Everett	1391240444			the text tells the history and economy of a large city, not what a visitor finds there	yes		claude-opus-5-6
 Q432291	Browns Point Light	1391611994			the text only says where the lighthouse stands	yes		claude-opus-5-6
 Q465535	American Legion Memorial Park	1362480235	The viewpoint in this park above Port Gardner is called Hibulb Lookout, in honor of a Snohomish village that once stood nearby.	on the north side of Everett, overlooking Port Gardner [...] The park's northwestern scenic viewpoint was renamed Hibulb Lookout in 2014, in honor of a former Snohomish village sited nearby.		yes		claude-opus-5-6
 Q484159	Kitsap County	1391712668			the text describes a whole county, not one place to go to	no		claude-opus-5-6
@@ -415,7 +415,7 @@ Q3475221	Preston	1373517415	Swim or fly-fish in the Raging River at this histori
 Q3475328	Tahuya	1379490264			the text does not say what the recreational areas are	yes		claude-opus-5-6
 Q3475404	Kangley	1377804243			mines and store are gone, the few old houses left are homes	unknown		claude-opus-5-6
 Q3475424	Hansville	1381392967			the text only says where the community is and how many people live there	unknown		claude-opus-5-6
-Q3475430	Indian Island	1379974554			the text only tells of the naval base, which is closed to the public	unknown		claude-opus-5-6
+Q3475430	Indian Island	1379974554			an active naval base covers the whole island, off limits to the public	no		claude-opus-5-6
 Q3476295	Burton	1377131094			a residential area, the text names nothing that is left from its early years	unknown		claude-opus-5-6
 Q3492331	Billy Frank Jr. Nisqually National Wildlife Refuge	1347772840			the text only says who runs the refuge and where it is	yes		claude-opus-5-6
 Q3494654	Kenmore Air Harbor	1366692587			an airport for seaplanes, people pass through it on the way elsewhere and the text names nothing else to do	yes		claude-opus-5-6
@@ -724,7 +724,7 @@ Q5353873	Eld Inlet	1379921936			the text only says where the inlet is	yes		claud
 Q5354015	Eldon	1389815017			the text only says where the community is	unknown		claude-opus-5-6
 Q5364382	Elks Building	1391719773			the text only says which lodge the building was built for and when	unknown		claude-opus-5-6
 Q5364412	Elks Temple	1391719872	You can eat and stay the night in this Beaux Arts building from 1916, put up for the Fraternal Order of Elks and now a hotel with a restaurant.	is a historic Beaux Arts fraternal building built in 1916 for the Fraternal Order of Elks, now housing the McMenamins Elks Temple hotel, restaurant and event space.		yes		claude-opus-5-6
-Q5365619	Elliott Bay Marina	1364683265			a private marina, and the text says nothing about visitors who come without a boat	yes		claude-opus-5-6
+Q5365619	Elliott Bay Marina	1364683265			a large marina, the text says nothing about visitors who come without a boat	yes		claude-opus-5-6
 Q5370423	Emerald City Comic Con	1383675489	This annual comic book convention has grown so much that it uses the entire Seattle Convention Center.	is an annual comic book convention taking place in Seattle, Washington. [...] The show expanded to a three-day event in 2011 and began using the entire convention center for the first time in 2013.		yes		claude-opus-5-6
 Q5370430	Emerald Downs	1382315003	Thoroughbreds race here in Auburn, at a track named after Seattle, the Emerald City.	Emerald Downs is a Thoroughbred racetrack in Auburn, Washington, located a half mile east of Highway 167. It is named after Seattle, the Emerald City.		yes		claude-opus-5-6
 Q5370985	Emery Farmstead	1391658166			a historic farm, no sign in the text that visitors are welcome	no		claude-opus-5-6
@@ -800,7 +800,7 @@ Q5473618	Foster/White Gallery	1382532386			the text only tells its first name an
 Q5473644	Foster Business Library	1357186150	There is a garden on top of this university library, and an 80-foot skylight above its two floors.	The 21,500 square-foot facility, which opened in 1997, is located under a garden, beneath an 80-foot-long (24 m) skylight, on two floors		yes		claude-opus-5-6
 Q5473722	Foster Island	1392569120	A walking trail over bridges and boardwalks links this island in Union Bay, and Marsh Island next to it, with mainland Seattle.	Foster Island is an island in Seattle, Washington, situated on Union Bay. [...] There is a walking trail connecting Foster Island and the adjacent Marsh Island to mainland Seattle via a set of bridges and boardwalks.		yes		claude-opus-5-6
 Q5473751	University of Washington Michael G. Foster School of Business	1384319455			a business school, the text only has its history and enrollment	unknown		claude-opus-5-6
-Q5474220	Foulweather Bluff	1362732934			privately owned land, the text only says where the cliff is	yes		claude-opus-5-6
+Q5474220	Foulweather Bluff	1362732934			the text only says where the cliff and its protected area are, not what a visitor finds there	yes		claude-opus-5-6
 Q5476220	Fourth and Blanchard Building	1384335230			an office tower, the text gives a nickname and an artwork that it does not explain	yes		claude-opus-5-6
 Q5477631	Fragaria	1389943981			the text only explains the name, from strawberries once grown there	unknown		claude-opus-5-6
 Q5498971	Frederick W. Winters House	1391731580			the text says that the house was closed in 2016 and does not say that it opened again	closed for now	2027-06-30	claude-opus-5-6
@@ -920,7 +920,7 @@ Q6046866	Interlaken Park	1337231436	A heavily wooded ravine separates Capitol Hi
 Q6049633	Olalla	1377332398			the text tells of a busy old port but not what is left of it	unknown		claude-opus-5-6
 Q6050198	International District/Chinatown	1392946729			a light rail station	unknown		claude-opus-5-6
 Q6082949	IslandWood	1312200733			the text speaks of programs and event rentals, not of what one sees there	yes		claude-opus-5-6
-Q6083603	Potlatch	1377100759			the text only says where the community is	yes		claude-opus-5-6
+Q6083603	Potlatch	1377100759			the text only says where the community is, and the state park there is a place of its own	unknown		claude-opus-5-6
 Q6084016	Prairie Heights	1377102535			the text only gives the population	unknown		claude-opus-5-6
 Q6088099	Issaquah Creek	1367743944	Every October people gather along this creek to watch the salmon swim upstream.	Every October people gather on its shores [...] to watch the salmon traveling upstream.		yes		claude-opus-5-6
 Q6088103	Issaquah Depot	1391746812	Trains first stopped at this 1889 depot when Issaquah was still called Gilman, and today it is a museum.	It was built in 1889 as a passenger station and freight warehouse for the Seattle, Lake Shore and Eastern Railway (SLS&E), serving what was then known as Gilman, Washington (and as Squak Valley until 1888). The town was renamed Issaquah around the turn of the century. [...] the depot now operates as a museum		yes		claude-opus-5-6
@@ -1294,7 +1294,7 @@ Q7271959	Quil Ceda Village	1392322435			a casino, big box stores and an outlet m
 Q7271966	Quilcene Historical Museum	1390603346	A fiber festival is one of the year's big events at this museum, which also cares for the ten acres of Worthington Park.	caring for the landscape on all ten acres of Worthington Park [...] The Quilcene Historical Museum's major events during the year include Opening Day Weekend, school tours and special tours throughout the school year, and Quilcene Fiber Festival.		yes		claude-opus-5-6
 Q7272056	Quimper Peninsula	1382505743	Because of the strong currents in Admiralty Inlet, Native Americans often carried their canoes across this peninsula, over a prairie they called Kah Tai.	Because of strong tidal currents in Admiralty Inlet, Native Americans traveling between the Strait of Juan de Fuca and Puget Sound would often portage their canoes across the Quimper Peninsula by way of a prairie they called Kah Tai		yes		claude-opus-5-6
 Q7273149	1600 Seventh Avenue	1357863459			an office tower, the text gives only its height and former names	unknown		claude-opus-5-6
-Q7283086	Raging River	1381333274			mostly private land, nothing to go for in the text	yes		claude-opus-5-6
+Q7283086	Raging River	1381333274			the text does not say what there is to see or do along the river	yes		claude-opus-5-6
 Q7284900	Judkins Park	1371196918			a light rail station, the text only gives its location and opening date	unknown		claude-opus-5-6
 Q7284901	Rainier Beach	1382547520			a mostly residential neighborhood, the text only gives its borders	unknown		claude-opus-5-6
 Q7284903	Rainier Beach	1383801091			a light rail station, the text mentions six art installations but does not say what they are	yes		claude-opus-5-6
@@ -2451,7 +2451,7 @@ Q113372092	White Swan Public House	1379440045			the text only says what kind of 
 Q113372098	The Pink Door	1363670335			the text only says that it is a restaurant	yes		claude-opus-5-6
 Q113372125	Mee Sum Pastry	1363600849			the text names only the kind of food and two locations	yes		claude-opus-5-6
 Q113372149	Mecca Cafe	1363600840			the text only says that it is a restaurant	yes		claude-opus-5-6
-Q113395954	Ristorante Machiavelli	1379427278	The menu of this Italian restaurant has changed little in three decades, and its gnocchi, veal and lasagna have won it particular recognition.	Ristorante Machiavelli's menu has pizzas, pastas, and other traditional cuisine that has changed little in three decades. [...] has been recognized for its gnocchi, veal, and lasagna, in particular		yes		claude-opus-5-6
+Q113395954	Ristorante Machiavelli	1379427278			it moved to Edmonds, and our position is still the closed restaurant on Capitol Hill	unknown		claude-opus-5-6
 Q113427904	Adjacent, Against, Upon	1351447613	Match the title to what you see: three enormous granite slabs resting on or near three concrete plinths.	Adjacent, Against, Upon is a 1976 sculpture by Michael Heizer [...] The piece is made up of three enormous natural granite slabs resting on or near three concrete plinths.		yes		claude-opus-5-6
 Q113484901	AIDS Memorial Pathway	1392120750	One work on this memorial path, “andimgonnamisseverybody”, honors the bars and clubs where Seattle's gay community sought refuge.	The memorial features Christopher Paul Jordan's andimgonnamisseverybody, described as "an homage to the bars and clubs in which Seattle’s gay community sought refuge"		yes		claude-opus-5-6
 Q113961940	House of Awakened Culture	1306482257	The Suquamish built this community house in 2008 as the spiritual successor to Old Man House, burned in 1870 in an attempt to disperse the tribe.	Built by the Suquamish tribe in 2008, it acts as a spiritual successor to the historic Old Man House, which was burnt by the local Indian agent in 1870 in an attempt to disperse the tribe.		yes		claude-opus-5-6
@@ -2572,7 +2572,7 @@ Q115815499	Beast and Cleaver	1363587983			the text only says what kind of place 
 Q115815878	Zeitgeist Coffee	1363673885			the text only says that it is a coffeehouse from 1997	yes		claude-opus-5-6
 Q115816548	Juanita Beach Park	1389105376	Private beach resorts stood here until the public bought them in 1956, and now anyone can walk out on the pier of this Lake Washington park.	Juanita Beach Park is a 22-acre (8.9 ha) waterfront park located on the northeast shore of Lake Washington [...] It was historically the home of several popular private beach resorts before their purchase by the public in 1956. [...] features a number of amenities, including a pier		yes		claude-opus-5-6
 Q115817739	Gracia	1363595269			the text only says what kind of restaurant it is	yes		claude-opus-5-6
-Q115818823	Frelard Tamales	1363594542			the text only says that it is a Mexican restaurant	yes		claude-opus-5-6
+Q115818823	Frelard Tamales	1363594542			it moved to Fremont, and our position is still the old address	unknown		claude-opus-5-6
 Q115871159	Pike Street Hill Climb	1372894647	The Seattle Times called these steps from the waterfront up to Pike Place Market a “glute-burning short cut,” but there are escalators too.	is a pathway consisting of steps and escalators/elevators that connect Seattle's Alaskan Way and Central Waterfront along Elliott Bay to Pike Place Market in the U.S. state of Washington. The climb has been described by The Seattle Times as a "glute-burning short cut".		yes		claude-opus-5-6
 Q115899048	Bon Marche Department Store	1391979296			the text only gives the names of the building and that it is listed	unknown		claude-opus-5-6
 Q115901908	Kobe Bell	1368540109	“May this bell ring forever” says the dedication on this bronze bell, a gift from the people of Kobe, Japan, to Seattle.	The bell was presented as a gift to the people of Seattle by the people of Kobe, Japan [...] It is made of ornamented bronze and housed inside a wooden shōrō. It contains a dedication written in both Japanese and English: [...] May this bell ring forever signifying friendship between the nations of the United States and Japan.		yes		claude-opus-5-6
@@ -2654,7 +2654,7 @@ Q120465906	Cranberry Lake	1300735005			a lake stocked with trout, as many are	ye
 Q120488014	Marjorie	1379421938			the text only tells that it closed, moved and opened again, not what it serves	yes		claude-opus-5-6
 Q120738894	Washington State Department of Licensing	1387698293			a state agency, not a place to go to	no		claude-opus-5-6
 Q120969065	Serafina	1363667007			the text names only the kind of food	yes		claude-opus-5-6
-Q121047310	Paju	1379438931			the text only says what kind of restaurant it is	yes		claude-opus-5-6
+Q121047310	Paju	1379438931			it moved to Westlake Avenue, and our position is still the old address	unknown		claude-opus-5-6
 Q121047361	Off Alley	1363663227			the text only says that it is a restaurant	yes		claude-opus-5-6
 Q121461248	St. Anthony Hospital	1355585614			a hospital, not a place to visit	no		claude-opus-5-6
 Q121536444	Soul Pole	1282018038			the text only says that it is a totem pole and where it stands	yes		claude-opus-5-6
@@ -2708,7 +2708,7 @@ Q124296473	Lil Red Takeout and Catering	1363599454			the text only names the kin
 Q124321746	Jackalope	1363597115			the text only names the kind of food and the owners	yes		claude-opus-5-6
 Q124352890	Trout Lake	1381499792			the text only says where the lake is	unknown		claude-opus-5-6
 Q124352943	Echo Lake	1381499812			the text only says where the lake is and that a park touches it	yes		claude-opus-5-6
-Q124420133	8oz Burger & Co	1374796664			the text only says that it is a burger restaurant	yes		claude-opus-5-6
+Q124420133	8oz Burger & Co	1374796664			both of its restaurants closed in 2024	no		claude-opus-5-6
 Q124434581	Lake Morton	1366232972			the text only says where the lake is	yes		claude-opus-5-6
 Q124434797	Pipe Lake–Lake Lucerne	1366609689			private property all around both lakes	no		claude-opus-5-6
 Q124448842	Spring Lake	1381120227			the text only says where the lake is and that one can fish there	yes		claude-opus-5-6
@@ -2729,7 +2729,7 @@ Q125385718	Greenlake Bar and Grill	1363595406			the text only names the kind of 
 Q125454761	Mt. Bagel	1363601677			the text only tells when the shop opened and moved	yes		claude-opus-5-6
 Q125461840	Pike Motorworks	1364616778			a mixed-use development, the text only mentions a historic storefront	unknown		claude-opus-5-6
 Q125505114	Sweet Alchemy	1379427477	Dairy from local farms is pasteurized daily for the ice cream here, and the cones, cookies and toppings are made in-house.	makes cakes, cones, cookies, and toppings in-house. The business pasteurizes its dairy from local farms daily.		yes		claude-opus-5-6
-Q125523234	Georgia's Greek Restaurant & Deli	1363594922			a visit by a television show would fit many restaurants	yes		claude-opus-5-6
+Q125523234	Georgia's Greek Restaurant & Deli	1363594922			a fire damaged it in 2021, and nothing we found shows that it is open today	unknown		claude-opus-5-6
 Q125526313	Westman's Bagel & Coffee	1379427674	Two things get singled out for praise here: the New York–style bagels and the bacon, egg, and cheese sandwich.	Westman's serves New York–style bagels as well as bialy, pastries, and sandwiches. The business has garnered a positive reception,  specifically for its bagels and bacon, egg, and cheese sandwich.		yes		claude-opus-5-6
 Q125536011	Wood Shop BBQ	1363673412			having been on television is no reason of its own	yes		claude-opus-5-6
 Q125536013	Sisters and Brothers Bar	1363667484			being on a television show would fit many restaurants	yes		claude-opus-5-6
@@ -2747,7 +2747,7 @@ Q125867381	Mad Pizza	1363600159			a small chain of pizzerias, the text says noth
 Q125870730	Donut Factory	1363592794			the list of pastries would fit many doughnut shops	yes		claude-opus-5-6
 Q125905642	Drip Tea	1391162428	Try the Bearyaki here: a bear-shaped waffle with soft-serve ice cream.	signature Bearyaki, a bear-shaped taiyaki (waffle) with soft-serve ice cream		yes		claude-opus-5-6
 Q126083269	Sea Wolf	1363666879	Two brothers founded this Fremont bakery, where one of the croissants comes with zucchini, sunflower seed pesto and pecorino.	a bakery in Seattle's Fremont neighborhood [...] the brothers founded the business in 2014. [...] One savory croissant has zucchini, sunflower seed pesto, and pecorino.		yes		claude-opus-5-6
-Q126121766	Koko's	1363598192			the text only lists common dishes	yes		claude-opus-5-6
+Q126121766	Koko's	1363598192			our position is its former restaurant in Olympia, which has another name now	unknown		claude-opus-5-6
 Q126203701	Sushi Kashiba	1363668563	Shiro Kashiba founded Seattle's first sushi counter, and later this restaurant at Pike Place Market.	Sushi Kashiba is a Japanese restaurant at Pike Place Market in Seattle, in the U.S. state of Washington. It was established by Shiro Kashiba, who previously founded the city's first sushi counter.		yes		claude-opus-5-6
 Q126203922	Fulcrum Coffee	1363594669			the text only says that it roasts and sells coffee	yes		claude-opus-5-6
 Q126350803	La Josie's	1363598645			the text names the kind of food and a sibling restaurant, but no dish	yes		claude-opus-5-6
@@ -2759,7 +2759,7 @@ Q126893430	2120 (restaurant)	1363585574			the text only says that it is an Ameri
 Q127260180	Feed Co. Burgers	1363594038			locations, dates and a television mention, nothing about the food	yes		claude-opus-5-6
 Q127417995	Quinn's Pub	1390838497			the text names only the kind of restaurant and its owners	yes		claude-opus-5-6
 Q127429206	Tavern Law	1363669160	One bar leads to another here: the way into Needle & Thread goes through this speakeasy-themed place on Capitol Hill.	Tavern Law is a bar on Seattle's Capitol Hill, in the U.S. state of Washington. Brian McCracken and Dana Tough opened the speakeasy-themed establishment in 2009. A sibling bar Needle & Thread is accessed via Tavern Law.		yes		claude-opus-5-6
-Q127665950	Elm Coffee Roasters	1363593496			the text only says that it is a coffee shop in Pioneer Square	yes		claude-opus-5-6
+Q127665950	Elm Coffee Roasters	1363593496			its coffee shop closed, and another one is there now	no		claude-opus-5-6
 Q127667478	World Pizza	1373644400			the text only says that it is a vegetarian pizzeria and when it moved	yes		claude-opus-5-6
 Q127669896	Hot Mama's Pizza	1363596537			the text names only the owners and that it is a pizzeria	yes		claude-opus-5-6
 Q127855230	Café Hagen	1363589651	Scandinavian baking comes with house coffee here, from a roaster that has competed in the United States Barista Championship.	Café Hagen is a small chain of Scandinavian bakeries and coffee shops in Seattle [...] Café Hagen has an associated coffee brand known as Hagen Coffee Roasters, which has competed in the United States Barista Championship		yes		claude-opus-5-6
@@ -2818,7 +2818,7 @@ Q135550464	Yummy House Bakery	1379421970			the text only says what kind of baker
 Q135654765	Blanche Lavizzo Park	1362483201	Walk from South Jackson Street to East Yesler Way through this narrow park, named after Washington's first African-American female pediatrician.	the park was later named after the first African-American female pediatrician in Washington. The narrow park connects South Jackson Street and East Yesler Way.		yes		claude-opus-5-6
 Q135656400	Eagle Harbor Book Co.	1344720931			the text only says what kind of shop it is	yes		claude-opus-5-6
 Q135726352	Olympia Arts & Heritage Alliance Museum	1313837719			the text only gives size, opening days and that the exhibits change	yes		claude-opus-5-6
-Q135818667	Port of Olympia	1379389224			a working cargo port and its authority, nothing to go for in the text	yes		claude-opus-5-6
+Q135818667	Port of Olympia	1379389224			a working port, the text does not say what there is to watch	yes		claude-opus-5-6
 Q135916041	Cinnamon Works	1363590803			the text only says where the bakery is and since when	yes		claude-opus-5-6
 Q135921124	Northeast Queen Anne Greenbelt	1362616952			the text only names its neighbors and clean-ups	yes		claude-opus-5-6
 Q135960576	Broadway Hill Park	1362529157			the text tells of the land purchase and of safety problems, but of nothing to see or do in the park	yes		claude-opus-5-6

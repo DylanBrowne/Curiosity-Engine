@@ -65,7 +65,7 @@ Ask in this order:
 |---|---|
 | `yes` | There is a way, or there likely is one. Tours, reservations, tickets and guests count, and so do ruins on public land |
 | `unknown` | Nothing we know makes the place interesting, or nothing speaks for a way in. Somebody would have to find out |
-| `closed for now` | It is shut and likely to open again: a renovation, damage, a new operator. With a date to look again |
+| `closed for now` | It is shut and likely to open again: a renovation, damage, a new operator. Or it is not open yet, but will be. With a date to look again |
 | `no` | There is surely no way, or it is no place to go to |
 
 Made clear by Dylan:
@@ -88,7 +88,9 @@ Claude's readings of that:
 - **A concert or a recording of the past counts only where one can still go in and hear or see something,** as in a music venue or a
   hall. At a hotel or an office it does not.
 - **A campus is `yes`** if the text names something a visitor can see there. Offices, apartments, stations, malls, plain towns and
-  neighborhoods are `unknown`, unless the text names something particular to see or do.
+  neighborhoods are `unknown`, unless the text names something particular to see or do. A town that people visit for its old center or its
+  waterfront is `yes` even if its text is thin, such as Coupeville. A community whose only draw is a park with a line of its own is `unknown`.
+- **A place that moved while our position is the old address is `unknown`.** We would send people to the wrong door.
 - **A road or trail that closes every winter is open.** A place is `closed for now` only while it is shut in its usual season.
 - **`no` is also for what is no place to go to:** agencies, tribes, areas on a map, events that are over, hospitals, freeways, services for
   people in need, clubs for members, casinos, and shops for cannabis or sex. A display outside for everybody still counts, such as the
