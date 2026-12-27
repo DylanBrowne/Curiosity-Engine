@@ -93,9 +93,9 @@ A value other than `yes` or `no`, and a hook with `no`, stop the program and nam
 
 **Files:** Create `docs/adr/0012-nearby-and-little-known-places.md`; notes in ADR 0009 and 0011 and in the spec; the rule in `docs/m4/hook-rule.md`.
 
-- [ ] **Step 1:** ADR 0012, status "Proposed": the decisions above with their options, and what each costs.
-- [ ] **Step 2:** `hook-rule.md` gets a section "Places without a hook: which stay?": the legal question, both "in doubt" rules, and examples of each kind.
-- [ ] **Step 3: Commit** `docs(m4): ADR for nearby and little-known places`.
+- [x] **Step 1:** ADR 0012, status "Proposed": the decisions above with their options, and what each costs.
+- [x] **Step 2:** `hook-rule.md` gets a section "Places without a hook: which stay?": the legal question, both "in doubt" rules, and examples of each kind.
+- [x] **Step 3: Commit** `docs(m4): ADR for nearby and little-known places`.
 
 ### Task 2: The pipeline knows which places are little known
 
@@ -110,9 +110,9 @@ A value other than `yes` or `no`, and a hook with `no`, stop the program and nam
 - `curated.suggestion_exception` holds every place that `SCHOOL`, `GONE`, `CLOSED`, `EXCEPTION` drops (*changed while building:* not `NO_DESTINATION`, see "My calls"). The API's trails already avoid that table, so they need no change.
 - `written_hooks` still names up to 10 places nobody has read; the list now comes from `NOT_READ`.
 
-- [ ] **Step 1: Failing tests:** each mistake in the new column; `aPhotoIsNotNeeded`, `aPlaceNobodyHasReadIsNotSuggested`, `aPlaceThatIsNoDestinationIsNotSuggested`, `aMusicMomentNeedsNoLine`, `schoolsAndGonePlacesBlockTrails`, `unreadPlacesCountForTheDropGuard`.
-- [ ] **Step 2: Implement** until they pass.
-- [ ] **Step 3: All tests,** then commit `feat(m4): the pipeline knows which places are little known`.
+- [x] **Step 1: Failing tests:** each mistake in the new column; `aPhotoIsNotNeeded`, `aPlaceNobodyHasReadIsNotSuggested`, `aPlaceThatIsNoDestinationIsNotSuggested`, `aMusicMomentNeedsNoLine`, `schoolsAndGonePlacesBlockTrails`, `unreadPlacesCountForTheDropGuard`.
+- [x] **Step 2: Implement** until they pass.
+- [x] **Step 3: All tests,** then commit `feat(m4): the pipeline knows which places are little known`.
 
 ### Task 3: The new nearby list
 
@@ -129,9 +129,9 @@ A value other than `yes` or `no`, and a hook with `no`, stop the program and nam
 - `ContentRepository.hooks(Collection<String> qids)` returns `Map<String, Hook>`, one query for all.
 - The page is sent with `Cache-Control: no-store`, like the random answer, because it differs each time.
 
-- [ ] **Step 1: Failing tests:** `sixWithAHookAndTwoWithout`, `oneOfEachKilometerFirst`, `differsBetweenRequests`, `isShownClosestFirst`, `nothingWithinFiveKilometersIsAnEmptyList`, `oneGroupFillsInForTheOther`, `aPlaceThatIsNotSuggestedIsNoNeighborButHasSome`, `aTopicHasNone`, `neighborsCarryTheirHookWithItsSource`, `takesTheSameNumberOfQueriesHoweverManyNeighbors`.
-- [ ] **Step 2: Implement** until they pass.
-- [ ] **Step 3: All tests,** then commit `feat(m4): nearby shows places worth going to, up to 5 km`.
+- [x] **Step 1: Failing tests:** `sixWithAHookAndTwoWithout`, `oneOfEachKilometerFirst`, `differsBetweenRequests`, `isShownClosestFirst`, `nothingWithinFiveKilometersIsAnEmptyList`, `oneGroupFillsInForTheOther`, `aPlaceThatIsNotSuggestedIsNoNeighborButHasSome`, `aTopicHasNone`, `neighborsCarryTheirHookWithItsSource`, `takesTheSameNumberOfQueriesHoweverManyNeighbors`.
+- [x] **Step 2: Implement** until they pass.
+- [x] **Step 3: All tests,** then commit `feat(m4): nearby shows places worth going to, up to 5 km`.
 
 ### Task 4: Random suggestions give little-known places a share
 
@@ -139,24 +139,24 @@ A value other than `yes` or `no`, and a hook with `no`, stop the program and nam
 
 **Interfaces:** `SuggestionRepository.random(Range range, boolean littleKnown)`; `PICK_ONE = " order by (has_hook <> :littleKnown) desc, random() limit 1"`. `SuggestionService` draws `littleKnown` with the share.
 
-- [ ] **Step 1: Failing tests:** `theWantedGroupComesFirst`, `withoutTheWantedGroupTheOtherAnswers`, `aboutTheSetShareIsLittleKnown` (bounds wide enough to fail by chance less than once in a million runs).
-- [ ] **Step 2: Implement** until they pass.
-- [ ] **Step 3: All tests,** then commit `feat(m4): a share of the random suggestions is little known`.
+- [x] **Step 1: Failing tests:** `theWantedGroupComesFirst`, `withoutTheWantedGroupTheOtherAnswers`, `aboutTheSetShareIsLittleKnown` (bounds wide enough to fail by chance less than once in a million runs).
+- [x] **Step 2: Implement** until they pass.
+- [x] **Step 3: All tests,** then commit `feat(m4): a share of the random suggestions is little known`.
 
 ### Task 5: Reading
 
-- [ ] **Step 1: Sort the 1,002 places without a hook** into `yes` and `no` by the rule of Task 1, each with its text. A second reader checks every one. About 4 and 4 subagents.
-- [ ] **Step 2, later: the 1,169 places without a photo:** hook or reason, and `yes` or `no`. About 12 and 12 subagents, one batch as a trial first.
-- [ ] **Step 3: Build the file.** The program's own checks accept every line.
-- [ ] **Step 4: Rehearsal** on a copy of the live database: `build-graph`, the number of suggestions, every page, 450 random answers, the `nearby` lists of all suggested places (no school, nothing off limits, how many are empty). If the number of suggestions falls by more than 20%, Dylan hears of it before the run.
-- [ ] **Step 5: Commit** `feat(m4): which places without a hook are worth a visit`.
-- [ ] **Step 6: Final review** of the whole branch by a fresh reviewer; fixes with a failing test first.
+- [x] **Step 1: Sort the 1,002 places without a hook** into `yes` and `no` by the rule of Task 1, each with its text. A second reader checks every one. About 4 and 4 subagents.
+- [ ] **Step 2, later: the 1,169 places without a photo:** hook or reason, and `yes` or `no`. About 12 and 12 subagents, one batch as a trial first. Put off by Dylan on 2026-12-26 until Dylan asks for it. It uses Dylan's definition in ADR 0012, and so do the places already read.
+- [x] **Step 3: Build the file.** The program's own checks accept every line.
+- [x] **Step 4: Rehearsal** on a copy of the live database: `build-graph`, the number of suggestions, every page, 450 random answers, the `nearby` lists of all suggested places (no school, nothing off limits, how many are empty). If the number of suggestions falls by more than 20%, Dylan hears of it before the run.
+- [x] **Step 5: Commit** `feat(m4): which places without a hook are worth a visit`.
+- [x] **Step 6: Final review** of the whole branch by a fresh reviewer; fixes with a failing test first.
 
 ### Task 6: Dylan's check and the live run
 
-- [ ] **Step 1: Dylan reads 10 random little-known places:** may one surely go there, and is it a fair surprise? More than 2 bad: nothing is published.
-- [ ] **Step 2: Dylan runs `build-graph` and starts the API,** and tries about ten places again. Claude checks both.
-- [ ] **Step 3: Numbers** into the README and ADR 0012, the pull request text, and the push after a yes.
+- [x] **Step 1: Dylan reads 10 random little-known places:** may one surely go there, and is it a fair surprise? More than 2 bad: nothing is published.
+- [x] **Step 2: Dylan runs `build-graph` and starts the API,** and tries about ten places again. Claude checks both.
+- [ ] **Step 3: Numbers** into the README and ADR 0012 (done), the pull request text (done), and the push after a yes (open).
 
 After the merge: the pull request that removes `pick-stories`. Then M4 is finished.
 

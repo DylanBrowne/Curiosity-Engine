@@ -14,6 +14,25 @@ from the first. Each of the two kinds takes its own turns, so the 2 lesser-known
 any. One in four random suggestions is a lesser-known place. Whether a place may be suggested takes a reader's yes: you can, or
 likely can, legally go there or see it. Where music happened, the music moment is enough.
 
+## What "may be suggested" means
+
+Dylan's definition, 2026-12-26, after the first live run:
+
+> A place is suggestible when there is a reasonable, lawful way for an ordinary person to experience the thing that makes the
+> place interesting.
+
+- **It is about legitimate public access,** not about popularity, how well a place is documented, or how attractive it seems.
+- **Standing outside a building is not always enough.** It does not necessarily let anybody experience the building's history.
+- **Closed for now is not closed for good.** A restaurant under renovation is not the same as one that closed five years ago.
+
+**The file does not follow this definition everywhere yet.** Its places were sorted by an earlier, wider question: can you legally go
+there or see it? The next sorting uses the definition, for the places already read and for the 1,169 without a photo. Known gaps:
+
+- Some buildings are suggested for a story that cannot be experienced from the street.
+- About 390 of the 633 places left out are out at least partly because their text names nothing to see. That means "unknown", not "no".
+- The file only knows `yes` and `no`. "Unknown" and "closed for now", with a date to look again, are still to be built. The Egyptian
+  Theater in Seattle shows why: it is on the list `never` as closed, and its article says that it was to open again in December 2026.
+
 ## Context
 
 - `nearby` listed the 8 closest places as they are on the map. Of the entries on pages with a hook, 17% had a hook and 41% were
@@ -58,11 +77,19 @@ likely can, legally go there or see it. Where music happened, the music moment i
   library system links its libraries. It is never the end of a trail.
 - **A photo is not needed.** A place is not worse because nobody has photographed it.
 - **`connected` stays complete.** It states facts, such as who built a school. It is not a suggestion.
-- **The mix is one setting,** `curiosity.api.little-known-share`, for `nearby` and for random suggestions.
+- **The mix is one setting,** `curiosity.api.little-known-share`, for `nearby` and for random suggestions. It can be changed at the start
+  of the program, without a change to the code.
+- **25% is a starting value, not a rule of the product** (Dylan). The goal is that lesser-known places get meaningful exposure. A fixed
+  share does not promise that: among 370 of them, one comes up 62% as often in the random suggestions as a place with a hook. Among 800
+  it would be 29%.
 
 ## Consequences
 
-- **A page differs at each request,** so it is sent with `Cache-Control: no-store`.
+- **A page differs at each request,** so it is sent with `Cache-Control: no-store`. What follows from that:
+  - The address of a place stays the same and can be shared, but a list cannot. A saved or shared list has to store its places.
+  - The API does not remember what it has shown, so places can come again. The interface (M5) should remember, and keep its list when
+    somebody goes back.
+  - Programs can ask for new lists without end. A limit on requests has to come before the app is hosted (ADR 0008).
 - **A new region shows nothing until somebody has read its places,** except those with a music moment. The build names the
   places nobody has read yet. It does not name those with a music hook: nothing is missing on their page.
 - **Distances are straight lines.** A place across the water can look close.
