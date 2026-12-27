@@ -1,6 +1,6 @@
 # Hooks from full Wikipedia articles: Design
 
-- Status: **Draft, waiting for Dylan's approval.** Dylan decided the goal and chose approach A on 2026-12-27.
+- Status: **Approved by Dylan, 2026-12-27.** They decided the goal and chose approach A the same day.
 - Date: 2026-12-27
 - Bound by: ADR 0003 (raw first, revision check, drop guard), ADR 0010 (what the API may read), ADR 0011 (written hooks, and every
   build checks them), ADR 0012 (Dylan's definition of a place that may be suggested)
