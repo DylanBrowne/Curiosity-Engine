@@ -1129,6 +1129,12 @@ refetch, delete that title's latest row in `raw.wikipedia_page`, or in `raw.wiki
   next, its old moments show again until MusicBrainz answers.
 - **A small region has no room for a skipped venue.** With three or fewer venues, one skipped venue is more
   than 25% and ends the run. The same holds for releases.
+- **A small region has no room for an unusable article either.** If `enrich` needs four or fewer full articles, one unusable article is more
+  than 20% and stops every run, because this check compares with what is needed. `--accept-drop` lets one run through at a time.
+- **A full article that Wikipedia never delivers stops every `enrich`.** Only 429, 503 and network errors are
+  tried again, up to 3 times in all. If the run fails with a server error, start `enrich` again: it goes on where it stopped. If it
+  stops at the same title twice, that place blocks the run. Then answer `no` for it in `written-hooks.tsv` until Wikipedia delivers
+  the article again.
 - **Two in five suggested places have no main hook** (658 of 1,584), because what was read about them gives no reason to go. They are
   the lesser-known places: one in four random suggestions, and 2 of 8 places nearby.
 - **A closed venue can still be suggested** if its Wikipedia article has not noticed. The rules know only what the texts say.

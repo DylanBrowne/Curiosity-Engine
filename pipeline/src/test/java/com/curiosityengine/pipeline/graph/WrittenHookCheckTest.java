@@ -112,18 +112,38 @@ class WrittenHookCheckTest {
     /** Otherwise the quoted words would prove a number that the text does not have: 200 out of 1,200. */
     @Test
     void aPassageMustNotCutANumberOrAWord() {
-        assertThat(problem("A tower for 200 workers.", "200 workers")).contains(Problem.QUOTE);
+        assertThat(problem("A tower for 200 workers.", "200 workers. Its \"Sky Bar\"")).contains(Problem.QUOTE);
         assertThat(problem("A tower from 190.", "It was built in 190")).contains(Problem.QUOTE);
-        assertThat(problem("A tower 3 miles away.", "3")).contains(Problem.QUOTE); // of 3.5
-        assertThat(problem("A tower like the Rain.", "Mount Rain")).contains(Problem.QUOTE);
-        assertThat(problemWithArticle("A tower with 0 rooms.", "0 rooms")).contains(Problem.QUOTE);
-        assertThat(problem("A tower for 1,200 workers.", "1,200 workers")).isEmpty();
+        assertThat(problem("A tower 3 miles away.", "in St. Paul's old tower, 3")).contains(Problem.QUOTE); // of 3.5
+        assertThat(problem("A tower like the Rain.", "miles from Mount Rain")).contains(Problem.QUOTE);
+        assertThat(problemWithArticle("A tower with 0 rooms.", "0 rooms. The Red Door")).contains(Problem.QUOTE);
+        assertThat(problem("A tower for 1,200 workers.", "for 1,200 workers")).isEmpty();
+    }
+
+    /** Dea is not the name of the street. Only a possessive may be left off. */
+    @Test
+    void aPassageMustNotCutAWordAtAnApostrophe() {
+        assertThat(problem("A bar on Dea Street.", "Dea Street in St. Paul's")).contains(Problem.QUOTE);
+        assertThat(problem("A bar.", "\"Sky Bar\" opened on O")).contains(Problem.QUOTE);
+        assertThat(problem("A tower.", "s old tower, 3.5 miles")).contains(Problem.QUOTE);
+        assertThat(problem("A bar on O'Dea Street.", "O'Dea Street in St. Paul")).isEmpty();
+    }
+
+    /** A single number or name is somewhere in almost any long article, so quoting it alone would prove nothing. */
+    @Test
+    void aPassageNeedsThreeWords() {
+        String whale = "A whale hangs over the stairs [...] ";
+
+        assertThat(problemWithArticle("A whale over 40 rooms.", whale + "40")).contains(Problem.QUOTE);
+        assertThat(problemWithArticle("The whale of the Red Door.", whale + "Red Door")).contains(Problem.QUOTE);
+        assertThat(problem("A brick front.", "a brick -")).contains(Problem.QUOTE); // a dash is no word
+        assertThat(problemWithArticle("A whale over 40 rooms.", whale + "It has 40")).isEmpty();
     }
 
     /** Nobody wrote such a sentence: it is the end of the introduction and the start of the article. */
     @Test
     void aPassageMustNotRunFromOneTextIntoTheOther() {
-        String end = SUMMARY.substring(SUMMARY.length() - 11);
+        String end = SUMMARY.substring(SUMMARY.indexOf("with a brick"));
 
         assertThat(problemWithArticle("A front.", end)).isEmpty();
         assertThat(problemWithArticle("A front.", end + " " + SUMMARY.substring(0, 10))).contains(Problem.QUOTE);

@@ -40,13 +40,16 @@ A place needs its article if both are true:
    not in the introduction.
 
 These are 1,527 of about 3,900 articles, counted on a copy of the live database on 2026-12-27. Two of them are closed places, because `enrich`
-does not ask for closing dates. The second point also keeps a hook alive when an edit moves its sentence out of the introduction.
+does not ask for closing dates. The second point also keeps a hook alive when an edit moves its quoted words out of the introduction. A name or
+number of the hook that is not in the quoted words must still stay in the introduction.
 
 ## Rules worth defending
 
 - **Only the quoted passages count, not the whole article.** The numbers and names of a hook must be in the place's name, the
   introduction or the passages it rests on. Somewhere in a long article one finds almost any of them, which proves nothing.
 - **A passage must not cut a word or a number.** Otherwise "200 workers" out of "1,200 workers" would prove a wrong number.
+- **A passage has at least three words.** Otherwise "40" quoted alone would prove any 40 in the hook. This makes a careless mistake harder and
+  does not prove that the words fit: the second reader still has to compare them.
 - **The introduction stays what it is.** The page shows it, and the rule for places that are gone reads it. A long article says "was"
   about many things.
 - **The articles are not published.** They are not in `curated`, and the API has no right to read them.

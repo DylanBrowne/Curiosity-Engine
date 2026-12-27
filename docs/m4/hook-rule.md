@@ -15,6 +15,8 @@ place's stored Wikipedia article and nothing else. All of them are in
 - Be one sentence, two if the first is a short question. At most 160 characters, in plain words.
 - Come with the exact words of the text it rests on. **They must carry every number and every name in the hook** that is not in the
   introduction or in the place's name. `build-graph` does not accept them from elsewhere in the article.
+- Quote whole statements, at least three words each. A number or name quoted alone proves nothing: "40" is somewhere in almost every
+  long article. The quoted words must say about the number or name what the hook says.
 
 ## When there is no hook
 

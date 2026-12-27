@@ -37,8 +37,15 @@ final class WrittenHookCheck {
 
     /** Between two passages of {@link WrittenHook#basedOn}. */
     private static final Pattern GAP = Pattern.compile(Pattern.quote(" [...] "));
-    /** A place in a text that is not in the middle of a word or a number, not even at the comma of 1,200. */
-    private static final String NOT_INSIDE = "(?!(?<=[\\p{L}\\p{N}])[\\p{L}\\p{N}]|(?<=\\d[.,])\\d|(?<=\\d)[.,]\\d)";
+    /**
+     * A place in a text that is not in the middle of a word or a number, not even at the comma of 1,200 or the apostrophe
+     * of O'Dea. Only a possessive may be left off.
+     */
+    private static final String NOT_INSIDE = "(?!(?<=[\\p{L}\\p{N}])[\\p{L}\\p{N}]|(?<=\\d[.,])\\d|(?<=\\d)[.,]\\d"
+            + "|(?<=\\p{L}')\\p{L}|(?<=\\p{L})'(?!s\\b)\\p{L})";
+    /** Fewer words than this are in almost any long article, so they would prove whatever number or name they are. */
+    private static final int MIN_WORDS = 3;
+    private static final Pattern LETTER_OR_DIGIT = Pattern.compile("[\\p{L}\\p{N}]");
     private static final Pattern NUMBER = Pattern.compile("\\d+(?:[.,]\\d+)*");
     private static final Pattern WORD = Pattern.compile("\\p{L}[\\p{L}\\p{M}']*");
     /** The text before a word, if a sentence starts with it. */
@@ -68,11 +75,18 @@ final class WrittenHookCheck {
         return words(known).containsAll(names(text)) ? Optional.empty() : Optional.of(Problem.NAME);
     }
 
-    /** Whether every passage of {@link WrittenHook#basedOn} is in one of the texts, word for word and in whole words. */
+    /**
+     * Whether every passage of {@link WrittenHook#basedOn} has at least three words and is in one of the texts, word for
+     * word and in whole words.
+     */
     static boolean restsOn(String basedOn, String... texts) {
         List<String> sources = Arrays.stream(texts).map(WrittenHookCheck::plain).toList();
         return Arrays.stream(GAP.split(plain(basedOn), -1)).map(String::strip)
-                .allMatch(passage -> !passage.isEmpty() && sources.stream().anyMatch(wholeWords(passage)));
+                .allMatch(passage -> isLongEnough(passage) && sources.stream().anyMatch(wholeWords(passage)));
+    }
+
+    private static boolean isLongEnough(String passage) {
+        return Arrays.stream(passage.split(" ")).filter(LETTER_OR_DIGIT.asPredicate()).count() >= MIN_WORDS;
     }
 
     private static Predicate<String> wholeWords(String passage) {

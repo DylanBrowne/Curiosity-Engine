@@ -57,7 +57,7 @@ curiosity:
     studio-types:
       - Q746369 # recording studio
       - Q14350  # radio station
-    # Hooks written by AI from the Wikipedia summaries (ADR 0011). Holds passages of them, so it is under CC BY-SA 4.0.
+    # Hooks written by AI from the Wikipedia articles (ADR 0011, ADR 0013). Holds passages of them, so it is under CC BY-SA 4.0.
     written-hooks: classpath:hooks/written-hooks.tsv
   suggestions:
     # Which places the app may put forward by itself. The lists were made for Puget Sound.

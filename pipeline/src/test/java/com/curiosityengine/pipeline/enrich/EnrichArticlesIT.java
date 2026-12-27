@@ -177,6 +177,25 @@ class EnrichArticlesIT extends PostgresTestBase {
         assertThat(articles()).hasSize(4);
     }
 
+    /** Raw still has the article from before, and nobody may read it as today's. */
+    @Test
+    void olderArticleDoesNotOutliveThePage() {
+        fivePlaces();
+        job.run(false);
+        article("Q13", 2, "A new park.", "New.");
+        WIKI.failAfterArticles(0); // so that raw has the new introduction, and only the old article
+        assertThatThrownBy(() -> job.run(false)).isInstanceOf(UpstreamException.class);
+        WIKI.failAfterArticles(Integer.MAX_VALUE);
+        WIKI.vanished.add(title("Q13"));
+
+        EnrichResult result = job.run(false);
+
+        assertThat(result.written()).isTrue();
+        assertThat(rejections(result)).containsExactly(tuple("wikipedia-article", "Q13", "wikipedia: page missing"));
+        assertThat(introductions()).hasSize(5);
+        assertThat(articles()).hasSize(4).noneMatch(a -> a.startsWith("Q13"));
+    }
+
     /** Otherwise a mistake in reading the articles would take hundreds of hooks out of the app, with only a warning. */
     @Test
     void tooFewArticlesStopTheRun() {

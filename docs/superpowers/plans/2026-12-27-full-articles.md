@@ -136,7 +136,8 @@
 - [ ] **Step 2: Dylan runs `enrich`,** at least 25 minutes. If it breaks off, the same command goes on.
 - [ ] **Step 3: Check, read-only:** the run SUCCEEDED, about 1,525 rows in `staging.wikipedia_article`, `article_count_drop` passed, rejections by reason, and three articles compared with Wikipedia by eye.
 
-Until the branch is merged, the pipeline runs only from this branch: `main` does not know V38 and would refuse to start.
+Until the branch is merged, the pipeline runs only from this branch. `main` does **not** refuse to start on a database with V38: Flyway only warns
+about newer migrations (tried on a copy, 2026-12-27). Its `build-graph` would publish the old hooks again. So look at the branch before each run, and merge soon after going live.
 
 ### Task 6: The reading
 
@@ -149,7 +150,7 @@ Working folder `.superpowers/sdd/2026-12-27-full-articles/`, ignored by git. The
 - [ ] **Step 5: The other batches,** a fresh reader each, at most eight at once. Each reports only the check's last line and up to five doubtful places.
 - [ ] **Step 6: Second readers** for every new hook and every changed answer, each with its article.
 - [ ] **Step 7: The controller** reads every drop and every correction, looks up on the web each place that would be `closed for now`, and adds places that are private, off limits or closed for good to `never`.
-- [ ] **Step 8: Old hooks.** `enrich` also refreshed the introductions. Run the check over all hooks and repair those whose words were edited.
+- [ ] **Step 8: Old hooks.** `enrich` also refreshed the introductions. Run the check over all hooks and repair those whose words were edited. Also quote the missing words in the 25 hooks that have a name or number only in an unquoted part of the introduction (the review's Minor 4).
 - [ ] **Step 9: Write `written-hooks.tsv`,** with the revision of the stored article. Numbers for the log: hooks new, dropped, corrected; answers by kind, before and after.
 - [ ] **Step 10: Rehearsal** on a copy of the live database with the new file: 0 left out, 0 unread, every page answers, 450 random answers.
 - [ ] **Step 11: Commit** `feat: hooks from full articles`
