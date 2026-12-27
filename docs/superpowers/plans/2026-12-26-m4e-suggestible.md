@@ -59,4 +59,4 @@ tests, `no-hooks.tsv`, `some-hooks.tsv`, `written-hooks.tsv` (column `look_again
 
 - [x] **Step 1:** Dylan reads 10 random places. More than 2 bad: not published. (9 of 10 good)
 - [x] **Step 2:** Dylan runs `build-graph` (run 79, 2026-12-27).
-- [ ] **Step 3:** Dylan starts the API, and the check asks it for every page.
+- [x] **Step 3:** Dylan starts the API, and the check asks it for every page.
