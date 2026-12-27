@@ -582,8 +582,9 @@ create schema raw; create schema staging; create schema curated; create schema o
 
 ### Suggestions and main hooks: `build-graph`
 
-The app should put forward only places worth a visit. `build-graph` writes them to `curated.suggestion`. A
-place is in it if it passes seven rules, checked in this order:
+The app should put forward a place only if there is a reasonable, lawful way for an ordinary person to experience the thing
+that makes it interesting. `build-graph` writes these places to `curated.suggestion`. A place is in it if it passes seven
+rules, checked in this order:
 
 | Rule | A place is left out if | Counted as |
 |---|---|---|
@@ -592,7 +593,9 @@ place is in it if it passes seven rules, checked in this order:
 | 3 | the first "is", "are", "was" or "were" of its summary, outside parentheses, says that it is gone ("was a restaurant") and it is not on `still-there` | `gone` |
 | 4 | it has a closing date | `closed` |
 | 5 | it is on the `never` list | `exception` |
-| 6 | whoever read its summary found that one surely cannot go there or that it is no destination (`suggest` is `no` in the [file of written hooks](#written-hooks)) | `no_destination` |
+| 6 | whoever read its summary answered something other than `yes` in the [file of written hooks](#written-hooks): there is surely no way, or it is no place to go to | `no_destination` |
+| | nothing we know makes it interesting, or nothing speaks for a way in | `unknown` |
+| | it is closed for now | `closed_for_now` |
 | 7 | nobody has read its summary yet, and it has no music moment | `not_read` |
 
 So a place without a hook is suggested too, if somebody has read about it. The API gives these lesser-known places a share
@@ -620,17 +623,18 @@ An entry without a reason, or with a malformed ID, stops the program at start. S
 `never` and also on `open-schools` or `still-there`. The lists were made for Puget Sound.
 
 `build-graph` also stores in `curated.suggestion_exception` where nobody should be led: the entries of `never`, as far as
-they are in the graph, and every place that rules 2 to 5 leave out. The API needs them, because no trail may lead through
+they are in the graph, and every place that rules 2 to 5 leave out or that is closed for now. The API needs them, because no trail may lead through
 one. If an entry of `never` matches no item, the check
 `suggestion_exceptions_found` warns and names it (10 at most). Otherwise a private home that Wikidata merged into another
 ID would come back without anyone knowing.
 
-**Main hooks** (`curated.place_hook`) go to suggested places only:
+**Main hooks** (`curated.place_hook`) go to suggested places only. The first of these that a place has:
 
+- the written hook (see [below](#written-hooks)). Where music happened, one is written only if the music is no reason to go
+  there today, as at an art museum where a saxophonist once played. The music moments stay on the page.
 - a release or session by an artist whose item has an English Wikipedia article. The artist with the most
   sitelinks wins, then the moment ranked first. Events are no hooks.
-- else the place's history sentence, if it has one (none is published now).
-- else the written hook, if there is one (see [below](#written-hooks)).
+- the place's history sentence (none is published now).
 
 If the record names the exact day, the hook reads "<artist> played here on 4 October 1992.", and for a
 release it adds that you can still hear the show on it. The moment's own sentence stays if there is no exact
@@ -656,7 +660,8 @@ between them:
 | `hook` | One or two sentences, at most 160 characters. Empty if there is none. |
 | `based_on` | The exact words of the summary it rests on. Between two passages stands ` [...] `, with a space on each side. |
 | `no_hook_because` | The reason, if there is no hook. A line has either a hook or a reason. |
-| `suggest` | `yes` or `no`: whether one can, or likely can, legally go there or see it, and whether it is a destination at all. With a hook always `yes`. |
+| `suggest` | `yes`, `unknown`, `closed for now` or `no`, by the question at the top of [Suggestions and main hooks](#suggestions-and-main-hooks-build-graph). With a hook always `yes` or `closed for now`. |
+| `look_again` | Only for a place that is closed for now: the date to find out whether it is open again, such as `2027-06-30`. |
 | `written_by` | Who wrote or corrected it: the model, or a person. Never empty. |
 
 `build-graph` publishes a hook only if it still fits the place's current summary: the words it rests on must be there, word
@@ -670,6 +675,14 @@ for each case:
 
 The check compares single words, not the sense. It does not see a number in words ("two islands"), a new name made of known
 words, or a name at the start of a sentence. So somebody else than the writer has to read every new hook.
+
+**When a closed place is due:** from its date on, the check `closed_places_due` warns and names it. Find out whether it is open.
+It never comes back by itself.
+
+- Open: set `suggest` to `yes` and empty `look_again`.
+- Closed for good: set `suggest` to `no` and empty `look_again`. If the line has a hook, empty `hook` and `based_on` too, and write the
+  reason into `no_hook_because`. Then add the place to `never`.
+- Neither: write a later date.
 
 **License:** the hooks and the passages in the file are taken from Wikipedia articles, partly changed, and are available under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The authors are in the history of each article.
@@ -969,6 +982,21 @@ M4 live run, part D, nearby and lesser-known places (2026-12-26, same extract):
 - **The sorting:** AI sorted the 1,002 places without a hook, and a second reader checked them. Dylan read 10 random lesser-known places and
   found all 10 good.
 
+M4 live run, part E, every place sorted by the new definition (2026-12-27, same extract):
+
+| Run | Result |
+|---|---|
+| `build-graph` | 23 s. All blocking checks passed, without `--accept-drop`. |
+| All 8,789 pages, four at a time | 59 s on a busy computer, every answer a 200. Half within 24 ms, 95 of 100 within 45 ms. On a copy with the same data and nothing else running: 30 s, 12 ms and 21 ms. |
+
+- **Suggestions:** 1,584, so 522 more: 926 with a hook (908 written, 18 about music) and 658 lesser-known ones. Left out: 846 unknown, 18 closed
+  for now and 291 that are no destination. All 224 exceptions match an item, and no place is waiting to be read.
+- **`nearby`:** every entry is a suggested place within 5 km. 1,160 of the 1,584 pages have a full list of 8, and 40 have none within 5 km.
+- **Trails:** 862 of the 1,584 places have one (54%).
+- **Visit info:** on 1,342 pages.
+- **The sorting:** a second reader checked every new place, every new hook and every changed answer. Dylan read 10 random new places and found 9
+  good. The other one is a small cemetery.
+
 Inspect the results as the pipeline's user, so that no query runs with an administrator's rights. Inside the container it
 needs no password either:
 
@@ -1080,7 +1108,8 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
     - Another blocking check, `image_license_allowed`: every curated image must have an allow-listed
       license and its required attribution.
     - Warnings: isolated places, hub topics, entries of the `never` list that match no item
-      (`suggestion_exceptions_found`), and written hooks that no longer fit or are missing (`written_hooks`).
+      (`suggestion_exceptions_found`), closed places whose date to look again has come (`closed_places_due`), and
+      written hooks that no longer fit or are missing (`written_hooks`).
     - Reports, for information only: `enrichment_coverage` reports how many places and
       topics have a summary and an image. `osm_coverage` reports how many places have an OpenStreetMap
       link, an outline and visit info that may be shown (a street, website or wheelchair access that passed the
@@ -1144,10 +1173,12 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   than 25% and ends the run. The same holds for releases.
 - **No history sentence is published.** In two samples of 20 picks 12 and 14 were good, and 16 are needed (ADR 0007). The
   written hooks took their place (ADR 0011).
-- **A third of the suggested places have no main hook** (370 of 1,062), because their summary gives no reason to go. They are
+- **Two in five suggested places have no main hook** (658 of 1,584), because their summary gives no reason to go. They are
   the lesser-known places: one in four random suggestions, and 2 of 8 places nearby.
 - **A closed venue can still be suggested** if its Wikipedia article has not noticed. The rules know only what the texts say.
-- **A place nobody has read is not suggested.** On 2026-12-26 these are 1,169 places that have a summary but no picture.
+- **A place nobody has read is not suggested,** unless it has a music moment. After an `ingest`, the check `written_hooks` counts the new ones.
+- **Some positions are wrong.** They come from Wikidata. A place that moved can still have its old position, and the Suquamish Museum is 3 km
+  from the building that OpenStreetMap shows.
 - **A closing date is known only where MusicBrainz has one** (`curated.venue_end`). Such a place is not suggested and has no
   main hook, but its music moments remain. The API does not show the date, because it was wrong for 2 of the 7 places
   that have one: KEXP and the Hall of Justice studio are in use. The summaries of the other 5 say "was".

@@ -74,12 +74,12 @@ class BuildGraphJobIT extends PostgresTestBase {
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
                 "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage",
                 "suggestion_count_drop", "suggestion_coverage", "suggestion_exceptions_found",
-                "written_hooks");
+                "closed_places_due", "written_hooks");
         assertThat(result.checks()).extracting(QualityCheckResult::name).containsExactly(
                 "place_count_drop", "unresolved_link_ratio", "isolated_places", "hub_topics", "summary",
                 "image_license_allowed", "enrichment_coverage", "osm_coverage", "reasons_coverage",
                 "suggestion_count_drop", "suggestion_coverage", "suggestion_exceptions_found",
-                "written_hooks");
+                "closed_places_due", "written_hooks");
         String summary = jdbc.sql("select detail from ops.quality_check_result "
                 + "where run_id = :r and check_name = 'summary'")
                 .param("r", result.runId()).query(String.class).single();
@@ -102,7 +102,7 @@ class BuildGraphJobIT extends PostgresTestBase {
         assertThat(run.status()).isEqualTo(RunStatus.FAILED);
         assertThat(run.errorMessage()).contains("place_count_drop");
         assertThat(results(second.runId())).containsEntry("place_count_drop", false);
-        assertThat(results(second.runId())).hasSize(13);
+        assertThat(results(second.runId())).hasSize(14);
     }
 
     @Test

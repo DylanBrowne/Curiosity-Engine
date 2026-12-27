@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
- * The seven rules that decide which places may be suggested, that is, put forward by the app on its own. Pure rules, no
+ * The rules that decide which places may be suggested, that is, put forward by the app on its own. Pure rules, no
  * I/O.
  */
 @Component
@@ -18,7 +18,7 @@ class SuggestionRules {
 
     /** The rule that drops a place, in the order the rules are checked. */
     enum DroppedBy {
-        NOTHING_TO_SHOW, SCHOOL, GONE, CLOSED, EXCEPTION, NO_DESTINATION, NOT_READ;
+        NOTHING_TO_SHOW, SCHOOL, GONE, CLOSED, EXCEPTION, NO_DESTINATION, UNKNOWN, CLOSED_FOR_NOW, NOT_READ;
 
         /**
          * Whether a trail must go around such a place. No trail ends at a place that any rule drops, but one that is no
@@ -27,8 +27,8 @@ class SuggestionRules {
          */
         boolean isToBeAvoided() {
             return switch (this) {
-                case SCHOOL, GONE, CLOSED, EXCEPTION -> true;
-                case NOTHING_TO_SHOW, NO_DESTINATION, NOT_READ -> false;
+                case SCHOOL, GONE, CLOSED, EXCEPTION, CLOSED_FOR_NOW -> true;
+                case NOTHING_TO_SHOW, NO_DESTINATION, UNKNOWN, NOT_READ -> false;
             };
         }
 
@@ -37,9 +37,13 @@ class SuggestionRules {
         }
     }
 
-    /** What somebody who read the place's summary decided (ADR 0012). */
+    /**
+     * What somebody who read the place's summary decided (ADR 0012). {@code UNKNOWN}: nothing we know makes it
+     * interesting, or nothing speaks for a way in. {@code DO_NOT_SUGGEST}: there is surely no way, or it is no place to
+     * go to.
+     */
     enum Review {
-        NOT_READ, SUGGEST, DO_NOT_SUGGEST
+        NOT_READ, SUGGEST, UNKNOWN, CLOSED_FOR_NOW, DO_NOT_SUGGEST
     }
 
     /**
@@ -98,14 +102,14 @@ class SuggestionRules {
         if (props.never().containsKey(place.qid())) {
             return Optional.of(DroppedBy.EXCEPTION);
         }
-        if (place.review() == Review.DO_NOT_SUGGEST) {
-            return Optional.of(DroppedBy.NO_DESTINATION);
-        }
-        // Without having read about a place, nobody can say that one may go there. Where music happened, one could.
-        if (place.review() == Review.NOT_READ && !place.hasMoment()) {
-            return Optional.of(DroppedBy.NOT_READ);
-        }
-        return Optional.empty();
+        return switch (place.review()) {
+            case SUGGEST -> Optional.empty();
+            case DO_NOT_SUGGEST -> Optional.of(DroppedBy.NO_DESTINATION);
+            case UNKNOWN -> Optional.of(DroppedBy.UNKNOWN);
+            case CLOSED_FOR_NOW -> Optional.of(DroppedBy.CLOSED_FOR_NOW);
+            // Without having read about a place, nobody can say that one may go there. Where music happened, one could.
+            case NOT_READ -> place.hasMoment() ? Optional.empty() : Optional.of(DroppedBy.NOT_READ);
+        };
     }
 
     /**

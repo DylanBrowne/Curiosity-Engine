@@ -1,21 +1,23 @@
-qid	place	revision_id	hook	based_on	no_hook_because	suggest	written_by
-Q1001	Place Q1001	42			the text says little	yes	test
-Q1002	Place Q1002	42			the text says little	yes	test
-Q1003	Place Q1003	42			the text says little	yes	test
-Q1004	Place Q1004	42			the text says little	yes	test
-Q1005	Place Q1005	42			the text says little	yes	test
-Q1006	Place Q1006	42			the text says little	yes	test
-Q1007	Place Q1007	42			the text says little	yes	test
-Q1008	Place Q1008	42			the text says little	no	test
-Q5000	Place Q5000	42			the text says little	yes	test
-Q5001	Place Q5001	42			the text says little	yes	test
-Q5002	Place Q5002	42			the text says little	yes	test
-Q5003	Place Q5003	42			the text says little	yes	test
-Q5004	Place Q5004	42			the text says little	yes	test
-Q5005	Place Q5005	42			the text says little	yes	test
-Q5006	Place Q5006	42			the text says little	yes	test
-Q5007	Place Q5007	42			the text says little	yes	test
-Q5008	Place Q5008	42			the text says little	yes	test
-Q5009	Place Q5009	42			the text says little	yes	test
-Q1	Place Q1	42			the text says little	yes	test
-Q3	Place Q3	42			the text says little	yes	test
+qid	place	revision_id	hook	based_on	no_hook_because	suggest	look_again	written_by
+Q1001	Place Q1001	42			the text says little	yes		test
+Q1002	Place Q1002	42			the text says little	yes		test
+Q1003	Place Q1003	42			the text says little	yes		test
+Q1004	Place Q1004	42			the text says little	yes		test
+Q1005	Place Q1005	42			the text says little	yes		test
+Q1006	Place Q1006	42			the text says little	yes		test
+Q1007	Place Q1007	42			the text says little	yes		test
+Q1008	Place Q1008	42			the text says little	no		test
+Q5000	Place Q5000	42			the text says little	yes		test
+Q5001	Place Q5001	42			the text says little	yes		test
+Q5002	Place Q5002	42			the text says little	yes		test
+Q5003	Place Q5003	42			the text says little	yes		test
+Q5004	Place Q5004	42			the text says little	yes		test
+Q5005	Place Q5005	42			the text says little	yes		test
+Q5006	Place Q5006	42			the text says little	yes		test
+Q5007	Place Q5007	42			the text says little	yes		test
+Q5008	Place Q5008	42			the text says little	yes		test
+Q5009	Place Q5009	42			the text says little	yes		test
+Q1	Place Q1	42			the text says little	yes		test
+Q3	Place Q3	42			the text says little	yes		test
+Q1009	Place Q1009	42			the text says little	unknown		test
+Q1010	Place Q1010	42			the text says little	closed for now	2027-06-30	test

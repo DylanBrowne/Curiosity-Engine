@@ -2,6 +2,7 @@ package com.curiosityengine.pipeline.graph;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.curiosityengine.pipeline.graph.SuggestionRules.Review;
 import com.curiosityengine.pipeline.graph.WrittenHookCheck.Problem;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -48,7 +49,7 @@ class WrittenHookCheckTest {
     })
     void whiteSpaceAndDashesDoNotCount(String passage) {
         assertThat(problem("A bar.", passage)).isEmpty();
-        assertThat(WrittenHookCheck.problem(new WrittenHook("Q1", "A bar.", "in Tacoma. It was built", true), "Kelly Hall Nine",
+        assertThat(WrittenHookCheck.problem(new WrittenHook("Q1", "A bar.", "in Tacoma. It was built", Review.SUGGEST, null), "Kelly Hall Nine",
                 "A landmark " + passage + " in 1906.")).isEmpty();
         assertThat(problem("A bar.", "a brick - and - tile front")).isEmpty();
     }
@@ -74,6 +75,6 @@ class WrittenHookCheckTest {
     }
 
     private static Optional<Problem> problem(String text, String basedOn) {
-        return WrittenHookCheck.problem(new WrittenHook("Q1", text, basedOn, true), "Kelly Hall Nine, No. 9", SUMMARY);
+        return WrittenHookCheck.problem(new WrittenHook("Q1", text, basedOn, Review.SUGGEST, null), "Kelly Hall Nine, No. 9", SUMMARY);
     }
 }

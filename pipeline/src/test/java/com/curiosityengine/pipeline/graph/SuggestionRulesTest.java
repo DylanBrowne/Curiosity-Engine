@@ -1,20 +1,24 @@
 package com.curiosityengine.pipeline.graph;
 
 import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.CLOSED;
+import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.CLOSED_FOR_NOW;
 import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.EXCEPTION;
 import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.GONE;
 import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.NOTHING_TO_SHOW;
 import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.NOT_READ;
 import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.NO_DESTINATION;
 import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.SCHOOL;
+import static com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy.UNKNOWN;
 import static com.curiosityengine.pipeline.graph.SuggestionRules.Review.DO_NOT_SUGGEST;
 import static com.curiosityengine.pipeline.graph.SuggestionRules.Review.SUGGEST;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.curiosityengine.pipeline.graph.SuggestionRules.Candidate;
+import com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy;
 import com.curiosityengine.pipeline.graph.SuggestionRules.Review;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class SuggestionRulesTest {
@@ -47,13 +51,19 @@ class SuggestionRulesTest {
                 .contains(NOT_READ);
     }
 
-    /** Whoever reads its summary may still say that nobody can go there. */
+    /** Also where music happened: the hotel where somebody famous played once is no reason to go there today. */
     @Test
-    void placeThatIsNoDestinationIsNotSuggested() {
-        assertThat(rules.droppedBy(new Candidate("Q1", List.of(), STANDING, false, false, DO_NOT_SUGGEST)))
-                .contains(NO_DESTINATION);
-        assertThat(rules.droppedBy(new Candidate("Q1", List.of(), STANDING, true, false, DO_NOT_SUGGEST)))
-                .contains(NO_DESTINATION);
+    void whatSomebodyFoundOutDecides() {
+        for (boolean hasMoment : List.of(false, true)) {
+            assertThat(droppedAfterReading(Review.SUGGEST, hasMoment)).isEmpty();
+            assertThat(droppedAfterReading(DO_NOT_SUGGEST, hasMoment)).contains(NO_DESTINATION);
+            assertThat(droppedAfterReading(Review.UNKNOWN, hasMoment)).contains(UNKNOWN);
+            assertThat(droppedAfterReading(Review.CLOSED_FOR_NOW, hasMoment)).contains(CLOSED_FOR_NOW);
+        }
+    }
+
+    private Optional<DroppedBy> droppedAfterReading(Review review, boolean hasMoment) {
+        return rules.droppedBy(new Candidate("Q1", List.of(), STANDING, hasMoment, false, review));
     }
 
     @Test

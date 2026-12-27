@@ -2,9 +2,12 @@ package com.curiosityengine.pipeline.graph;
 
 import com.curiosityengine.pipeline.graph.SuggestionRules.DroppedBy;
 import com.curiosityengine.pipeline.graph.SuggestionRules.Review;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
@@ -48,6 +51,7 @@ class SuggestionBuilder {
         List<String> suggested = new ArrayList<>();
         List<String> notRead = new ArrayList<>();
         Set<String> toAvoid = new HashSet<>(never);
+        Map<String, LocalDate> closedForNow = new HashMap<>();
         SortedMap<DroppedBy, Integer> dropped = new TreeMap<>();
         int exceptionsDroppedEarlier = 0;
         for (SuggestionRules.Candidate place : candidates()) {
@@ -56,6 +60,9 @@ class SuggestionBuilder {
                 dropped.merge(rule.get(), 1, Integer::sum);
                 if (rule.get() == DroppedBy.NOT_READ) {
                     notRead.add(place.qid());
+                }
+                if (rule.get() == DroppedBy.CLOSED_FOR_NOW) {
+                    closedForNow.put(place.qid(), read.line(place.qid()).orElseThrow().lookAgain());
                 }
                 if (rule.get().isToBeAvoided()) {
                     toAvoid.add(place.qid());
@@ -70,7 +77,7 @@ class SuggestionBuilder {
         insert(suggested);
         Set<String> found = Set.copyOf(insertExceptions(toAvoid));
         List<String> notFound = never.stream().filter(qid -> !found.contains(qid)).sorted().toList();
-        return new SuggestionStats(suggested.size(), dropped, notRead, never.size(), notFound, exceptionsDroppedEarlier);
+        return new SuggestionStats(suggested.size(), dropped, notRead, closedForNow, never.size(), notFound, exceptionsDroppedEarlier);
     }
 
     /** The curated places. Only their types come from staging, because the graph does not keep them. */
@@ -92,7 +99,7 @@ class SuggestionBuilder {
 
     private Review review(String qid) {
         return read.line(qid)
-                .map(line -> line.suggest() ? Review.SUGGEST : Review.DO_NOT_SUGGEST)
+                .map(WrittenHook::review)
                 .orElse(Review.NOT_READ);
     }
 
