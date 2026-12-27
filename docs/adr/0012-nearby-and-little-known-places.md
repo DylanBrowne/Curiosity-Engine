@@ -1,6 +1,6 @@
 # ADR 0012: The app leads only to places you may go to, and the lesser-known ones get a share
 
-- Status: Proposed. Dylan made the choices marked below on 2026-12-26.
+- Status: Accepted by Dylan, 2026-12-27. Dylan made the choices marked below on 2026-12-26.
 - Date: 2026-12-26
 - Changes: [ADR 0011](0011-written-hooks.md) (random suggestions) and the spec, sections 3, 6 and 7
 - Plan: `docs/superpowers/plans/2026-12-26-m4d-nearby-and-little-known.md`
