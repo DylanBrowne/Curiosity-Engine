@@ -37,21 +37,21 @@ changed without Dylan.
 **Files:** `WrittenHook`, `WrittenHookFile`, `SuggestionRules`, `SuggestionBuilder`, `SuggestionStats`, `QualityChecks` in `pipeline/.../graph/`, their
 tests, `no-hooks.tsv`, `some-hooks.tsv`, `written-hooks.tsv` (column `look_again`, empty).
 
-- [ ] **Step 1: Failing tests:** `suggestHasFourAnswers`, `aClosedPlaceNeedsADate`, `aClosedPlaceMayHaveAHook`, `whatSomebodyFoundOutDecides`
+- [x] **Step 1: Failing tests:** `suggestHasFourAnswers`, `aClosedPlaceNeedsADate`, `aClosedPlaceMayHaveAHook`, `whatSomebodyFoundOutDecides`
   (each answer and its rule), `placesNobodyShouldBeSentToBlockTrails` with the new answers, `closedPlacesWarnWhenTheirDateHasCome`.
-- [ ] **Step 2: Implement:** `WrittenHook(qid, text, basedOn, Review review, LocalDate lookAgain)`, `DroppedBy.UNKNOWN` and `CLOSED_FOR_NOW`,
+- [x] **Step 2: Implement:** `WrittenHook(qid, text, basedOn, Review review, LocalDate lookAgain)`, `DroppedBy.UNKNOWN` and `CLOSED_FOR_NOW`,
   `SuggestionStats.closedForNow` (QID to date), check `closed_places_due`.
-- [ ] **Step 3: All tests,** commit.
+- [x] **Step 3: All tests,** commit.
 
 ### Task 2: Reading
 
-- [ ] **Step 1:** a trial batch of each kind, read closely. Then the others: 10 batches of new places, 10 of known ones.
-- [ ] **Step 2:** a second reader for every new hook and every new `yes`, and for every changed answer.
-- [ ] **Step 3:** build the file. The program's own checks accept every line.
+- [x] **Step 1:** a trial batch of each kind, read closely. Then the others: 10 batches of new places, 10 of known ones.
+- [x] **Step 2:** a second reader for every new hook and every new `yes`, and for every changed answer.
+- [x] **Step 3:** build the file. The program's own checks accept every line.
 
 ### Task 3: Rehearsal, review, documents
 
-- [ ] **Step 1:** rehearsal on a copy of the live database: numbers, every page, random answers, `nearby`.
+- [x] **Step 1:** rehearsal on a copy of the live database: numbers, every page, random answers, `nearby`.
 - [ ] **Step 2:** final review by a fresh reviewer, fixes with a failing test first.
 - [ ] **Step 3:** README, ADR 0012, commit.
 

@@ -3,8 +3,8 @@
 - Status: Proposed. Dylan made the choices marked below on 2026-12-26.
 - Date: 2026-12-26
 - Changes: [ADR 0011](0011-written-hooks.md) (random suggestions) and the spec, sections 3, 6 and 7
-- Plan: `docs/superpowers/plans/2026-12-26-m4d-nearby-and-little-known.md`
-- Rule for the readers: [`docs/m4/hook-rule.md`](../m4/hook-rule.md), "Places without a hook"
+- Plans: `docs/superpowers/plans/2026-12-26-m4d-nearby-and-little-known.md` and `2026-12-26-m4e-suggestible.md`
+- Rule for the readers: [`docs/m4/hook-rule.md`](../m4/hook-rule.md), "Which places may be suggested?"
 
 ## Decision
 
@@ -12,7 +12,8 @@ The `nearby` list of a page shows up to 8 places within 5 km that may be suggest
 They are picked anew at each request: one at random from the first kilometer, one from the second, up to the fifth, then again
 from the first. Each of the two kinds takes its own turns, so the 2 lesser-known ones come from the two closest kilometers that have
 any. One in four random suggestions is a lesser-known place. Whether a place may be suggested takes a reader's yes: you can, or
-likely can, legally go there or see it. Where music happened, the music moment is enough.
+likely can, experience there what makes the place interesting. Where music happened and nobody has read about the place, the music
+moment is enough.
 
 ## What "may be suggested" means
 
@@ -25,13 +26,21 @@ Dylan's definition, 2026-12-26, after the first live run:
 - **Standing outside a building is not always enough.** It does not necessarily let anybody experience the building's history.
 - **Closed for now is not closed for good.** A restaurant under renovation is not the same as one that closed five years ago.
 
-**The file does not follow this definition everywhere yet.** Its places were sorted by an earlier, wider question: can you legally go
-there or see it? The next sorting uses the definition, for the places already read and for the 1,169 without a photo. Known gaps:
+So the file has four answers. The first sorting on the same day had only asked whether one can legally go there or see it, and knew only
+`yes` and `no`. All its places were read again, and so were the 1,169 without a photo.
 
-- Some buildings are suggested for a story that cannot be experienced from the street.
-- About 390 of the 633 places left out are out at least partly because their text names nothing to see. That means "unknown", not "no".
-- The file only knows `yes` and `no`. "Unknown" and "closed for now", with a date to look again, are still to be built. The Egyptian
-  Theater in Seattle shows why: it is on the list `never` as closed, and its article says that it was to open again in December 2026.
+| `suggest` | Meaning | Suggested | A trail may lead through it | Places |
+|---|---|---|---|---|
+| `yes` | There is a way, or there likely is one | yes | yes | 1,587 |
+| `unknown` | Nothing we know makes it interesting, or nothing speaks for a way in | no | yes | 841 |
+| `closed for now` | Shut, and likely to open again. With a date to look again | no | no | 18 |
+| `no` | There is surely no way, or it is no place to go to | no | yes, unless it is on `never` | 413 |
+
+- **A closed place never comes back by itself.** When its date has come, the build warns and names it, and somebody finds out. The Egyptian
+  Theater in Seattle shows why: it was on the list `never` as closed, and it opened again in December 2026.
+- **The readers' knowledge has limits.** They had no network. Doubtful cases were looked up: there is no road to Mowich Lake since
+  the Fairfax Bridge closed for good in 2025, so the ten places around it are closed for now. None of the restaurants, bars and shops is on
+  the lists of closed ones that were found, but those lists are not complete.
 
 ## Context
 
@@ -72,18 +81,18 @@ there or see it? The next sorting uses the definition, for the places already re
   surely not available goes, and what nothing speaks for a way into. The price: now and then somebody finds a door closed.
 - **No trespassing, also not to a gem.** Ruins on public land, tours and a view from the street are in.
 - **Trails go around schools, around what is gone, closed or private, and around services for people in need.** What the rules cannot
-  see is on the list `never`: 46 places joined it: 43 found by reading, and two recording studios and a radio
+  see is on the list `never`: 43 places joined it after the first sorting, 76 after the second, and two recording studios and a radio
   station that have a music hook but likely no way in (Dylan). A place that is only no destination may be a link on the way, as a
   library system links its libraries. It is never the end of a trail.
-- **A written hook comes before a music hook.** A band once played at the zoo, but nobody can experience that there. For such a place
-  somebody writes a hook about what one finds there today. The music moments stay on its page.
+- **A written hook comes before a music hook.** A saxophonist once played at the art museum, but nobody can experience that
+  there. For such a place somebody writes a hook about what one finds there today. The music moments stay on its page.
 - **A photo is not needed.** A place is not worse because nobody has photographed it.
 - **`connected` stays complete.** It states facts, such as who built a school. It is not a suggestion.
 - **The mix is one setting,** `curiosity.api.little-known-share`, for `nearby` and for random suggestions. It can be changed at the start
   of the program, without a change to the code.
 - **25% is a starting value, not a rule of the product** (Dylan). The goal is that lesser-known places get meaningful exposure. A fixed
-  share does not promise that: among 370 of them, one comes up 62% as often in the random suggestions as a place with a hook. Among 800
-  it would be 29%.
+  share does not promise that: among 370 of them, one came up 62% as often in the random suggestions as a place with a hook. Among the 665
+  of today it is 46%. At a share of 35% it would be 75%, and at 42% both would come up equally often.
 
 ## Consequences
 
@@ -95,10 +104,8 @@ there or see it? The next sorting uses the definition, for the places already re
 - **A new region shows nothing until somebody has read its places,** except those with a music moment. The build names the
   places nobody has read yet. It does not name those with a music hook: nothing is missing on their page.
 - **Distances are straight lines.** A place across the water can look close.
-- **1,169 places without a photo wait to be read.** Dylan put that off on 2026-12-26. Until then the check `written_hooks`
-  warns, and its list of ten names can hide a new place among them. The count shows it.
-- **Fewer places are suggested: 1,062 instead of 1,698** (live since 2026-12-26). 633 of the 1,002 places without a hook in the file are left out,
-  among them 92 found earlier. The first build with this file therefore needs `--accept-drop`, because the guard blocks a loss
-  of more than 20%.
-- **Fewer pages have a trail,** because there are fewer places for one to end at: 558 of the 1,062 suggested places, against 623 of
-  the same places before.
+- **1,592 places are suggested,** 927 with a hook and 665 without (rehearsal on a copy of the live database). There were 1,698 before this
+  decision and 1,062 after the first sorting.
+- **The list `never` has 217 entries.** It holds what a trail must not lead through. Should it grow much further, a fifth answer in the file
+  would be the better place for it.
+- **Fewer pages have a trail** than before this decision: 864 of the 1,592 (54%), against 60%.

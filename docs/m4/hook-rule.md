@@ -91,10 +91,14 @@ Claude's readings of that:
   neighborhoods are `unknown`, unless the text names something particular to see or do.
 - **A road or trail that closes every winter is open.** A place is `closed for now` only while it is shut in its usual season.
 - **`no` is also for what is no place to go to:** agencies, tribes, areas on a map, events that are over, hospitals, freeways, services for
-  people in need, clubs for members, casinos, and shops for cannabis or sex.
+  people in need, clubs for members, casinos, and shops for cannabis or sex. A display outside for everybody still counts, such as the
+  Christmas lights at the Tulalip Resort Casino.
 - **The reader's own knowledge counts for the access,** unlike for a hook. It must be sure knowledge.
 - **Closed, private and off limits, a service for people in need, or a deadly event: also on the list `never`** in `application.yml`. A `no` or `unknown`
   alone still lets a trail lead through the place and does not hide its visit info.
+
+- **Where music happened, the place has a music hook already.** Write one only if the music is no reason to go there today. It replaces the
+  music hook.
 
 **A hook needs a `yes`.** It names the thing that makes the place interesting, so it must be something one can experience. The one
 exception is a place that is closed for now: it keeps its hook in the file, and nobody sees it until the place opens.

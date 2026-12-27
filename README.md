@@ -631,7 +631,7 @@ ID would come back without anyone knowing.
 **Main hooks** (`curated.place_hook`) go to suggested places only. The first of these that a place has:
 
 - the written hook (see [below](#written-hooks)). Where music happened, one is written only if the music is no reason to go
-  there today, as at a zoo where a band once played. The music moments stay on the page.
+  there today, as at an art museum where a saxophonist once played. The music moments stay on the page.
 - a release or session by an artist whose item has an English Wikipedia article. The artist with the most
   sitelinks wins, then the moment ranked first. Events are no hooks.
 - the place's history sentence (none is published now).
