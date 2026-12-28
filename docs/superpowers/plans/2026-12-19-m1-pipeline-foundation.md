@@ -35,6 +35,7 @@
 | After M4 | Hooks from full articles | Done, 2026-12-27 | Full Wikipedia articles stored for places whose introduction says too little, read again for a hook and for whether one can visit (ADR 0013) |
 | M5 | Discovery UI | In progress | React + TS single-page app: discovery → item page → follow links, plus an attribution component |
 | M6 | Accounts, collections, novelty | Planned | Login, collections, familiar/stretch/wildcard feed mix |
+| After M6 | What visitors send | Planned, its place in the order is open | Report a place, suggest a new place, add a photo, share. Listed in the M5 design under "What visitors send and keep". Needs a decision about writing (ADR 0008 covers reading only) |
 | M7 | More regions + deploy + polish | Planned | Japan / Portugal / US Southwest added; hosted live |
 
 ## Global Constraints

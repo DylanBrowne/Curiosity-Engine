@@ -37,7 +37,7 @@ hook stands next to it, because points alone give no reason to go.
 | Accounts and everything that needs one: sign-up, username, email, picture, password, deletion, saved places | M6 |
 | Content categories and Discovery Style. Categories need a pipeline job that sorts the kinds of places | M6 |
 | A language menu and translated hooks | Its own step right after M5 |
-| Sending places, reports or photos | After accounts |
+| Sending places, reports or photos | After accounts, see "What visitors send and keep" |
 | Terms of service, the full privacy policy, hosting, rate limits | Before the app goes public |
 | 2FA, notifications, data collection preferences | Only if a need appears |
 | Search, a filter, a list of all places | Not planned |
@@ -370,6 +370,47 @@ All are under MIT, BSD, Apache 2.0 or MPL 2.0.
 The look is Dylan's to decide, and a text cannot show it. So the first step of the build is a throwaway page: Explore and one place page
 with real places, in two or three directions, light and dark, wide and narrow. Dylan picks one or mixes them. Only then the real screens are
 built. The map style (Positron, Bright, Liberty, Dark or Fiord) is picked there too.
+
+**Picked by Dylan on 2026-12-28,** after six rounds. The page is `.superpowers/m5-look/relief.html` (not in Git). It has to feel natural
+and not generated, so it is made of real material:
+
+| | |
+|---|---|
+| Idea | A map cut out of layers of paper. The layers are height lines of a real shore, the Olympic side of Hood Canal |
+| Paper | A scan, calm and without grain. Buttons are pieces of the same paper; what is chosen is pressed into it. No gradients, no shine, few boxes |
+| Colors, dark | Page `#0c2536`, text `#e9eae4`, main button `#efc9b3`. Layers from navy over green to `#d9b8a2` |
+| Colors, light | Page `#e4e6e0`, text `#14272f`, main button `#1d4a5e` |
+| Map | The style Bright in our own colors (land `#f4f5ec`, water `#9fcbdc`, roads `#dcb878`), the same in dark and light. **Dylan wants it to stay exactly so** |
+| Type | Mona Sans, large: text 18 px, the hook on Explore 23 px, the name 46 px. National Park for the names on the map. Both are under the OFL |
+| Settings | Two columns over the whole width, each setting with one line that explains it |
+
+What differs from the sections above. Dylan saw it in the page and liked the whole, but was not asked about each point, so the plan for the
+app lists them again:
+
+- On Explore the name, the hook and "Open" come first and the photo below them. The 8 places are a numbered list under the map, with the
+  same numbers on the map.
+- The credits of a part stand together in one line. "Connected" and the trails are one part of the page.
+- A music moment that the hook already tells is not repeated.
+- "Directions" and "Show on the map" are at the top of a place's page. On a phone the menu is at the bottom.
+
+The shore needs a credit on the About page (Terrain Tiles on AWS: USGS and others). The paper is ambientCG's Paper001, CC0.
+
+## What visitors send and keep
+
+Dylan asked for these on 2026-12-26 and again on 2026-12-28, so that they are not forgotten. They are not part of M5. No button for them
+appears before it works, but the pages leave room for them.
+
+| Feature | Its place on the pages | What it needs first |
+|---|---|---|
+| Save a place (a star) and a list of saved places | Next to "Open" and "Directions"; the list in the menu | Nothing if it stays in the browser. An account to have it on every device |
+| Share a place | Next to the star | The app at a public address |
+| Report a place: closed, no way in, wrong position, out of place | At the end of a place's page | Storage, protection from spam, somebody who reads the reports |
+| Suggest a new place, with a description and photos | On Explore and on the About page | The same, and a rule for places that Wikidata does not have |
+| Add a photo | Where a place has none | A free license and the photographer's credit (Dylan, 2026-12-26). Wikimedia Commons first, an own upload later |
+| "Could you get in?" or ratings | A place's page | Open. Dylan asked whether ratings should exist |
+
+Everything that is sent has to be written somewhere, and the API only reads (ADR 0008). So the first step is a decision of its own about
+writing.
 
 ## Order of work
 
