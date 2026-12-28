@@ -287,7 +287,7 @@
       "Neighbor" : {
         "properties" : {
           "distanceMeters" : {
-            "description" : "The straight-line distance from the place of this page in meters, not the way by road.",
+            "description" : "The straight-line distance in meters from the place asked for, not the way by road.",
             "format" : "int32",
             "type" : "integer"
           },
@@ -416,7 +416,7 @@
             "description" : "Covers all that comes from Wikidata: the names and descriptions of this item and of those in `connected`, `nearby` and `trails`, the location of this item and of those in `nearby`, and the distances in `nearby`, which are computed from locations."
           },
           "suggested" : {
-            "description" : "Whether we suggest going there. False for a topic, and for a place that we do not suggest, such as a school, a closed place or one that nobody may enter.",
+            "description" : "Whether we suggest going there. False for a topic, and for a place that we do not suggest, such as a closed place, one that may be private, or one we know too little about. Please offer no map and no directions then.",
             "type" : "boolean"
           },
           "summary" : {
@@ -533,7 +533,7 @@
       "Places" : {
         "properties" : {
           "places" : {
-            "description" : "Up to 8 of the suggested places in the section, spread over it. Some of them may be lesser known; then their `hook` is null. Empty if the section has none, or if all of them are excluded.",
+            "description" : "Up to 8 of the suggested places in the part of the map, spread over it. Some of them may be lesser known; then their `hook` is null. Empty if there are none, or if all of them are excluded.",
             "items" : {
               "$ref" : "#/components/schemas/PlaceCard"
             },
@@ -545,7 +545,7 @@
             "type" : "integer"
           },
           "total" : {
-            "description" : "The number of all suggested places in the section.",
+            "description" : "The number of all suggested places in the part of the map.",
             "format" : "int32",
             "type" : "integer"
           }
@@ -759,7 +759,7 @@
     }
   },
   "info" : {
-    "description" : "Reasons to go outside: the page of a place or topic, and random places worth a visit.\n\nDistances are straight lines, not ways by road.\n\nEvery part of a page names its source and license. The names and descriptions of items, locations and the distances in `nearby` are from Wikidata and covered by the page's `source`; other parts have their own. A client must show them.\n\n`visit` holds everything that comes from OpenStreetMap, under the ODbL:\n[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). `snapshotAt` says how old the data is.\n\nWhoever wants the whole OpenStreetMap layer gets an export on request through the project's GitHub page, <https://github.com/DylanBrowne/Curiosity-Engine>. The pipeline that makes it is public there too.\n",
+    "description" : "Reasons to go outside: the page of a place or topic, and random places worth a visit.\n\nDistances are straight lines, not ways by road.\n\nEvery part of a page names its source and license. The names and descriptions of items, locations and the distances in `nearby` are from Wikidata and covered by the page's `source`; other parts have their own. A place in a part of the map has a `source` of its own for its name, description and location. A client must show each source and license.\n\n`visit` holds everything that comes from OpenStreetMap, under the ODbL:\n[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). `snapshotAt` says how old the data is.\n\nWhoever wants the whole OpenStreetMap layer gets an export on request through the project's GitHub page, <https://github.com/DylanBrowne/Curiosity-Engine>. The pipeline that makes it is public there too.\n",
     "title" : "Curiosity Engine API",
     "version" : "v1"
   },
@@ -846,7 +846,7 @@
           },
           {
             "description" : "The IDs of places to leave out, such as those already shown: at most 400, separated by commas.",
-            "example" : "Q5317,Q83125",
+            "example" : "Q1384356,Q5526323",
             "in" : "query",
             "name" : "exclude",
             "required" : false,
@@ -953,7 +953,7 @@
             }
           },
           {
-            "description" : "The ID of a place that comes first, as one of the 8. It is ignored if the place is not suggested or lies outside the section.",
+            "description" : "The ID of a place that comes first, as one of the 8. It is ignored if the place is not suggested or lies outside the part of the map.",
             "example" : "Q5317",
             "in" : "query",
             "name" : "include",
@@ -964,7 +964,7 @@
           },
           {
             "description" : "The IDs of places to leave out, such as those already shown: at most 400, separated by commas. The place of `include` comes all the same.",
-            "example" : "Q5317,Q83125",
+            "example" : "Q1384356,Q5526323",
             "in" : "query",
             "name" : "exclude",
             "required" : false,

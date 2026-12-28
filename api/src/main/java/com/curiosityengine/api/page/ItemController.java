@@ -47,7 +47,7 @@ class ItemController {
             @Parameter(description = "The Wikidata ID of the item: a Q and a number.", example = "Q5317")
             @PathVariable String qid,
             @Parameter(description = "The IDs of places to leave out, such as those already shown: at most 400, "
-                    + "separated by commas.", example = "Q5317,Q83125")
+                    + "separated by commas.", example = "Q1384356,Q5526323")
             @RequestParam(required = false) String exclude) {
         String id = ItemIds.one(qid);
         List<String> shown = ItemIds.list("exclude", exclude);

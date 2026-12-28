@@ -26,7 +26,8 @@ class OpenApiConfiguration {
 
             Every part of a page names its source and license. The names and descriptions of items, locations and the \
             distances in `nearby` are from Wikidata and covered by the page's `source`; other parts have their own. \
-            A client must show them.
+            A place in a part of the map has a `source` of its own for its name, description and location. \
+            A client must show each source and license.
 
             `visit` holds everything that comes from OpenStreetMap, under the ODbL:
             [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). `snapshotAt` says how old \

@@ -8,8 +8,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Picks suggested places in a part of the map, anew at each request and spread over it (ADR 0012). Every suggested place
- * is looked at: with this few, that is faster than the position index.
+ * Picks suggested places in a part of the map, anew at each request: spread over it in fields (ADR 0014), and with the
+ * mix of ADR 0012. Every suggested place is looked at: with this few, that is faster than the position index.
  */
 @Repository
 class SectionRepository {

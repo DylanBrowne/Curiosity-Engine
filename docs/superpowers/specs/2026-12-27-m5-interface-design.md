@@ -141,8 +141,9 @@ then nothing hints at them.
   hook they are reading (my call).
 - They are spread over the visible part, see section 5.
 - They do not repeat until all in that part have been shown. The last set may have fewer than 8, and then the panel says "These are the
-  last new ones here". The next click starts over and says so. The app remembers the last 400 places it has shown, which is 50 sets. Only
-  the opening part and larger ones hold more than that; there an early place can come back before the last one was shown.
+  last new ones here". The next click starts over and says so. The app remembers the last 400 places it has shown, which is 50 sets.
+  Parts of the map around downtown Seattle hold more than that, even one of 10 by 10 km, and so do the places within 5 km of a place
+  there. There `remaining` never reaches 0, and an early place can come back before the last one was shown.
 - A part without places says so and offers "Show the whole region". That asks for 8 places from everywhere, and the map moves so that all 8
   are visible.
 - What has been shown is remembered for the browser tab, not for longer (my call). Tomorrow a place may come again.

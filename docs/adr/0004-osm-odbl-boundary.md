@@ -110,6 +110,8 @@ This is not legal advice.
 2. **How fine-grained "data type" is.** We treat "location point" (Wikidata) and "outline" (OSM) as
    different properties. The Regional Cuts guideline was not read.
 3. **Map tiles** (M5) fall under the separate OSMF Tile Usage Policy. Decide this in M5.
+   *Note, 2026-12-27:* answered in [ADR 0014](0014-web-app-and-its-map.md). The map comes from OpenFreeMap and not from
+   OpenStreetMap's own servers, so that policy does not apply. The corner credit of rule 8 stays.
 4. **Commercial hosting** would warrant a real legal review.
 
 ## Related decision, not made here

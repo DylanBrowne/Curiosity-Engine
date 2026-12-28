@@ -46,6 +46,7 @@ The graph holds 8,253 Puget Sound places and 536 topics (2026-12-24). The
 - M3b (OpenStreetMap) design: [`docs/superpowers/specs/2026-12-22-m3b-osm-design.md`](docs/superpowers/specs/2026-12-22-m3b-osm-design.md)
 - M4 (the API) design: [`docs/superpowers/specs/2026-12-24-m4-api-design.md`](docs/superpowers/specs/2026-12-24-m4-api-design.md).
   All three parts are built: the pipeline's decisions about what to show, the API, and the written hooks.
+- M5 (the interface) design: [`docs/superpowers/specs/2026-12-27-m5-interface-design.md`](docs/superpowers/specs/2026-12-27-m5-interface-design.md)
 - Architecture decisions: [`docs/adr/`](docs/adr/)
 
 OpenStreetMap data is © OpenStreetMap contributors, available under the
@@ -727,7 +728,8 @@ them). It answers, for example, `{ "distanceKm": 12.3, "place": { the page } }`;
 Two more parameters, which can be left out:
 
 - `exclude`: the IDs of places to leave out, at most 400, separated by commas. The API does not remember what it has shown.
-  Whoever sends the IDs of the places already shown gets none twice. Once `remaining` is 0, all have been shown.
+  Whoever sends the IDs of the places already shown gets none twice. Once `remaining` is 0, all have been shown; where many
+  more than 400 lie, as around downtown Seattle, it does not get there.
 - `include`: the ID of a place that comes first, as one of the 8, even if it is in `exclude`. It is ignored if the place is
   not suggested or lies outside.
 

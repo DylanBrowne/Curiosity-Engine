@@ -32,8 +32,8 @@ spring:
 
 curiosity:
   api:
-    # How many of the places the API leads to have no hook, from 0 to 1: of 8 places nearby 2, and one in five random
-    # suggestions. They are the lesser-known ones (ADR 0012).
+    # How many of the places the API leads to have no hook, from 0 to 1: of 8 places nearby or in a part of the map 2, and
+    # one in five random suggestions. They are the lesser-known ones (ADR 0012).
     little-known-share: 0.2
 
 # This computer only, until there is hosting.

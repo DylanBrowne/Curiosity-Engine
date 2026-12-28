@@ -70,10 +70,10 @@ class SuggestionController {
             @Parameter(description = "The northern side, a latitude from -90 to 90.", example = "47.7")
             @RequestParam(required = false) Double north,
             @Parameter(description = "The ID of a place that comes first, as one of the 8. It is ignored if the place "
-                    + "is not suggested or lies outside the section.", example = "Q5317")
+                    + "is not suggested or lies outside the part of the map.", example = "Q5317")
             @RequestParam(required = false) String include,
             @Parameter(description = "The IDs of places to leave out, such as those already shown: at most 400, "
-                    + "separated by commas. The place of `include` comes all the same.", example = "Q5317,Q83125")
+                    + "separated by commas. The place of `include` comes all the same.", example = "Q1384356,Q5526323")
             @RequestParam(required = false) String exclude) {
         Section section = new Section(west, south, east, north);
         String wanted = ItemIds.optional("include", include);

@@ -22,7 +22,8 @@ public record Page(
         @Schema(requiredMode = REQUIRED, description = "A short description from Wikidata. Null if it has none.")
         @Nullable String description,
         @Schema(requiredMode = REQUIRED, description = "Whether we suggest going there. False for a topic, and for a "
-                + "place that we do not suggest, such as a school, a closed place or one that nobody may enter.")
+                + "place that we do not suggest, such as a closed place, one that may be private, or one we know too "
+                + "little about. Please offer no map and no directions then.")
         boolean suggested,
         @Schema(requiredMode = REQUIRED, description = "The one or two sentences that are the reason to go. Null if "
                 + "we have none.")

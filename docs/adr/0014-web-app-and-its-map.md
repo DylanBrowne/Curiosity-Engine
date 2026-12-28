@@ -86,10 +86,10 @@ order the last fields would hardly ever get a turn.
 
 ## Consequences
 
-- **The app remembers the last 400 places,** which is 50 sets of 8, and the API takes no more. Only the part of the map
-  around downtown Seattle, where the app opens without a location, and larger ones hold more than that. There an early place
-  can come back before the last one was shown. A full list fits into the 8 KB that the address and the headers share
-  (`RequestLimitsIT`).
+- **The app remembers the last 400 places,** which is 50 sets of 8, and the API takes no more. Parts of the map around
+  downtown Seattle hold more than that, even one of 10 by 10 km. So do the places within 5 km of a place there: 653 around the
+  Paramount Theatre. There `remaining` never reaches 0, and an early place can come back before the last one was shown. A full
+  list fits into the 8 KB that the address and the headers share (`RequestLimitsIT`).
 - **The new requests are fast enough.** Measured on 2026-12-27 on a copy of the live data, 200 requests each. The plan
   allowed 50 ms.
 
