@@ -4,8 +4,9 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import font from '@fontsource/national-park/files/national-park-latin-600-normal.woff2?url'
 import type { Point, Section } from '../geo.ts'
-import type { View } from '../explore/sets.ts'
+import type { Size, View } from '../explore/sets.ts'
 import { words } from '../words.ts'
+import { free, onEarth } from './padding.ts'
 import { recolor } from './style.ts'
 
 export type { LayerSpecification, PaddingOptions, StyleSpecification } from 'maplibre-gl'
@@ -17,17 +18,19 @@ const GIVE_UP_AFTER_MS = 10_000
 const MAX_ZOOM = 15.5
 // Far enough out that places from the whole region fit on a phone too.
 const MIN_ZOOM = 5
-// Of the map, this much stays free however large the covered sides are.
-const ALWAYS_FREE = 80
+// Marks a change of size by the app, which is no move of the map.
+const SIZED = { sized: true }
 
 export type MapHandle = {
   /** The markers on the map, in the order of the Tab key. One that is there already stays, with its focus. */
   put(marks: { point: Point; element: HTMLElement; above: boolean }[]): void
   /** Brings the section into the part that nothing covers. */
   fit(section: Section): void
-  /** Goes to a view that was kept. */
-  show(view: View): void
-  view(): View
+  /** Goes to a view that was kept, gliding there unless `jump`. */
+  show(view: View, jump: boolean): void
+  view(): View & { size: Size }
+  /** Ends a move that is on its way where it is, and does not report it. */
+  stay(): void
   /** The part of the map that nothing covers. */
   section(): Section
   zoom(by: 1 | -1): void
@@ -37,17 +40,33 @@ export type MapHandle = {
 }
 
 const still = () => document.documentElement.dataset.motion === 'less'
-const within = (value: number, limit: number) => Math.min(Math.max(value, -limit), limit)
 const bounds = (s: Section): [[number, number], [number, number]] => [[s.west, s.south], [s.east, s.north]]
 
-/** Two opposite sides of the padding, made smaller if the box has no room for them. */
-function room(first: number, second: number, size: number): [number, number] {
-  const most = Math.max(0, size - ALWAYS_FREE)
-  const share = first + second > most ? most / (first + second) : 1
-  return [first * share, second * share]
+/** The style, once the worker is there too: without it the map would stay empty and nobody would be told. */
+async function loadStyle(signal: AbortSignal | undefined): Promise<StyleSpecification> {
+  signal?.throwIfAborted()
+  // One signal for both reasons to stop: the time is up, or nobody wants the map any more.
+  const stop = new AbortController()
+  const timer = setTimeout(() => stop.abort(), GIVE_UP_AFTER_MS)
+  const cancel = () => stop.abort()
+  signal?.addEventListener('abort', cancel)
+  try {
+    const load = async (address: string) => {
+      const answer = await fetch(address, { signal: stop.signal })
+      if (!answer.ok) throw new Error('not there')
+      return answer
+    }
+    const [style] = await Promise.all([load(STYLE), load(workerUrl)])
+    const read: StyleSpecification = await style.json()
+    signal?.throwIfAborted()
+    return read
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', cancel)
+  }
 }
 
-/** Null if there is no map: no WebGL2, no style in time, or its worker cannot be loaded. */
+/** Null if there is no map: no WebGL2, no style in time, no worker, or stopped by `signal`. */
 export async function createMap(
   box: HTMLElement,
   options: {
@@ -56,27 +75,17 @@ export async function createMap(
     label: string
     cooperative: boolean
     padding: PaddingOptions
+    /** Where the map has come to rest, after a move of the app or of the reader. */
     onView?(view: View): void
+    signal?: AbortSignal
   },
 ): Promise<MapHandle | null> {
   let padding = options.padding
-  const covered = () => {
-    const [left, right] = room(padding.left ?? 0, padding.right ?? 0, box.clientWidth)
-    const [above, below] = room(padding.top ?? 0, padding.bottom ?? 0, box.clientHeight)
-    return { top: above, bottom: below, left, right }
-  }
+  const covered = () => free(padding, box.clientWidth, box.clientHeight)
 
   let map: MapLibre
   try {
-    const signal = AbortSignal.timeout(GIVE_UP_AFTER_MS)
-    const load = async (address: string) => {
-      const answer = await fetch(address, { signal })
-      if (!answer.ok) throw new Error('not there')
-      return answer
-    }
-    // The worker too: without it the map would stay empty and nobody would be told.
-    const [style] = await Promise.all([load(STYLE), load(workerUrl)])
-    const read: StyleSpecification = await style.json()
+    const read = await loadStyle(options.signal)
     const { view, section } = options
     map = new MapLibre({
       container: box,
@@ -86,6 +95,8 @@ export async function createMap(
         : { bounds: bounds(section), fitBoundsOptions: { padding: covered() } }),
       // The credit is our own, so that it never folds.
       attributionControl: false,
+      // The app says when the size changed: what the library does by itself cannot be told from a move.
+      trackResize: false,
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
@@ -112,11 +123,23 @@ export async function createMap(
   map.touchZoomRotate.disableRotation()
   map.keyboard.disableRotation()
 
-  const view = (): View => {
+  const view = () => {
     const { lat, lng } = map.getCenter()
-    return { center: { lat, lon: lng }, zoom: map.getZoom() }
+    const { clientWidth: width, clientHeight: height } = map.getContainer()
+    return { center: { lat, lon: lng }, zoom: map.getZoom(), size: { width, height } }
   }
-  map.on('moveend', () => options.onView?.(view()))
+  // A move that is cut short ends right there, with a moveend of its own. When the app cuts it short,
+  // that view must not be stored: the set shown by now is the one the map is about to go to.
+  let ending = false
+  const stop = () => {
+    ending = true
+    map.stop()
+    ending = false
+  }
+  map.on('moveend', (event) => {
+    if (ending || 'sized' in event) return
+    options.onView?.({ ...view(), moved: event.originalEvent !== undefined || 'reader' in event })
+  })
 
   // The reader's setting decides, not only the device's.
   const motion = (duration: number) => ({ duration: still() ? 0 : duration, essential: !still() })
@@ -137,30 +160,29 @@ export async function createMap(
       }
     },
     fit(section) {
-      // The box may have changed its height just now, before MapLibre has noticed.
-      map.resize()
+      stop()
+      // The box may have changed its size just now.
+      map.resize(SIZED)
       map.fitBounds(bounds(section), { padding: covered(), maxZoom: MAX_ZOOM, ...motion(500) })
     },
-    show({ center, zoom }) {
-      map.resize()
-      map.easeTo({ center: [center.lon, center.lat], zoom, ...motion(500) })
+    show({ center, zoom }, jump) {
+      stop()
+      map.resize(SIZED)
+      map.easeTo({ center: [center.lon, center.lat], zoom, ...motion(jump ? 0 : 500) })
     },
     view,
+    stay: stop,
     section() {
       const { clientWidth: width, clientHeight: height } = map.getContainer()
       const { top, bottom, left, right } = covered()
       const southWest = map.unproject([left, height - bottom])
       const northEast = map.unproject([width - right, top])
-      return {
-        west: within(southWest.lng, 180),
-        south: within(southWest.lat, 90),
-        east: within(northEast.lng, 180),
-        north: within(northEast.lat, 90),
-      }
+      return onEarth({ west: southWest.lng, south: southWest.lat, east: northEast.lng, north: northEast.lat })
     },
-    zoom: (by) => void map.easeTo({ zoom: map.getZoom() + by, ...motion(250) }),
+    zoom: (by) => void map.easeTo({ zoom: map.getZoom() + by, ...motion(250) }, { reader: true }),
     pad(next, cooperative) {
       padding = next
+      map.resize(SIZED)
       if (cooperative) map.cooperativeGestures.enable()
       else map.cooperativeGestures.disable()
     },

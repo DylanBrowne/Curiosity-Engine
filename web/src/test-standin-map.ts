@@ -6,6 +6,8 @@ import { createMap, type MapHandle } from './map/create.ts'
 
 export function mapStandIn(part: Section = { west: -122.4, south: 47.55, east: -122.3, north: 47.65 }) {
   const maps: ReturnType<typeof build>[] = []
+  // The size of the map's box, which a test can change.
+  const screenSize = { width: 936, height: 612 }
 
   function build(box: HTMLElement, options: Parameters<typeof createMap>[1]) {
     let marks: Parameters<MapHandle['put']>[0] = []
@@ -17,7 +19,8 @@ export function mapStandIn(part: Section = { west: -122.4, south: 47.55, east: -
       }),
       fit: vi.fn<MapHandle['fit']>(),
       show: vi.fn<MapHandle['show']>(),
-      view: vi.fn<MapHandle['view']>(() => ({ center: { lat: 47.6, lon: -122.35 }, zoom: 11 })),
+      view: vi.fn<MapHandle['view']>(() => ({ center: { lat: 47.6, lon: -122.35 }, zoom: 11, size: { ...screenSize } })),
+      stay: vi.fn<MapHandle['stay']>(),
       section: vi.fn<MapHandle['section']>(() => part),
       zoom: vi.fn<MapHandle['zoom']>(),
       pad: vi.fn<MapHandle['pad']>(),
@@ -34,6 +37,7 @@ export function mapStandIn(part: Section = { west: -122.4, south: 47.55, east: -
 
   return {
     maps,
+    size: screenSize,
     /** The one map that is on the screen. */
     live() {
       const found = maps.filter((map) => map.handle.remove.mock.calls.length === 0)

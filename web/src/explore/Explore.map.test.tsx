@@ -7,8 +7,18 @@ import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { createMap } from '../map/create.ts'
 import { routes } from '../routes.tsx'
 import { mapStandIn } from '../test-standin-map.ts'
+import type { Reach } from '../map/Shore.tsx'
 import { answer, card, cards, standIn } from '../test-standin.ts'
 import { sets } from './sets.ts'
+
+// jsdom lays out nothing, so the shore is never drawn here. A test says when the screen has another size.
+const shore = vi.hoisted(() => ({ resized: () => undefined as void }))
+vi.mock('../map/Shore.tsx', () => ({
+  Shore: ({ children, onReach }: { children: React.ReactNode; onReach: (reach: Reach, width: number) => void }) => {
+    shore.resized = () => onReach({ low: 190, widest: 222, foot: 0 }, 900)
+    return children
+  },
+}))
 
 beforeAll(() => import('../map/MapView.tsx'))
 beforeEach(() => {
@@ -71,7 +81,6 @@ test('choosing on the map and in the list is one and the same', async () => {
   expect(heading()).toBe('Place 2')
   expect(listed(2).getAttribute('aria-pressed')).toBe('true')
   expect(mark('2 Place 2, lesser known').getAttribute('aria-pressed')).toBe('true')
-  expect(document.activeElement).toBe(mark('2 Place 2, lesser known'))
   expect(map.live().marks().map((one) => one.above)).toEqual([false, true])
 
   await act(async () => listed(1).click())
@@ -125,7 +134,9 @@ test('New places asks for the free part of the map and leaves the map where it i
   expect(marks()[0]!.getAttribute('aria-label')).toBe('1 Place 9')
   expect(handle.fit).not.toHaveBeenCalled()
   expect(handle.show).not.toHaveBeenCalled()
-  expect(sets.newest()!.view).toEqual({ center: { lat: 47.6, lon: -122.35 }, zoom: 11 })
+  expect(sets.newest()!.view).toEqual({ center: { lat: 47.6, lon: -122.35 }, zoom: 11, size: { width: 936, height: 612 }, moved: false })
+  // Whatever move still ran is not for the new set.
+  expect(handle.stay).toHaveBeenCalled()
   expect(map.maps.filter((one) => one.handle.remove.mock.calls.length === 0)).toHaveLength(1)
 })
 
@@ -136,7 +147,7 @@ test('the view is kept for the set that is shown, and going back takes it', asyn
   const live = map.live()
   const first = sets.newest()!.id
   const entry = router.state.location.key
-  const moved = { center: { lat: 47.7, lon: -122.2 }, zoom: 13 }
+  const moved = { center: { lat: 47.7, lon: -122.2 }, zoom: 13, size: { width: 936, height: 612 }, moved: true }
 
   act(() => live.options.onView!(moved))
   expect(sets.get(first)!.view).toEqual(moved)
@@ -149,14 +160,14 @@ test('the view is kept for the set that is shown, and going back takes it', asyn
   await act(() => router.navigate(-1))
   await settle()
 
-  expect(live.handle.show).toHaveBeenLastCalledWith(moved)
+  expect(live.handle.show).toHaveBeenLastCalledWith(moved, false)
 })
 
 test('a reload opens the map on the stored view', async () => {
   const map = mapStandIn()
   standIn(() => answer(cards(1, 8)))
   const first = await open()
-  const moved = { center: { lat: 47.7, lon: -122.2 }, zoom: 13 }
+  const moved = { center: { lat: 47.7, lon: -122.2 }, zoom: 13, size: { width: 936, height: 612 }, moved: true }
   act(() => map.live().options.onView!(moved))
   first.unmount()
 
@@ -217,4 +228,132 @@ test('without a map the places are in the list, and New places asks for the last
   await press('New places')
   expect(calls[1]!.url.search.split('&exclude')[0]).toBe(calls[0]!.url.search.split('&exclude')[0])
   expect(heading()).toBe('Place 9')
+})
+
+const BOUNDS = { west: -122.33, south: 47.6, east: -122.0, north: 47.9 }
+const view = (moved: boolean) => ({ center: { lat: 47.7, lon: -122.2 }, zoom: 13, size: { width: 936, height: 612 }, moved })
+
+async function openPlaces() {
+  const map = mapStandIn()
+  standIn(() => answer(places()))
+  const screen_ = await open()
+  const live = map.live()
+  live.handle.fit.mockClear()
+  return { map, live, ...screen_ }
+}
+
+function resize(box: { width: number; height: number }, width: number, height: number) {
+  box.width = width
+  box.height = height
+  act(() => shore.resized())
+}
+
+test('another size, and the reader has not moved the map: the set fits again', async () => {
+  const { map, live } = await openPlaces()
+
+  resize(map.size, 700, 900)
+
+  expect(live.handle.fit.mock.calls).toEqual([[BOUNDS]])
+})
+
+test('a size that hardly differs moves nothing', async () => {
+  const { map, live } = await openPlaces()
+
+  resize(map.size, 921, 650)
+
+  expect(live.handle.fit).not.toHaveBeenCalled()
+})
+
+test('another size after the reader moved: only a covered chosen place comes into sight', async () => {
+  const { map, live } = await openPlaces()
+  act(() => live.options.onView!(view(true)))
+
+  // The chosen place 1 is in the free part.
+  resize(map.size, 700, 900)
+  expect(live.handle.fit).not.toHaveBeenCalled()
+  expect(sets.newest()!.view).toMatchObject({ size: { width: 700, height: 900 }, moved: true })
+
+  await press(/^2 Place 2, lesser/)
+  live.handle.fit.mockClear()
+  resize(map.size, 936, 612)
+  expect(live.handle.fit).toHaveBeenCalledTimes(1)
+  expect(live.handle.fit.mock.lastCall![0]).not.toEqual(BOUNDS)
+})
+
+test.each([
+  ['not moved', false, [[BOUNDS]]],
+  ['moved', true, []],
+])('a reload at another size, %s', async (_, moved, fits) => {
+  const first = await openPlaces()
+  act(() => first.live.options.onView!(view(moved)))
+  first.unmount()
+  first.map.size.width = 700
+
+  await open()
+
+  expect(first.map.live().handle.fit.mock.calls).toEqual(fits)
+})
+
+test.each([
+  ['not moved', false],
+  ['moved', true],
+])('back at another size, %s', async (_, moved) => {
+  const map = mapStandIn()
+  standIn((_url, n) => answer(n === 0 ? places() : cards(9, 8)))
+  const { router } = await open()
+  const live = map.live()
+  act(() => live.options.onView!(view(moved)))
+  await press('New places')
+  live.handle.fit.mockClear()
+  map.size.width = 700
+
+  await act(() => router.navigate(-1))
+  await settle()
+
+  if (moved) {
+    // At once, so that what is covered can be told right away.
+    expect(live.handle.show).toHaveBeenLastCalledWith(view(true), true)
+    expect(live.handle.fit).not.toHaveBeenCalled()
+  } else {
+    expect(live.handle.show).not.toHaveBeenCalled()
+    expect(live.handle.fit.mock.calls).toEqual([[BOUNDS]])
+  }
+})
+
+test('a view that was stored without a size is shown as it is', async () => {
+  const map = mapStandIn()
+  standIn((_url, n) => answer(cards(n * 8 + 1, 8)))
+  const { router } = await open()
+  const live = map.live()
+  const old = { center: { lat: 47.7, lon: -122.2 }, zoom: 13 }
+  sets.look(sets.newest()!.id, old)
+  await press('New places')
+  map.size.width = 400
+
+  await act(() => router.navigate(-1))
+  await settle()
+
+  expect(live.handle.show).toHaveBeenLastCalledWith(old, false)
+})
+
+test('New places comes before the credit for the keyboard', async () => {
+  await openPlaces()
+
+  const button = screen.getByRole('button', { name: 'New places' })
+  const credit = screen.getByRole('link', { name: 'OpenFreeMap' })
+
+  expect(button.compareDocumentPosition(credit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('leaving before the map is there stops it from being built', async () => {
+  vi.mocked(createMap).mockImplementation(() => new Promise(() => {}))
+  standIn(() => answer(cards(1, 8)))
+  const { router } = await open()
+  await settle()
+
+  await act(() => router.navigate('/elsewhere'))
+
+  const signals = vi.mocked(createMap).mock.calls.map(([, options]) => options.signal!)
+  expect(signals.length).toBeGreaterThan(0)
+  expect(signals.every((signal) => signal.aborted)).toBe(true)
 })

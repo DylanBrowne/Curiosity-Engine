@@ -28,7 +28,6 @@ function draw(shore: HTMLCanvasElement, width: number, height: number, lying: bo
     canvas.width = width * ratio
     canvas.height = high * ratio
   }
-  shore.style.width = `${width}px`
   shore.style.height = `${high}px`
   const all = shore.getContext('2d')
   const one = piece.getContext('2d')

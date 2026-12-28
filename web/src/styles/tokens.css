@@ -31,6 +31,9 @@
   --dent: inset 0 1.5px 3px rgb(2 10 16 / .55), inset 0 -1px 0 rgb(200 225 238 / .07);
   /* What lies at the bottom of the screen throws its shadow upward. */
   --lie-up: 0 -6px 18px rgb(2 10 16 / .35);
+  /* The two lines of the focus ring of a button on the map, the same by day and by night like the map. */
+  --ring-dark: #0a2233;
+  --ring-light: #fbf8ef;
   /* The shadows of the sheets of the shore: a wide soft one and a close one. */
   --shore-shadow: rgb(2 12 20 / .34);
   --shore-shadow-close: rgb(2 12 20 / .42);

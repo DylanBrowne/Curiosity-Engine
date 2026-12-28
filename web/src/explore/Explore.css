@@ -50,6 +50,9 @@
 .mapped .controls { position: absolute; left: calc(var(--shore, 0px) + 1.25rem); right: 1.25rem; bottom: 1.25rem; z-index: 5; align-items: flex-end; gap: .625rem; margin: 0; pointer-events: none; }
 .mapped .controls > *, .mapped .controls .trouble > * { pointer-events: auto; }
 .mapped .controls .trouble { gap: .625rem; align-items: flex-end; pointer-events: none; }
+.credit-place { display: contents; }
+/* The app's ring can hardly be seen on the light map. A light and a dark line together show on land, water and shore. */
+.mapped .controls .button:focus-visible { outline: 2px solid var(--ring-dark); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ring-light), var(--lie); }
 /* Words on the map lie on a piece of paper. */
 .mapped .controls p { padding: .625rem .875rem; border-radius: 3px; background: var(--piece); color: var(--ink); box-shadow: var(--lie); }
 

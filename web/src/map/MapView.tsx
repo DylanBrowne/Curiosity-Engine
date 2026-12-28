@@ -3,33 +3,19 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useSt
 import { createPortal } from 'react-dom'
 import type { PlaceCard } from '../api/client.ts'
 import { around, contains, DOWNTOWN, type Point, type Section } from '../geo.ts'
-import type { PlaceSet, View } from '../explore/sets.ts'
+import type { PlaceSet, Size, View } from '../explore/sets.ts'
 import { ExternalLink } from '../parts/ExternalLink.tsx'
 import { Plate } from '../parts/Plate.tsx'
 import { words } from '../words.ts'
 import { createMap, type MapHandle, type PaddingOptions } from './create.ts'
-import { Shore, type Reach } from './Shore.tsx'
+import { covered } from './padding.ts'
+import { Shore } from './Shore.tsx'
 import { mapVariables } from './style.ts'
 import './MapView.css'
 
 const PHONE = '(max-width: 47.4375em)'
-// Half a marker and a little air, so that one at the edge of the free part is clear of what covers.
-const MARKER_ROOM = 22
-
-/** What the shore, the buttons and the credit cover: the values of the picked look. */
-function covered(lying: boolean, width: number, shore: Reach): PaddingOptions {
-  if (lying) return { top: 46, bottom: Math.max(214, shore.foot + 82), left: 34, right: 74 }
-  const wide = window.innerWidth > 1700
-  const padding = {
-    top: 86,
-    bottom: window.innerWidth < 1430 ? 140 : 104,
-    left: Math.max(wide ? 220 : 246, shore.widest + MARKER_ROOM),
-    right: wide ? 180 : 134,
-  }
-  // On a small map these would leave hardly any of it. Then only what is really covered counts.
-  if (width - padding.left - padding.right >= 320) return padding
-  return { ...padding, left: shore.widest + MARKER_ROOM, right: 80 }
-}
+// Within this the screen has the same size: a scrollbar, or a name on two lines in the list, change no more.
+const sameSize = (a: Size, b: Size) => Math.abs(a.width - b.width) <= 20 && Math.abs(a.height - b.height) <= 48
 
 function boundsOf(places: PlaceCard[]): Section {
   const lats = places.map((place) => place.location.lat)
@@ -46,15 +32,24 @@ function reveal(map: MapHandle, point: Point) {
   map.fit({ west: point.lon - lon, south: point.lat - lat, east: point.lon + lon, north: point.lat + lat })
 }
 
+/** For a screen of another size: all places again, or, once the reader moved the map, only the chosen one. */
+function adapt(map: MapHandle, set: PlaceSet, moved: boolean) {
+  if (!moved) return map.fit(boundsOf(set.places))
+  const chosen = set.places.find((place) => place.qid === set.selected)
+  if (chosen) reveal(map, chosen.location)
+}
+
 export type MapViewProps = {
   set: PlaceSet | null
   onSelect: (qid: string) => void
   onView: (view: View) => void
   handle: Ref<MapHandle | null>
   onMissing: () => void
+  /** Where the credit goes, so that it comes after the buttons for the keyboard. */
+  creditPlace: HTMLElement | null
 }
 
-export default function MapView({ set, onSelect, onView, handle, onMissing }: MapViewProps) {
+export default function MapView({ set, onSelect, onView, handle, onMissing, creditPlace }: MapViewProps) {
   const [map, setMap] = useState<MapHandle | null>(null)
   const [lying, setLying] = useState(() => window.matchMedia(PHONE).matches)
   const box = useRef<HTMLDivElement>(null)
@@ -63,11 +58,16 @@ export default function MapView({ set, onSelect, onView, handle, onMissing }: Ma
   const made = useRef<string | null>(null)
   const shown = useRef<string | null>(null)
   const chosen = useRef<string | null>(null)
+  // The screen the view was made for, and whether the reader has moved the map since the set came.
+  const sized = useRef<{ size: Size; lying: boolean } | null>(null)
+  const moved = useRef(false)
   const latest = useRef({ set, onView, onMissing })
 
   useLayoutEffect(() => {
     latest.current = { set, onView, onMissing }
   })
+
+  const keep = (view: View) => latest.current.onView({ ...view, moved: moved.current })
 
   useEffect(() => {
     const phone = window.matchMedia(PHONE)
@@ -81,7 +81,7 @@ export default function MapView({ set, onSelect, onView, handle, onMissing }: Ma
     const own = document.createElement('div')
     own.className = 'map'
     box.current?.append(own)
-    let left = false
+    const stop = new AbortController()
     let created: MapHandle | null = null
     const first = latest.current.set
     made.current = first?.id ?? null
@@ -92,9 +92,13 @@ export default function MapView({ set, onSelect, onView, handle, onMissing }: Ma
       label: words.map.label,
       cooperative: window.matchMedia(PHONE).matches,
       padding: padding.current,
-      onView: (view) => latest.current.onView(view),
+      onView: (view) => {
+        moved.current ||= view.moved === true
+        keep(view)
+      },
+      signal: stop.signal,
     }).then((ready) => {
-      if (left) return ready?.remove()
+      if (stop.signal.aborted) return ready?.remove()
       if (!ready) return latest.current.onMissing()
       // The screen may have changed its size while the map loaded.
       ready.pad(padding.current, window.matchMedia(PHONE).matches)
@@ -102,7 +106,7 @@ export default function MapView({ set, onSelect, onView, handle, onMissing }: Ma
       setMap(ready)
     })
     return () => {
-      left = true
+      stop.abort()
       created?.remove()
       own.remove()
       setMap(null)
@@ -134,14 +138,30 @@ export default function MapView({ set, onSelect, onView, handle, onMissing }: Ma
     const first = shown.current === null
     shown.current = set.id
     chosen.current = set.selected
+    const { size } = map.view()
+    sized.current = { size, lying: window.matchMedia(PHONE).matches }
+    const kept = set.view
+    const other = kept?.size !== undefined && !sameSize(kept.size, size)
+    moved.current = kept?.moved ?? false
     // The map was made with this set in sight.
     if (first && made.current === set.id) {
-      if (!set.view) latest.current.onView(map.view())
-    } else if (set.view) map.show(set.view)
+      if (other) adapt(map, set, moved.current)
+      if (other && moved.current) keep(map.view())
+      if (!kept) keep(map.view())
+    } else if (kept && !other) map.show(kept, false)
+    else if (kept && moved.current) {
+      // At once, so that what is covered can be told right away.
+      map.show(kept, true)
+      adapt(map, set, true)
+      keep(map.view())
+    } else if (kept) adapt(map, set, false)
     else if (first) map.fit(set.section ?? boundsOf(set.places))
     else if (!set.section) map.fit(boundsOf(set.places))
-    // "New places" asked for what is in sight, so the map stays. Kept for going back.
-    else latest.current.onView(map.view())
+    else {
+      // "New places" asked for what is in sight, so the map stays. Kept for going back.
+      map.stay()
+      keep(map.view())
+    }
   }, [map, set])
 
   useEffect(() => {
@@ -156,8 +176,16 @@ export default function MapView({ set, onSelect, onView, handle, onMissing }: Ma
       <Shore
         lying={lying}
         onReach={(shore, width) => {
-          padding.current = covered(lying, width, shore)
-          map?.pad(padding.current, lying)
+          padding.current = covered(lying, width, window.innerWidth, shore)
+          if (!map) return
+          map.pad(padding.current, lying)
+          const { size } = map.view()
+          const was = sized.current
+          const now = latest.current.set
+          if (!was || !now || (sameSize(was.size, size) && was.lying === lying)) return
+          sized.current = { size, lying }
+          adapt(map, now, moved.current)
+          if (moved.current) keep(map.view())
         }}
       >
         <div ref={box} className="map-ground" style={mapVariables} />
@@ -197,11 +225,15 @@ export default function MapView({ set, onSelect, onView, handle, onMissing }: Ma
           ))}
         </div>
       )}
-      <div className="map-credit" style={mapVariables}>
-        <ExternalLink href="https://openfreemap.org">{words.map.credit.openFreeMap}</ExternalLink>
-        <ExternalLink href="https://www.openmaptiles.org/">{words.map.credit.openMapTiles}</ExternalLink>
-        <ExternalLink href="https://www.openstreetmap.org/copyright">{words.map.credit.osm}</ExternalLink>
-      </div>
+      {creditPlace &&
+        createPortal(
+          <div className="map-credit" style={mapVariables}>
+            <ExternalLink href="https://openfreemap.org">{words.map.credit.openFreeMap}</ExternalLink>
+            <ExternalLink href="https://www.openmaptiles.org/">{words.map.credit.openMapTiles}</ExternalLink>
+            <ExternalLink href="https://www.openstreetmap.org/copyright">{words.map.credit.osm}</ExternalLink>
+          </div>,
+          creditPlace,
+        )}
     </>
   )
 }

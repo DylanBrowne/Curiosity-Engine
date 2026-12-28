@@ -4,7 +4,9 @@ import type { PlaceCard } from '../api/client.ts'
 import { contains, outward, type Point, type Section } from '../geo.ts'
 import { read, write } from '../storage.ts'
 
-export type View = { center: Point; zoom: number }
+export type Size = { width: number; height: number }
+// `size` is that of the map's box when it was stored, `moved` whether the reader moved the map.
+export type View = { center: Point; zoom: number; size?: Size; moved?: boolean }
 export type Notice = 'last' | 'startedOver' | null
 export type PlaceSet = {
   id: string
@@ -29,6 +31,8 @@ type Check = (value: unknown) => boolean
 const text: Check = (value) => typeof value === 'string'
 const number: Check = (value) => typeof value === 'number'
 const orNull = (check: Check): Check => (value) => value === null || check(value)
+// What older data does not have yet.
+const orMissing = (check: Check): Check => (value) => value === undefined || check(value)
 const listOf = (check: Check): Check => (value) => Array.isArray(value) && value.every(check)
 const shape = (fields: Record<string, Check>): Check => (value) => {
   if (typeof value !== 'object' || value === null) return false
@@ -54,7 +58,14 @@ const placeSet = shape({
   places: listOf(card),
   selected: text,
   section: orNull(shape({ west: number, south: number, east: number, north: number })),
-  view: orNull(shape({ center: point, zoom: number })),
+  view: orNull(
+    shape({
+      center: point,
+      zoom: number,
+      size: orMissing(shape({ width: number, height: number })),
+      moved: orMissing((value) => typeof value === 'boolean'),
+    }),
+  ),
   notice: orNull((value) => value === 'last' || value === 'startedOver'),
 })
 const stored = shape({ sets: listOf(placeSet), shown: listOf(shape({ qid: text, at: point })) })

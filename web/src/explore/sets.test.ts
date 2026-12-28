@@ -104,3 +104,23 @@ test('clear forgets everything', async () => {
   expect((await load()).newest()).toBe(null)
   expect(sets.shown()).toEqual([])
 })
+
+test('a view keeps its size and whether the reader moved it', async () => {
+  const view = { center: { lat: 47.6, lon: -122.3 }, zoom: 12, size: { width: 936, height: 612 }, moved: true }
+  const sets = await load()
+  sets.add(set(1))
+  sets.look('set1', view)
+
+  const after = await load()
+
+  expect(after.get('set1')?.view).toEqual(view)
+})
+
+test('a view with a size that is none is thrown away', async () => {
+  const view = { center: { lat: 47.6, lon: -122.3 }, zoom: 12, size: { width: 'wide' } }
+  sessionStorage.setItem(KEY, JSON.stringify({ sets: [{ ...set(1), view }], shown: [] }))
+
+  const sets = await load()
+
+  expect(sets.newest()).toBe(null)
+})

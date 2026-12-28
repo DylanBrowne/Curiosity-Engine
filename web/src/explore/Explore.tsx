@@ -51,6 +51,7 @@ export function Explore() {
   const chosen = useRef(false)
   const map = useRef<MapHandle>(null)
   const [missing, setMissing] = useState(false)
+  const [creditPlace, setCreditPlace] = useState<HTMLDivElement | null>(null)
 
   const id = setIn(location.state)
   const own = id === null ? null : sets.get(id)
@@ -166,6 +167,7 @@ export function Explore() {
                 if (set) sets.look(set.id, view)
               }}
               onMissing={noMap}
+              creditPlace={creditPlace}
             />
           </Suspense>
         )}
@@ -192,6 +194,7 @@ export function Explore() {
             </div>
           )}
         </div>
+        {!missing && <div className="credit-place" ref={setCreditPlace} />}
       </div>
 
       {/* Its room is kept while there is no set yet, so that the map does not change its height. */}
