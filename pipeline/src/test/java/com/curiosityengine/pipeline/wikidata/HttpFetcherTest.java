@@ -25,6 +25,8 @@ import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class HttpFetcherTest {
 
@@ -99,6 +101,28 @@ class HttpFetcherTest {
                 .isInstanceOf(UpstreamException.class)
                 .hasMessageContaining("503");
         assertThat(server.requests()).hasSize(3);
+    }
+
+    /** 502 and 504 come from the server in front when the one behind it is gone or slow for a moment. */
+    @ParameterizedTest
+    @ValueSource(ints = {429, 502, 503, 504})
+    void retriesWhatPassesByItself(int status) {
+        AtomicInteger calls = new AtomicInteger();
+        server.on("/x", r -> calls.incrementAndGet() < 3 ? Response.status(status) : Response.ok("{\"ok\":true}"));
+
+        assertThat(fetcher.get(server.uri("/x"))).isEqualTo("{\"ok\":true}");
+        assertThat(server.requests()).hasSize(3);
+    }
+
+    /** The Wikidata Query Service answers 500 to a query that is too slow. Sending it again would only add load. */
+    @Test
+    void throwsImmediatelyOn500() {
+        server.on("/x", r -> Response.status(500));
+
+        assertThatThrownBy(() -> fetcher.get(server.uri("/x")))
+                .isInstanceOf(UpstreamException.class)
+                .hasMessageContaining("500");
+        assertThat(server.requests()).hasSize(1);
     }
 
     @Test

@@ -337,7 +337,7 @@ to a place name in its subjects, `(wash.)` for `puget-sound`. Without it, or if 
 exits `2` and nothing runs.
 
 Unlike `enrich-music`, one request that still fails ends the run, and nothing is written to staging. Only
-429, 503 and I/O errors are retried. The run also fails, even with `--accept-drop`, if Open Library has no
+429, 502, 503, 504 and I/O errors are retried. The run also fails, even with `--accept-drop`, if Open Library has no
 book for any town or person: check `base-url`. Before writing staging, the job checks that at least 80% of
 the places and linked people that have a book now would still have one (`book_item_count_drop`). Use
 `--accept-drop` as for `enrich`: only once you know why the number fell.
@@ -1153,7 +1153,7 @@ refetch, delete that title's latest row in `raw.wikipedia_page`, or in `raw.wiki
   than 25% and ends the run. The same holds for releases.
 - **A small region has no room for an unusable article either.** If `enrich` needs four or fewer full articles, one unusable article is more
   than 20% and stops every run, because this check compares with what is needed. `--accept-drop` lets one run through at a time.
-- **A full article that Wikipedia never delivers stops every `enrich`.** Only 429, 503 and network errors are
+- **A full article that Wikipedia never delivers stops every `enrich`.** Only 429, 502, 503, 504 and network errors are
   tried again, up to 3 times in all. If the run fails with a server error, start `enrich` again: it goes on where it stopped. If it
   stops at the same title twice, that place blocks the run. Then answer `no` for it in `written-hooks.tsv` until Wikipedia delivers
   the article again.
