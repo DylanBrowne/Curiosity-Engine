@@ -1,5 +1,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+/* Percent of the browser's own size, so that what the reader set there still counts. */
+html[data-text='large'] { font-size: 112.5%; }
+html[data-text='larger'] { font-size: 125%; }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
@@ -42,9 +45,7 @@ a:hover { text-decoration-color: currentColor; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-}
+html[data-motion='less'] *, html[data-motion='less'] *::before, html[data-motion='less'] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 
 @media (max-width: 47.4375em) {
   h1 { font-size: 2.25rem; }

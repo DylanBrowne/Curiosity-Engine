@@ -5,6 +5,12 @@ export const words = {
   name,
   title: (screen: string) => `${screen}, ${name}`,
   menu: 'Main',
+  distance: {
+    feet: (count: number) => `${count} ft`,
+    miles: (count: string) => `${count} mi`,
+    meters: (count: number) => `${count} m`,
+    kilometers: (count: string) => `${count} km`,
+  },
   explore: 'Explore',
   start: {
     heading: 'Explore',
