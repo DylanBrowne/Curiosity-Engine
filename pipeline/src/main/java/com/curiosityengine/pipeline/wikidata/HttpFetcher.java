@@ -27,7 +27,8 @@ import org.springframework.stereotype.Component;
  *
  * <ul>
  *   <li>Every request waits until at least {@code minDelayMs} has passed since the previous one.
- *   <li>429 (rate limited), 503 (unavailable), and I/O errors (including timeouts) are retried up to
+ *   <li>429 (rate limited), 502 and 504 (a server in front got no good answer from the one behind it),
+ *       503 (unavailable), and I/O errors (including timeouts) are retried up to
  *       {@code maxAttempts} total, with an exponential backoff. If the server sends a longer
  *       {@code Retry-After} in seconds, we wait that long (capped at
  *       {@value #MAX_RETRY_AFTER_SECONDS}s). A shorter one changes nothing, because a busy server can
@@ -39,7 +40,7 @@ import org.springframework.stereotype.Component;
 public class HttpFetcher {
 
     private static final Logger log = LoggerFactory.getLogger(HttpFetcher.class);
-    private static final Set<Integer> RETRYABLE = Set.of(429, 503);
+    private static final Set<Integer> RETRYABLE = Set.of(429, 502, 503, 504);
     static final long MAX_RETRY_AFTER_SECONDS = 60;
     // Above WDQS's own ~60 s query limit, so a hopeless query ends with the server's 500 (not
     // retried) rather than a client timeout (retried as I/O), which would re-send a heavy query.
