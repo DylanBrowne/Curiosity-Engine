@@ -65,6 +65,6 @@ number of the hook that is not in the quoted words must still stay in the introd
   leaves the hook out and names it.
 - **A hook from the body of an article goes away when an edit changes its quoted words,** as one from the introduction does. The check
   `written_hooks` names the place.
-- **If fewer places are without a hook, each of them comes up more often,** because their share of the random suggestions stays 25%
-  (ADR 0012). Dylan decides about the share once the real numbers are known.
+- **If fewer places are without a hook, each of them comes up more often,** because their share of the random suggestions is fixed
+  (ADR 0012). With the real numbers known, Dylan lowered it from 25% to 20% on 2026-12-27.
 - **Raw text grows by about 5 million characters,** and by each edited article after that.

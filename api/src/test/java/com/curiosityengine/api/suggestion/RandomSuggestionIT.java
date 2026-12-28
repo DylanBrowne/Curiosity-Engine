@@ -134,9 +134,9 @@ class RandomSuggestionIT extends ApiTestBase {
         assertThat(suggestions.random(new Range(47.6, -122.3, 20.0, null), false).orElseThrow().qid()).isEqualTo("Q2");
     }
 
-    /** The share is 0.25, so 75 of 300 on average. By chance it fails less than once in a million runs. */
+    /** The share is 0.2, so 60 of 300 on average. By chance it fails less than once in a million runs. */
     @Test
-    void aboutAQuarterIsLittleKnown() {
+    void aboutOneInFiveIsLittleKnown() {
         suggested("Q1", 47.6, -122.3);
         graph.place("Q2", "With a hook", 47.7, -122.3);
         graph.suggestion("Q2", true);
@@ -146,7 +146,7 @@ class RandomSuggestionIT extends ApiTestBase {
             littleKnown += service.random(new Range(null, null, null, null)).place().qid().equals("Q1") ? 1 : 0;
         }
 
-        assertThat(littleKnown).isBetween(36, 114);
+        assertThat(littleKnown).isBetween(27, 97);
     }
 
     @Test

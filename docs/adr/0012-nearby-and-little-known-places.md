@@ -95,6 +95,8 @@ So the file has four answers. The first sorting on the same day had only asked w
 - **25% is a starting value, not a rule of the product** (Dylan). The goal is that lesser-known places get meaningful exposure. A fixed
   share does not promise that: among 370 of them, one came up 62% as often in the random suggestions as a place with a hook. Among the 658
   of today it is 47%. At a share of 35% it would be 76%, and at 42% both would come up equally often.
+  *Note, 2026-12-27:* the share is 20% now (Dylan). The hooks from full articles ([ADR 0013](0013-full-articles.md)) leave 376 lesser-known
+  places next to 1,361 with a hook. At 25% each would come up 1.2 times as often as a place with a hook, at 20% it is 0.9 times.
 
 ## Consequences
 

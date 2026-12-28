@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *                         text says too little for a reason to go.
  */
 @ConfigurationProperties("curiosity.api")
-public record DiscoveryProperties(@DefaultValue("0.25") double littleKnownShare) {
+public record DiscoveryProperties(@DefaultValue("0.2") double littleKnownShare) {
 
     /** Stops the start if the share is none. Written this way around, it also refuses NaN. */
     public DiscoveryProperties {

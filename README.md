@@ -1136,7 +1136,7 @@ refetch, delete that title's latest row in `raw.wikipedia_page`, or in `raw.wiki
   stops at the same title twice, that place blocks the run. Then answer `no` for it in `written-hooks.tsv` until Wikipedia delivers
   the article again.
 - **Two in five suggested places have no main hook** (658 of 1,584), because what was read about them gives no reason to go. They are
-  the lesser-known places: one in four random suggestions, and 2 of 8 places nearby.
+  the lesser-known places: one in five random suggestions, and 2 of 8 places nearby.
 - **A closed venue can still be suggested** if its Wikipedia article has not noticed. The rules know only what the texts say.
 - **A place nobody has read is not suggested,** unless it has a music moment. After an `ingest`, the check `written_hooks` counts the new ones.
 - **Some positions are wrong.** They come from Wikidata. A place that moved can still have its old position, and the Suquamish Museum is 3 km
