@@ -232,8 +232,7 @@ class NearbyIT extends ApiTestBase {
                 .andExpect(content().contentType("application/problem+json"))
                 .andReturn().getResponse().getContentAsString();
 
-        // Only the address of the request differs.
-        assertThat(other).isEqualTo(page.replace("/api/v1/items/Q404", "/api/v1/items/Q404/nearby"));
+        assertThat(other).isEqualTo(page);
     }
 
     @Test

@@ -385,6 +385,28 @@ class SectionIT extends ApiTestBase {
         }
     }
 
+    /**
+     * Every field has one of each kind, so all of them have the first turn of their field. Only its place in the order of
+     * its kind makes the wanted one count among the 2.
+     */
+    @Test
+    void wantedPlaceKeepsTheMixWhenEveryFieldHasBothKinds() throws Exception {
+        for (int field = 0; field < 16; field++) {
+            double lat = 47.525 + (field / 4) * 0.05;
+            double lon = -122.375 + (field % 4) * 0.05;
+            withAHook(100 + field, 1, lat, lon);
+            littleKnown(200 + field, 1, lat, lon);
+        }
+
+        for (int i = 0; i < TIMES; i++) {
+            JsonNode answer = ok(SECTION + "&include=Q200");
+
+            assertThat(qids(answer)).hasSize(8).doesNotHaveDuplicates();
+            assertThat(qids(answer).getFirst()).isEqualTo("Q200");
+            assertThat(places(answer)).filteredOn(place -> place.get("hook").isNull()).hasSize(2);
+        }
+    }
+
     /** "Show on the map" for a place that was already shown. */
     @Test
     void includeWinsOverExclude() throws Exception {

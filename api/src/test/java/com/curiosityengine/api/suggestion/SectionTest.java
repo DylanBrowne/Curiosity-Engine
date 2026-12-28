@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.curiosityengine.api.error.InvalidRangeException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class SectionTest {
 
@@ -13,20 +15,30 @@ class SectionTest {
         assertRefused(Double.NaN, 47.5, -122.2, 47.7, "The parameter 'west' must be a finite number.");
     }
 
-    @Test
-    void sidesBelongTogether() {
-        assertRefused(-122.4, 47.5, null, null,
-                "The parameters 'west', 'south', 'east' and 'north' belong together. Give all or none.");
-    }
-
-    @Test
-    void longitudeHasALimit() {
-        assertRefused(-181.0, 47.5, -122.2, 47.7, "The parameter 'west' must be between -180 and 180.");
-    }
-
-    @Test
-    void latitudeHasALimit() {
-        assertRefused(-122.4, 47.5, -122.2, 90.1, "The parameter 'north' must be between -90 and 90.");
+    /** Each side is left out alone, and each limit is exceeded alone, so that none of these checks can go missing. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+                   | 47.5  | -122.2 | 47.7  | The parameters 'west', 'south', 'east' and 'north' belong together. \
+            Give all or none.
+            -122.4 |       | -122.2 | 47.7  | The parameters 'west', 'south', 'east' and 'north' belong together. \
+            Give all or none.
+            -122.4 | 47.5  |        | 47.7  | The parameters 'west', 'south', 'east' and 'north' belong together. \
+            Give all or none.
+            -122.4 | 47.5  | -122.2 |       | The parameters 'west', 'south', 'east' and 'north' belong together. \
+            Give all or none.
+            -122.4 | 47.5  |        |       | The parameters 'west', 'south', 'east' and 'north' belong together. \
+            Give all or none.
+            -180.1 | 47.5  | -122.2 | 47.7  | The parameter 'west' must be between -180 and 180.
+            180.1  | 47.5  | -122.2 | 47.7  | The parameter 'west' must be between -180 and 180.
+            -122.4 | -90.1 | -122.2 | 47.7  | The parameter 'south' must be between -90 and 90.
+            -122.4 | 90.1  | -122.2 | 47.7  | The parameter 'south' must be between -90 and 90.
+            -122.4 | 47.5  | -180.1 | 47.7  | The parameter 'east' must be between -180 and 180.
+            -122.4 | 47.5  | 180.1  | 47.7  | The parameter 'east' must be between -180 and 180.
+            -122.4 | 47.5  | -122.2 | -90.1 | The parameter 'north' must be between -90 and 90.
+            -122.4 | 47.5  | -122.2 | 90.1  | The parameter 'north' must be between -90 and 90.
+            """)
+    void sidesBelongTogetherAndHaveLimits(Double west, Double south, Double east, Double north, String message) {
+        assertRefused(west, south, east, north, message);
     }
 
     @Test
