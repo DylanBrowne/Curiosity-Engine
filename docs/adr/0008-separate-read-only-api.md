@@ -15,6 +15,11 @@ needs is up to date.
 *Note, 2026-12-26.* The places in `nearby` are picked anew at each request, so a page is not to be kept either, see
 [ADR 0012](0012-nearby-and-little-known-places.md).
 
+*Note, 2026-12-27.* The API answers two more requests: places in a part of the map (`GET /api/v1/suggestions`) and other places
+near a place (`GET /api/v1/items/{qid}/nearby`). They read the same tables and store nothing. The sides of the part of the map are
+private like a position, so what this record says about positions and logs holds for them too. See
+[ADR 0014](0014-web-app-and-its-map.md).
+
 ## Decision
 
 | Question | Answer |

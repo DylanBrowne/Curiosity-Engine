@@ -21,9 +21,9 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 /**
  * Turns every failure into a problem answer that is not to be kept, because the next try may succeed. A 503 or a 500
  * never carries the exception's own text, which can hold SQL and table names. A 400 or a 404 carries the text of our own
- * exception, and Spring's other 4xx answers carry Spring's text. A position is private: no answer repeats one, and
- * neither the request's address nor a position goes to the log. A 503 or a 500 leaves a line in the log, with its cause
- * where there is one.
+ * exception, and Spring's other 4xx answers carry Spring's text. A position is private, and so are the sides of a part
+ * of the map: no answer repeats them, and neither they nor the request's address go to the log. A 503 or a 500 leaves a
+ * line in the log, with its cause where there is one.
  */
 @RestControllerAdvice
 class ApiErrors extends ResponseEntityExceptionHandler {

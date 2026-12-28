@@ -31,8 +31,9 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
   and wheelchair access, and reports where OpenStreetMap and Wikidata disagree. It also checks that a
   linked feature has the place's name: in doubt, its address and website are not to be shown. That data
   stays in its own tables because of its license.
-- A read-only web API answers two requests: the page of a place or topic, and a random place worth suggesting, within
-  a distance if asked. It runs on this computer only, there is no hosting yet.
+- A read-only web API answers four requests: the page of a place or topic, other places near a place, places worth
+  suggesting in a part of the map, and a random one, within a distance if asked. It runs on this computer only, there is
+  no hosting yet.
 - It is tested against real PostGIS with Testcontainers and a local fake server for Wikidata,
   Wikipedia, Commons, MusicBrainz, Open Library and the OpenStreetMap download.
 
@@ -45,6 +46,7 @@ The graph holds 8,253 Puget Sound places and 536 topics (2026-12-24). The
 - M3b (OpenStreetMap) design: [`docs/superpowers/specs/2026-12-22-m3b-osm-design.md`](docs/superpowers/specs/2026-12-22-m3b-osm-design.md)
 - M4 (the API) design: [`docs/superpowers/specs/2026-12-24-m4-api-design.md`](docs/superpowers/specs/2026-12-24-m4-api-design.md).
   All three parts are built: the pipeline's decisions about what to show, the API, and the written hooks.
+- M5 (the interface) design: [`docs/superpowers/specs/2026-12-27-m5-interface-design.md`](docs/superpowers/specs/2026-12-27-m5-interface-design.md)
 - Architecture decisions: [`docs/adr/`](docs/adr/)
 
 OpenStreetMap data is © OpenStreetMap contributors, available under the
@@ -153,7 +155,7 @@ afterwards.
 | Module | What it does |
 |---|---|
 | `pipeline/` | Batch jobs: `ingest` (Wikidata → `raw` → `staging`), `enrich-music` (MusicBrainz → `raw` → `staging`), `enrich-books` (Open Library → `raw` → `staging`), `enrich` (Wikipedia and Commons → `raw` → `staging`), `enrich-osm` (OpenStreetMap → `raw` → `staging`) and `build-graph` (`staging` → `curated`), with a run log and quality-check results in `ops` |
-| `api/` | A read-only web program over `curated`: the page of a place or topic, and a random place worth suggesting. It shares the database schema with the pipeline, but no code |
+| `api/` | A read-only web program over `curated`: the page of a place or topic, and places worth suggesting, near a place, in a part of the map or at random. It shares the database schema with the pipeline, but no code |
 
 ## Running the pipeline
 
@@ -640,11 +642,13 @@ It never comes back by itself.
 
 ### The API
 
-The API is a program of its own in `api/`. It reads the graph and answers two requests, as JSON:
+The API is a program of its own in `api/`. It reads the graph and answers four requests, as JSON:
 
 | Request | Answer |
 |---|---|
 | `GET /api/v1/items/{qid}` | The page of a place or topic, by its Wikidata ID. Its places nearby are picked anew at each request. |
+| `GET /api/v1/items/{qid}/nearby` | Other places near a place, picked like those on its page, without the ones in `exclude`. |
+| `GET /api/v1/suggestions` | Up to 8 suggested places in a part of the map, or from everywhere, without the ones in `exclude`. How they are picked may change. |
 | `GET /api/v1/suggestions/random` | A random place from `curated.suggestion`, with its page. One in five is a lesser-known one, without a hook. If the range has none of the wanted kind, the other kind answers. How it is picked may change. |
 
 It can only read: its database user, `curiosity_api`, may read 13 tables of `curated` and change nothing. It answers
@@ -693,9 +697,9 @@ It is ready when the log says `Started ApiApplication`. Gradle then stays below 
 
 The share of lesser-known places is a setting, `curiosity.api.little-known-share` in
 [`application.yml`](api/src/main/resources/application.yml): from 0 (none) to 1 (only those). It counts for random
-suggestions and for the places nearby.
+suggestions, for the places nearby and for those in a part of the map.
 
-**Ask it.** <http://127.0.0.1:8080/swagger-ui.html> describes both requests and every field, and can send them. The same
+**Ask it.** <http://127.0.0.1:8080/swagger-ui.html> describes every request and every field, and can send them. The same
 as a file: <http://127.0.0.1:8080/v3/api-docs>. Or without a browser:
 
 ```bash
@@ -703,17 +707,40 @@ curl "http://127.0.0.1:8080/api/v1/items/Q5317"            # the Space Needle
 curl "http://127.0.0.1:8080/api/v1/suggestions/random"     # any suggested place
 # 10 to 20 km from downtown Seattle
 curl "http://127.0.0.1:8080/api/v1/suggestions/random?lat=47.608&lon=-122.335&minKm=10&maxKm=20"
+# places around downtown Seattle, without the Space Needle and Gas Works Park
+curl "http://127.0.0.1:8080/api/v1/suggestions?west=-122.47&south=47.518&east=-122.2&north=47.698&exclude=Q5317,Q5526323"
+# other places near the Space Needle, without the Museum of Pop Culture
+curl "http://127.0.0.1:8080/api/v1/items/Q5317/nearby?exclude=Q1384356"
 ```
 
 The random request takes a position (`lat` and `lon`, both or neither) and with it a range (`minKm`, `maxKm`, or one of
 them). It answers, for example, `{ "distanceKm": 12.3, "place": { the page } }`; without a position `distanceKm` is
 `null`.
 
+**Places in a part of the map.** `GET /api/v1/suggestions` takes the four sides in degrees: `west`, `south`, `east` and
+`north`, all or none. Without them every suggested place counts. It answers, for example,
+`{ "places": [ up to 8 ], "total": 868, "remaining": 860 }`:
+
+- `places`: 6 with a hook and 2 lesser-known ones, spread over the part of the map. If there are too few of one kind, the
+  other fills in. Each has `qid`, `label`, `description`, `location`, `hook`, `image` and `source`.
+- `total` counts all suggested places there, `remaining` those that are neither left out nor in this answer.
+
+Two more parameters, which can be left out:
+
+- `exclude`: the IDs of places to leave out, at most 400, separated by commas. The API does not remember what it has shown.
+  Whoever sends the IDs of the places already shown gets none twice. Once `remaining` is 0, all have been shown; where many
+  more than 400 lie, as around downtown Seattle, it does not get there.
+- `include`: the ID of a place that comes first, as one of the 8, even if it is in `exclude`. It is ignored if the place is
+  not suggested or lies outside.
+
+Why it works like this: [ADR 0014](docs/adr/0014-web-app-and-its-map.md).
+
 An example of a page, shortened. It is from a test (`ItemPageIT`), so the place is invented:
 
 ```json
 {
   "qid": "Q1", "kind": "place", "label": "A hall", "description": "music hall in Seattle",
+  "suggested": false,
   "hook": {
     "kind": "music", "text": "An artist played here.",
     "source": { "name": "MusicBrainz", "url": "https://example.org/Q1", "license": "CC0-1.0",
@@ -722,11 +749,13 @@ An example of a page, shortened. It is from a test (`ItemPageIT`), so the place 
   "location": { "lat": 47.6, "lon": -122.3 },
   "nearby": [
     { "item": { "qid": "Q3", "kind": "place", "label": "A house", "description": null, "hasContent": false },
+      "location": { "lat": 47.601, "lon": -122.3 },
       "distanceMeters": 111,
       "hook": { "kind": "written", "text": "A house with a slide.",
                 "source": { "name": "Wikipedia", "url": "https://example.org/Q3", "license": "CC-BY-SA-4.0",
                             "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/" } } }
   ],
+  "nearbyTotal": 1,
   "trails": []
 }
 ```
@@ -737,27 +766,35 @@ source and license, or the page's `source` covers it, and whoever shows the part
 is by AI: please say so, for example "Written by AI from the Wikipedia article", with the link. A **trail** is a way of 2 or 3
 links to a suggested place.
 
+**`suggested`** says whether we suggest going there. Where it is `false`, please offer no map and no directions: the place may
+be private or closed, or we know too little about it. For a topic it is always `false`.
+
 **`nearby`** holds up to 8 suggested places within 5 km, closest first: 6 with a hook and 2 lesser-known ones, whose `hook`
 is `null`. If there are too few of one kind, the other fills in. They are picked at random, one from the first kilometer, one
 from the second, up to the fifth, and then again from the first, each kind for itself. So the list differs at each request, and the page is sent
-with `Cache-Control: no-store`.
+with `Cache-Control: no-store`. `nearbyTotal` counts all suggested places within 5 km.
+
+`GET /api/v1/items/{qid}/nearby` answers with others: `places`, with the same entries, `total` and `remaining`. It takes
+`exclude` as above. The answer has no `source` of its own, because the one of the page covers it. A topic has no places nearby.
 
 **Errors** are JSON with `title`, `status` and `detail`, the standard problem format (RFC 9457). `detail` says what is
-wrong, and never holds SQL or your position.
+wrong, and never holds SQL, your position or the sides you sent.
 
 | Status | When |
 |---|---|
-| 400 | The ID is not a Q and a number, or the position or range makes no sense. |
-| 404 | There is nothing at this address, no such item, or no place in the range. For a range, the text says how far away the place closest to the range is; with only `minKm`, that is the farthest one. |
+| 400 | An ID is not a Q and a number, `exclude` holds more than 400 of them, or the position, the range or the sides make no sense. |
+| 404 | There is nothing at this address, no such item, or no place in the range. For a range, the text says how far away the place closest to the range is; with only `minKm`, that is the farthest one. A part of the map without places is no error: its list is empty. |
 | 503 | The database is away or too slow, or no place can be suggested at all. |
 | 500 | Something else went wrong. The log says what. |
 
 One exception: an address with a character that is not allowed, such as `{`, or a request with more than 8 KB of address
 and headers gets a plain 400 page from the web server.
 
-**Your position is private.** The API neither stores nor logs it. That holds for the log levels as they are set. **Set
+**Your position is private.** The API neither stores nor logs it. The same is true for the sides of a part of the map, because
+whoever asks may be in the middle of it. That holds for the log levels as they are set. **Set
 no logger to `debug` or `trace` where others use the API,** also not with `debug: true`: whole addresses or the values
-of a query then go to the log, position included.
+of a query then go to the log, position or sides included. The web app will never send the position itself. But it will send
+the sides of the part of the map around it, so that part does leave the browser.
 
 **When to restart it.** Not after an ordinary `build-graph`: that replaces rows in one transaction, and the next request
 reads the new graph. A migration that changes a column the API reads does not require one either, but a restart avoids
@@ -770,6 +807,10 @@ appears outside it. Whoever shows it must show that credit, which is in its `sou
 is. Whoever wants the whole OpenStreetMap layer gets an export on request through the
 [project's GitHub page](https://github.com/DylanBrowne/Curiosity-Engine). It is made with the command under
 [License](#license) and names the extract it was built from.
+
+**For the web app** there is only one file so far, `web/src/api/openapi.json`: the description of the API, from which the app's
+types will be generated. If the test `OpenApiFileIT` fails, the API has changed: copy `api/build/openapi.json`, which the test
+writes, to `web/src/api/openapi.json` and, once the app exists, generate its types anew.
 
 ### Live runs
 
@@ -1158,7 +1199,7 @@ refetch, delete that title's latest row in `raw.wikipedia_page`, or in `raw.wiki
   stops at the same title twice, that place blocks the run. Then answer `no` for it in `written-hooks.tsv` until Wikipedia delivers
   the article again.
 - **About one in five suggested places has no main hook** (378 of 1,736), because what was read about them gives no reason to go. These are
-  the lesser-known places: one in five random suggestions, and 2 of 8 places nearby.
+  the lesser-known places: one in five random suggestions, and 2 of 8 places nearby or in a part of the map.
 - **A closed venue can still be suggested** if its Wikipedia article has not noticed. The rules know only what the texts say.
 - **A place nobody has read is not suggested,** unless it has a music moment. After an `ingest`, the check `written_hooks` counts the new ones.
 - **Some positions are wrong.** They come from Wikidata. A place that moved can still have its old position, and the Suquamish Museum is 3 km

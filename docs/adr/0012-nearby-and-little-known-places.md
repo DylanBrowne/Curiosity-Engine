@@ -104,6 +104,9 @@ So the file has four answers. The first sorting on the same day had only asked w
   - The address of a place stays the same and can be shared, but a list cannot. A saved or shared list has to store its places.
   - The API does not remember what it has shown, so places can come again. The interface (M5) should remember, and keep its list when
     somebody goes back.
+    *Note, 2026-12-27:* it will send the IDs of the places it has shown, and the API leaves them out
+    ([ADR 0014](0014-web-app-and-its-map.md)). The places nearby have a request of their own for that. A second new request
+    picks places in a part of the map with the same mix, and with fields in place of kilometers.
   - Programs can ask for new lists without end. A limit on requests has to come before the app is hosted (ADR 0008).
 - **A new region shows nothing until somebody has read its places,** except those with a music moment. The build names the
   places nobody has read yet. It does not name those with a music hook: nothing is missing on their page.

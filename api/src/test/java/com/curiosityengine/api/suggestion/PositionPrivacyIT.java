@@ -88,6 +88,30 @@ class PositionPrivacyIT extends ApiTestBase {
         assertThat(output).doesNotContain("6123456").doesNotContain("3398765");
     }
 
+    /** The sides of a part of the map are as private as a position: whoever asks may be in the middle of it. */
+    @Test
+    void sidesAreNotLogged(CapturedOutput output) throws Exception {
+        String path = "/api/v1/suggestions?";
+        String southAndNorth = "&south=47.6123456&north=47.7123456";
+        String sides = path + "west=-122.3398765&east=-122.2398765" + southAndNorth;
+        graph.clear();
+        graph.place("Q1", "A hill", 47.65, -122.3);
+        graph.suggestion("Q1");
+
+        expect(200, "\"qid\":\"Q1\"", sides);
+        expect(400, "'west' must be less than 'east'",
+                path + "west=-122.2398765&east=-122.3398765" + southAndNorth);
+        expect(400, "'south' must be a number",
+                path + "west=-122.3398765&east=-122.2398765&south=47.6123456x&north=47.7123456");
+        // The query with the sides fails, and its failure is logged.
+        graph.whileSuggestionsAreLocked(() -> expect(503, "cannot be read", sides));
+        expectRaw("400", path + "west=-122.3398765%zz&east=-122.2398765%zz&south=47.6123456%zz&north=47.7123456%zz");
+
+        assertThat(output).contains("The data could not be read", "st_x");
+        assertThat(output).doesNotContain("6123456").doesNotContain("3398765")
+                .doesNotContain("7123456").doesNotContain("2398765");
+    }
+
     private void expect(int status, String text, String address) {
         expect("GET", status, text, address);
     }
@@ -100,7 +124,8 @@ class PositionPrivacyIT extends ApiTestBase {
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(response.statusCode()).isEqualTo(status);
-            assertThat(response.body()).contains(text).doesNotContain("6123456").doesNotContain("3398765");
+            assertThat(response.body()).contains(text).doesNotContain("6123456").doesNotContain("3398765")
+                    .doesNotContain("7123456").doesNotContain("2398765");
         } catch (IOException | InterruptedException e) {
             throw new AssertionError(e);
         }
@@ -117,7 +142,8 @@ class PositionPrivacyIT extends ApiTestBase {
                     + "Connection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
             String response = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertThat(response).startsWith("HTTP/1.1 " + status)
-                    .doesNotContain("6123456").doesNotContain("3398765");
+                    .doesNotContain("6123456").doesNotContain("3398765")
+                    .doesNotContain("7123456").doesNotContain("2398765");
         }
     }
 }

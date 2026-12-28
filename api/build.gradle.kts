@@ -31,3 +31,8 @@ tasks.processTestResources {
     }
     from(rootDir.resolve("docker/postgres/roles.sql"))
 }
+
+// A test holds the app's description of the API against the code, so a change of that file alone must run the tests.
+tasks.test {
+    inputs.files(rootDir.resolve("web/src/api/openapi.json"))
+}

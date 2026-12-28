@@ -2,12 +2,15 @@ package com.curiosityengine.api.page;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.curiosityengine.api.DiscoveryProperties;
 import com.curiosityengine.api.support.ApiTestBase;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -16,6 +19,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.json.JsonCompareMode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The page is always the one of Q1, at 47.6, -122.3. The places are north of it: 0.001 degree is about 111 m. */
 class NearbyIT extends ApiTestBase {
@@ -65,8 +71,9 @@ class NearbyIT extends ApiTestBase {
     }
 
     private long littleKnownWithShare(double share) {
-        List<Neighbor> nearby =
-                new NearbyRepository(jdbc, edges, content, new DiscoveryProperties(share)).nearby("Q1");
+        List<Neighbor> nearby = new NearbyRepository(jdbc, edges, content, new DiscoveryProperties(share))
+                .nearby("Q1", List.of())
+                .places();
         assertThat(nearby).hasSize(8);
         return nearby.stream().filter(neighbor -> neighbor.hook() == null).count();
     }
@@ -171,6 +178,119 @@ class NearbyIT extends ApiTestBase {
         mvc.perform(get("/api/v1/items/Q1")).andExpect(header().string("Cache-Control", "no-store"));
     }
 
+    @Test
+    void otherPlacesNearby() throws Exception {
+        withAHook(100, 16, 0.5);
+        littleKnown(200, 4, 0.5);
+        List<String> first = qids(nearby());
+
+        JsonNode other = json("/api/v1/items/Q1/nearby?exclude=" + String.join(",", first));
+
+        assertThat(qids(other)).hasSize(8).doesNotHaveDuplicates().doesNotContainAnyElementsOf(first);
+        assertThat(other.path("total").asInt()).isEqualTo(20);
+        assertThat(other.path("remaining").asInt()).isEqualTo(4);
+    }
+
+    @Test
+    void theLastOnesAndThenNone() {
+        withAHook(100, 10, 0.5);
+        List<String> shown = new ArrayList<>();
+
+        NearbyPlaces first = pages.nearby("Q1", shown);
+        assertThat(first.places()).hasSize(8);
+        assertThat(first.total()).isEqualTo(10);
+        assertThat(first.remaining()).isEqualTo(2);
+
+        shown.addAll(qids(first.places()));
+        NearbyPlaces last = pages.nearby("Q1", shown);
+        assertThat(last.places()).hasSize(2);
+        assertThat(last.total()).isEqualTo(10);
+        assertThat(last.remaining()).isZero();
+
+        shown.addAll(qids(last.places()));
+        assertThat(pages.nearby("Q1", shown)).isEqualTo(new NearbyPlaces(List.of(), 10, 0));
+    }
+
+    /** The app also sends places that it has shown elsewhere, or that a newer build no longer has. */
+    @Test
+    void idsThatAreNotNearbyDoNotCount() {
+        withAHook(100, 10, 0.5);
+        withAHook(300, 1, 5.1);
+
+        NearbyPlaces other = pages.nearby("Q1", List.of("Q1", "Q300", "Q999"));
+
+        assertThat(other.total()).isEqualTo(10);
+        assertThat(other.remaining()).isEqualTo(2);
+    }
+
+    @Test
+    void otherPlacesOfAnUnknownItemAre404() throws Exception {
+        String page = mvc.perform(get("/api/v1/items/Q404")).andReturn().getResponse().getContentAsString();
+
+        String other = mvc.perform(get("/api/v1/items/Q404/nearby"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType("application/problem+json"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(other).isEqualTo(page);
+    }
+
+    @Test
+    void otherPlacesOfATopicAreNone() throws Exception {
+        graph.topic("Q2", "An architect");
+        withAHook(100, 1, 0.5);
+
+        mvc.perform(get("/api/v1/items/Q2/nearby"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"places": [], "total": 0, "remaining": 0}
+                        """, JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void otherPlacesAreNotCached() throws Exception {
+        mvc.perform(get("/api/v1/items/Q1/nearby")).andExpect(header().string("Cache-Control", "no-store"));
+    }
+
+    @Test
+    void wrongIdsAre400() throws Exception {
+        mvc.perform(get("/api/v1/items/Q1/nearby?exclude=abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("The parameter 'exclude' must hold item IDs, separated by "
+                        + "commas. An item ID is a Q and a number, for example Q5317."));
+        mvc.perform(get("/api/v1/items/abc/nearby"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("An item ID is a Q and a number, for example Q5317."));
+    }
+
+    @Test
+    void neighborsSayWhereTheyAre() {
+        graph.place("Q100", "A house", 47.601, -122.31);
+        graph.suggestion("Q100");
+
+        assertThat(nearby()).singleElement().extracting(Neighbor::location).isEqualTo(new Location(47.601, -122.31));
+    }
+
+    @Test
+    void pageCountsWhatIsNearby() {
+        withAHook(100, 12, 0.5);
+        withAHook(300, 1, 5.1);
+
+        assertThat(pages.page("Q1").nearbyTotal()).isEqualTo(12);
+    }
+
+    @Test
+    void pageSaysWhetherThePlaceIsSuggested() {
+        withAHook(100, 1, 0.5);
+        graph.place("Q2", "A school", 47.601, -122.3);
+        graph.topic("Q3", "An architect");
+
+        assertThat(pages.page("Q100").suggested()).isTrue();
+        assertThat(pages.page("Q2").suggested()).isFalse();
+        assertThat(pages.page("Q2").nearby()).isNotEmpty();
+        assertThat(pages.page("Q3").suggested()).isFalse();
+    }
+
     /** {@code count} places at one spot, with QIDs that count up from {@code firstId}. */
     private static void withAHook(int firstId, int count, double km) {
         for (int id = firstId; id < firstId + count; id++) {
@@ -193,5 +313,17 @@ class NearbyIT extends ApiTestBase {
 
     private static List<String> qids(List<Neighbor> nearby) {
         return nearby.stream().map(neighbor -> neighbor.item().qid()).toList();
+    }
+
+    private static List<String> qids(JsonNode other) {
+        List<String> qids = new ArrayList<>();
+        other.path("places").forEach(place -> qids.add(place.at("/item/qid").asString()));
+        return qids;
+    }
+
+    private JsonNode json(String address) throws Exception {
+        return JsonMapper.shared().readTree(mvc.perform(get(address))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 }

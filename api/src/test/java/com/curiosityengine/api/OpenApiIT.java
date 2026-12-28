@@ -23,7 +23,11 @@ class OpenApiIT extends ApiTestBase {
 
     private static final String ITEM = "/api/v1/items/{qid}";
 
+    private static final String NEARBY = "/api/v1/items/{qid}/nearby";
+
     private static final String RANDOM = "/api/v1/suggestions/random";
+
+    private static final String SECTION = "/api/v1/suggestions";
 
     /** Every record that a request answers with, and the problem answer of an error. */
     private static final Map<String, String> RECORDS = Map.ofEntries(
@@ -36,11 +40,14 @@ class OpenApiIT extends ApiTestBase {
             Map.entry("Location", "page.Location"),
             Map.entry("Moment", "page.Moment"),
             Map.entry("Neighbor", "page.Neighbor"),
+            Map.entry("NearbyPlaces", "page.NearbyPlaces"),
             Map.entry("SmallItem", "page.SmallItem"),
             Map.entry("Source", "page.Source"),
             Map.entry("Summary", "page.Summary"),
             Map.entry("Trail", "page.Trail"),
             Map.entry("Visit", "page.Visit"),
+            Map.entry("PlaceCard", "page.PlaceCard"),
+            Map.entry("Places", "suggestion.Places"),
             Map.entry("Suggestion", "suggestion.Suggestion"));
 
     private static final String PROBLEM = "ProblemDetail";
@@ -49,11 +56,13 @@ class OpenApiIT extends ApiTestBase {
     private JsonMapper json;
 
     @Test
-    void holdsBothRequests() throws Exception {
+    void holdsEveryRequest() throws Exception {
         JsonNode paths = apiDocs().path("paths");
 
-        assertThat(paths.propertyNames()).containsExactlyInAnyOrder(ITEM, RANDOM);
-        for (String path : List.of(ITEM, RANDOM)) {
+        assertThat(paths.propertyNames()).containsExactlyInAnyOrder(ITEM, NEARBY, RANDOM, SECTION);
+        for (String path : List.of(ITEM, NEARBY, RANDOM, SECTION)) {
+            // A part of the map without places is an empty list, so that request has nothing to answer 404 with.
+            List<String> errors = path.equals(SECTION) ? List.of("400", "503") : List.of("400", "404", "503");
             assertThat(paths.path(path).propertyNames()).containsExactly("get");
             JsonNode request = paths.path(path).path("get");
             assertThat(request.path("summary").asString("")).isNotBlank();
@@ -61,9 +70,11 @@ class OpenApiIT extends ApiTestBase {
                 assertThat(parameter.path("description").asString("")).as("%s", parameter).isNotBlank();
             }
             JsonNode responses = request.path("responses");
-            assertThat(responses.propertyNames()).containsExactlyInAnyOrder("200", "400", "404", "503");
+            List<String> statuses = new ArrayList<>(errors);
+            statuses.add("200");
+            assertThat(responses.propertyNames()).as(path).containsExactlyInAnyOrderElementsOf(statuses);
             assertThat(responses.path("200").path("content").propertyNames()).containsExactly("application/json");
-            for (String error : List.of("400", "404", "503")) {
+            for (String error : errors) {
                 JsonNode response = responses.path(error);
                 assertThat(response.path("description").asString("")).isNotBlank();
                 assertThat(response.path("content").propertyNames()).containsExactly("application/problem+json");
@@ -72,7 +83,10 @@ class OpenApiIT extends ApiTestBase {
             }
         }
         assertThat(parameterNames(paths.path(ITEM))).containsExactly("qid");
+        assertThat(parameterNames(paths.path(NEARBY))).containsExactly("qid", "exclude");
         assertThat(parameterNames(paths.path(RANDOM))).containsExactly("lat", "lon", "minKm", "maxKm");
+        assertThat(parameterNames(paths.path(SECTION))).containsExactly("west", "south", "east", "north",
+                "include", "exclude");
     }
 
     @Test
@@ -121,6 +135,7 @@ class OpenApiIT extends ApiTestBase {
                 "Image.artist", "Image.credit",
                 "Moment.artistName", "Moment.artistQid", "Moment.title", "Moment.on",
                 "Neighbor.hook",
+                "PlaceCard.description", "PlaceCard.hook", "PlaceCard.image",
                 "SmallItem.description",
                 "Source.licenseUrl",
                 "Visit.name", "Visit.address", "Visit.website", "Visit.wheelchair", "Visit.snapshotAt",
@@ -192,9 +207,13 @@ class OpenApiIT extends ApiTestBase {
         String text = apiDocs().path("paths").path(RANDOM).path("get").path("description").asString("");
 
         assertThat(text).contains("How it is picked may change").doesNotContain("likely");
+        String section = apiDocs().path("paths").path(SECTION).path("get").path("description").asString("");
+        assertThat(section).contains("How they are picked may change").doesNotContain("likely");
         // How many of them are lesser known is a setting.
         assertThat(apiDocs().at("/components/schemas/Page/properties/nearby/description").asString(""))
                 .contains("picked anew", "lesser known").doesNotContainPattern("\\b[1-7]\\b(?! km)");
+        assertThat(apiDocs().at("/components/schemas/Places/properties/places/description").asString(""))
+                .contains("lesser known").doesNotContainPattern("\\b[1-7]\\b");
     }
 
     @Test

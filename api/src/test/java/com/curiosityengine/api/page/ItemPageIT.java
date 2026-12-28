@@ -71,6 +71,7 @@ class ItemPageIT extends ApiTestBase {
                           "kind": "place",
                           "label": "A hall",
                           "description": "music hall in Seattle",
+                          "suggested": false,
                           "hook": {
                             "kind": "music",
                             "text": "An artist played here.",
@@ -211,6 +212,7 @@ class ItemPageIT extends ApiTestBase {
                                 "description": null,
                                 "hasContent": false
                               },
+                              "location": {"lat": 47.601, "lon": -122.3},
                               "distanceMeters": 111,
                               "hook": {
                                 "kind": "written",
@@ -224,6 +226,7 @@ class ItemPageIT extends ApiTestBase {
                               }
                             }
                           ],
+                          "nearbyTotal": 1,
                           "trails": [],
                           "source": {
                             "name": "Wikidata",
@@ -247,6 +250,7 @@ class ItemPageIT extends ApiTestBase {
                           "kind": "place",
                           "label": "A hill",
                           "description": null,
+                          "suggested": false,
                           "hook": null,
                           "summary": null,
                           "image": null,
@@ -257,6 +261,7 @@ class ItemPageIT extends ApiTestBase {
                           "connected": [],
                           "connectedTotal": 0,
                           "nearby": [],
+                          "nearbyTotal": 0,
                           "trails": [],
                           "source": {
                             "name": "Wikidata",
@@ -275,8 +280,8 @@ class ItemPageIT extends ApiTestBase {
         String body = mvc.perform(get("/api/v1/items/Q1")).andReturn().getResponse().getContentAsString();
 
         assertThat(JsonMapper.shared().readTree(body).propertyNames()).containsExactly("qid", "kind", "label",
-                "description", "hook", "summary", "image", "music", "books", "location", "visit",
-                "connected", "connectedTotal", "nearby", "trails", "source");
+                "description", "suggested", "hook", "summary", "image", "music", "books", "location", "visit",
+                "connected", "connectedTotal", "nearby", "nearbyTotal", "trails", "source");
     }
 
     @Test
@@ -289,6 +294,8 @@ class ItemPageIT extends ApiTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.kind").value("topic"))
                 .andExpect(jsonPath("$.location").value((Object) null))
+                .andExpect(jsonPath("$.suggested").value(false))
+                .andExpect(jsonPath("$.nearbyTotal").value(0))
                 .andExpect(jsonPath("$.books[0].relation").value("written_by"));
     }
 
