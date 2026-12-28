@@ -402,7 +402,7 @@ appears before it works, but the pages leave room for them.
 
 | Feature | Its place on the pages | What it needs first |
 |---|---|---|
-| Save a place (a star) and a list of saved places | Next to "Open" and "Directions"; the list in the menu | Nothing if it stays in the browser. An account to have it on every device |
+| Save a place (a star) and a list of saved places | Next to "Open" and "Directions"; the list in the menu | An account (M6). Keeping it only in the browser was offered, and Dylan chose to wait (2026-12-28) |
 | Share a place | Next to the star | The app at a public address |
 | Report a place: closed, no way in, wrong position, out of place | At the end of a place's page | Storage, protection from spam, somebody who reads the reports |
 | Suggest a new place, with a description and photos | On Explore and on the About page | The same, and a rule for places that Wikidata does not have |
