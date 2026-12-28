@@ -27,6 +27,8 @@ Most often because the text gives no reason to go. In doubt there is none. Never
 - a place people only pass through on the way elsewhere, such as a ferry terminal. Dylan rejected the one for Colman
   Dock; the reason given here is Claude's reading of that.
 - a shop or restaurant of which the text only says what kind it is
+- a bar, restaurant, shop, hotel or museum of which the text tells only the past of the building. The hook must say something about
+  what is there today. Dylan on a pub in an old library, 2026-12-27: "Why should I go there?"
 - a town of which the text only says where it is and how many people live there
 - a service for people in need, such as a shelter. It also goes on the list of places that are never suggested.
 
