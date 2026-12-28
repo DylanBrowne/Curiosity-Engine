@@ -1,0 +1,5 @@
+/* Under the map, and reaching a little past it into the gap below. */
+.shore { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; }
+.map-paper { position: absolute; inset: 0; }
+/* The map is printed on the same paper. */
+.map-paper::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: url(./assets/paper.webp) 0 0 / 26.875rem; mix-blend-mode: hard-light; opacity: .5; }

@@ -33,6 +33,24 @@ export const words = {
     data: 'Names, descriptions and positions from ',
     wikidata: 'Wikidata',
   },
+  map: {
+    label: 'Map of the places',
+    missing: 'The map is missing. The places are in the list.',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    mark: (number: number, place: string, lesser: boolean) => `${number} ${place}${lesser ? ', lesser known' : ''}`,
+    // Shown over the map when one tries to move it the way that scrolls the page.
+    gestures: {
+      windows: 'Use Ctrl and scroll to zoom the map',
+      mac: 'Use \u2318 and scroll to zoom the map',
+      touch: 'Use two fingers to move the map',
+    },
+    credit: {
+      openFreeMap: 'OpenFreeMap',
+      openMapTiles: '\u00a9 OpenMapTiles',
+      osm: 'Data from OpenStreetMap',
+    },
+  },
   // The words between the links of a credit. Each keeps its spaces.
   credit: {
     written: 'Written by AI from ',

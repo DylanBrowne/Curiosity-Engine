@@ -3,11 +3,13 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { routes } from '../routes.tsx'
 import { answer, card, cards, standIn } from '../test-standin.ts'
 import { sets } from './sets.ts'
 
+// Loaded before, so that it does not arrive in the middle of a test.
+beforeAll(() => import('../map/MapView.tsx'))
 beforeEach(() => sets.clear())
 afterEach(() => {
   vi.useRealTimers()
@@ -495,4 +497,40 @@ test('a choice in the list scrolls nothing if the heading is visible', async () 
   await click(/Place 2$/)
 
   expect(scroll).not.toHaveBeenCalled()
+})
+
+test('only the clicked button is busy', async () => {
+  standIn((_, n) => (n === 0 ? answer(cards(1, 8)) : n === 1 ? 503 : undefined))
+  await open()
+  await click('New places')
+
+  await click('Try again')
+
+  expect(named('Try again').getAttribute('aria-busy')).toBe('true')
+  expect(named('New places').getAttribute('aria-busy')).toBe('false')
+})
+
+test('show the whole region that fails can be tried again', async () => {
+  const calls = standIn((_, n) => (n === 0 ? answer([], 0, 0) : n === 1 ? 503 : answer(cards(1, 8))))
+  await open()
+
+  await click('Show the whole region')
+  expect(said()).toBe('This could not be loaded')
+  expect(document.activeElement).toBe(title())
+
+  await click('Try again')
+  expect(calls[2]!.url.searchParams.has('west')).toBe(false)
+  expect(heading()).toBe('Place 1')
+})
+
+test('a heading under the menu of the phone counts as hidden', async () => {
+  standIn(() => answer(cards(1, 8)))
+  await open()
+  document.documentElement.style.scrollPaddingBottom = '64px'
+  const scroll = headingAt(window.innerHeight - 60)
+
+  await click(/Place 2$/)
+
+  expect(scroll).toHaveBeenCalledTimes(1)
+  document.documentElement.style.scrollPaddingBottom = ''
 })

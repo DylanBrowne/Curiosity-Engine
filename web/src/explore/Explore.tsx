@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState, type ComponentType } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { announce } from '../frame/announce.ts'
 import { Trouble } from '../frame/Trouble.tsx'
 import { useHeading } from '../frame/useHeading.ts'
 import { Wait } from '../frame/Wait.tsx'
 import { around, DOWNTOWN, type Section } from '../geo.ts'
+import type { MapHandle } from '../map/create.ts'
+import type { MapViewProps } from '../map/MapView.tsx'
 import { ExternalLink } from '../parts/ExternalLink.tsx'
 import { words } from '../words.ts'
 import { nextSet } from './next.ts'
@@ -13,9 +15,21 @@ import { PlaceList } from './PlaceList.tsx'
 import { sets } from './sets.ts'
 import './Explore.css'
 
+// The map is large and comes after the first screen. If its script cannot be loaded, the map is
+// missing, and nothing else is.
+const MapView = lazy<ComponentType<MapViewProps>>(() =>
+  import('../map/MapView.tsx').catch(() => ({
+    default: function NoMapView({ onMissing }: MapViewProps) {
+      useEffect(onMissing, [onMissing])
+      return null
+    },
+  })),
+)
+
 // What became of the last request made from a step in the history.
-// `trouble` is what went wrong. It stays, with its button, while the next request is on its way.
-type Status = { entry: string; section: Section | null; asking: boolean; trouble: 'failed' | 'empty' | null }
+// `by` is the button that was clicked, null if the screen asked by itself. `trouble` is what went wrong. It stays, with its button, while the next request is on its way.
+type Button = 'new' | 'retry' | 'region'
+type Status = { entry: string; section: Section | null; asking: boolean; by: Button | null; trouble: 'failed' | 'empty' | null }
 
 /** The ID of the set that a step in the history shows, which a reload keeps. */
 function setIn(state: unknown): string | null {
@@ -35,6 +49,8 @@ export function Explore() {
   // once the screen shows the result.
   const focused = useRef<Element | null>(null)
   const chosen = useRef(false)
+  const map = useRef<MapHandle>(null)
+  const [missing, setMissing] = useState(false)
 
   const id = setIn(location.state)
   const own = id === null ? null : sets.get(id)
@@ -42,19 +58,32 @@ export function Explore() {
   const place = set ? (set.places.find((one) => one.qid === set.selected) ?? null) : null
   const now = status?.entry === location.key ? status : null
 
-  function ask(section: Section | null) {
+  // Stable, as the stand-in for a map that did not load asks for.
+  const [noMap] = useState(() => () => {
+    setMissing(true)
+    announce(words.map.missing)
+  })
+
+  function select(qid: string) {
+    if (!set) return
+    sets.select(set.id, qid)
+    chosen.current = true
+    redraw()
+  }
+
+  function ask(section: Section | null, by: Button | null) {
     if (pending.current) return
     const mine = { entry: location.key, stop: new AbortController() }
     pending.current = mine
     const request = { entry: mine.entry, section }
-    setStatus({ ...request, asking: true, trouble: now?.trouble ?? null })
+    setStatus({ ...request, asking: true, by, trouble: now?.trouble ?? null })
 
     const answered = () => {
       pending.current = null
       focused.current = document.activeElement
     }
     const wentWrong = (trouble: 'failed' | 'empty') => {
-      setStatus({ ...request, asking: false, trouble })
+      setStatus({ ...request, asking: false, by: null, trouble })
       announce(trouble === 'failed' ? words.trouble.notLoaded : words.places.none)
     }
     nextSet({ section }, mine.stop.signal).then(
@@ -85,7 +114,9 @@ export function Explore() {
     const title = heading.current
     if (!title) return
     const { top, bottom } = title.getBoundingClientRect()
-    if (top >= 0 && bottom <= window.innerHeight) return
+    // The phone's menu lies over the foot of the screen.
+    const menu = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0
+    if (top >= 0 && bottom <= window.innerHeight - menu) return
     const behavior = document.documentElement.dataset.motion === 'less' ? 'auto' : 'smooth'
     title.scrollIntoView({ block: 'nearest', behavior })
   })
@@ -100,7 +131,7 @@ export function Explore() {
     if (own) return
     const newest = sets.newest()
     if (newest) void navigate('/', { state: { set: newest.id }, replace: true, preventScrollReset: true })
-    else ask(around(DOWNTOWN))
+    else ask(around(DOWNTOWN), null)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Only a step in the history starts something.
   }, [location.key])
 
@@ -119,38 +150,55 @@ export function Explore() {
   }, [])
 
   return (
-    <div className="explore">
+    <div className={missing ? 'explore' : 'explore mapped'}>
       <Panel heading={heading} place={place} notice={set?.notice ?? null} />
 
-      <div className="controls">
-        {set && (
-          <button type="button" className="button" aria-busy={now?.asking ?? false} onClick={() => ask(set.section)}>
-            {words.places.new}
-          </button>
+      <div className="stage">
+        {missing ? (
+          <p className="small">{words.map.missing}</p>
+        ) : (
+          <Suspense fallback={null}>
+            <MapView
+              set={set}
+              handle={map}
+              onSelect={select}
+              onView={(view) => {
+                if (set) sets.look(set.id, view)
+              }}
+              onMissing={noMap}
+            />
+          </Suspense>
         )}
-        {now?.asking && <Wait what={words.places.loading} />}
-        {now?.trouble === 'failed' && <Trouble busy={now.asking} onRetry={() => ask(now.section)} />}
-        {now?.trouble === 'empty' && (
-          <div className="trouble">
-            <p>{words.places.none}</p>
-            <button type="button" className="button" aria-busy={now.asking} onClick={() => ask(null)}>
-              {words.places.region}
+        <div className="controls">
+          {set && (
+            <button
+              type="button"
+              className="button"
+              aria-busy={now?.by === 'new'}
+              // With a map: what is in sight of it. Without one: the last part that was asked for.
+              onClick={() => ask(map.current?.section() ?? set.section, 'new')}
+            >
+              {words.places.new}
             </button>
-          </div>
-        )}
+          )}
+          {now?.asking && <Wait what={words.places.loading} />}
+          {now?.trouble === 'failed' && <Trouble busy={now.by === 'retry'} onRetry={() => ask(now.section, 'retry')} />}
+          {now?.trouble === 'empty' && (
+            <div className="trouble">
+              <p>{words.places.none}</p>
+              <button type="button" className="button" aria-busy={now.by === 'region'} onClick={() => ask(null, 'region')}>
+                {words.places.region}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
+      {/* Its room is kept while there is no set yet, so that the map does not change its height. */}
+      {!set && <div className="set" />}
       {set && (
         <section className="set" aria-label={words.places.all}>
-          <PlaceList
-            places={set.places}
-            selected={set.selected}
-            onSelect={(qid) => {
-              sets.select(set.id, qid)
-              chosen.current = true
-              redraw()
-            }}
-          />
+          <PlaceList places={set.places} selected={set.selected} onSelect={select} />
           <p className="credit">
             <span>{words.places.data}</span>
             <ExternalLink href="https://www.wikidata.org/">{words.places.wikidata}</ExternalLink>

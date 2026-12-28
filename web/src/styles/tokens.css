@@ -31,6 +31,9 @@
   --dent: inset 0 1.5px 3px rgb(2 10 16 / .55), inset 0 -1px 0 rgb(200 225 238 / .07);
   /* What lies at the bottom of the screen throws its shadow upward. */
   --lie-up: 0 -6px 18px rgb(2 10 16 / .35);
+  /* The shadows of the sheets of the shore: a wide soft one and a close one. */
+  --shore-shadow: rgb(2 12 20 / .34);
+  --shore-shadow-close: rgb(2 12 20 / .42);
   /* How strongly the paper shows. */
   --rough: .75;
   color-scheme: dark;
@@ -61,6 +64,8 @@
   --lie-far: 0 1px 2px rgb(20 39 47 / .3), -3px 10px 22px -4px rgb(20 39 47 / .32);
   --dent: inset 0 1.5px 3px rgb(20 39 47 / .3), inset 0 -1px 0 rgb(255 255 255 / .6);
   --lie-up: 0 -6px 18px rgb(20 39 47 / .18);
+  --shore-shadow: rgb(2 12 20 / .187);
+  --shore-shadow-close: rgb(2 12 20 / .231);
   --rough: .65;
   color-scheme: light;
 }
