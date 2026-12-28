@@ -88,8 +88,9 @@ class SuggestionPropertiesTest {
         // added 18 sites on active military bases, three Navy ships, 43 places found by reading the summaries (closed,
         // private, a service for people in need, or a danger), and two recording studios and a radio station. Sorting every
         // place by the definition in ADR 0012 added 83 and took the Egyptian Theater off, which is open again.
+        // Reading the full articles (ADR 0013) added 3.
         // "Q400" in it is the aircraft of the incident, not an ID.
-        assertThat(props.never()).hasSize(224).containsKeys("Q2616580", "Q56050557", "Q65085828")
+        assertThat(props.never()).hasSize(227).containsKeys("Q2616580", "Q56050557", "Q65085828")
                 .containsKeys("Q61725817", "Q371973", "Q4972252")
                 .containsKeys("Q579941", "Q587557", "Q7866689", "Q11334753")
                 .containsKeys("Q4883914", "Q2392507", "Q28125020")

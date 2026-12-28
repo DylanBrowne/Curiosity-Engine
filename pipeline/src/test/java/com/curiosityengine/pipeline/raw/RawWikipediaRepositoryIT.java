@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
 import com.curiosityengine.pipeline.mediawiki.FetchedPage;
+import com.curiosityengine.pipeline.raw.RawWikipediaRepository.Text;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
 import java.time.Instant;
@@ -33,45 +34,61 @@ class RawWikipediaRepositoryIT extends PostgresTestBase {
     void identicalPayloadNotStoredTwice() {
         FetchedPage page = page(title, 5);
 
-        assertThat(raw.insertIfNew(page, runId)).isTrue();
-        assertThat(raw.insertIfNew(page, runId)).isFalse();
+        assertThat(raw.insertIfNew(Text.INTRODUCTION, page, runId)).isTrue();
+        assertThat(raw.insertIfNew(Text.INTRODUCTION, page, runId)).isFalse();
         assertThat(rowCount()).isEqualTo(1);
     }
 
     @Test
     void newRevisionAddsRow() {
-        raw.insertIfNew(page(title, 5), runId);
+        raw.insertIfNew(Text.INTRODUCTION, page(title, 5), runId);
 
-        assertThat(raw.insertIfNew(page(title, 6), runId)).isTrue();
+        assertThat(raw.insertIfNew(Text.INTRODUCTION, page(title, 6), runId)).isTrue();
         assertThat(rowCount()).isEqualTo(2);
     }
 
     @Test
     void storesLicenseAndGeneratedRevision() {
-        raw.insertIfNew(page(title, 5), runId);
+        raw.insertIfNew(Text.INTRODUCTION, page(title, 5), runId);
 
         assertThat(jdbc.sql("select license from raw.wikipedia_page where title = :t")
                         .param("t", title).query(String.class).single())
                 .isEqualTo("CC-BY-SA-4.0");
-        assertThat(raw.latestRevisions(List.of(title))).containsOnly(entry(title, 5L));
+        assertThat(raw.latestRevisions(Text.INTRODUCTION, List.of(title))).containsOnly(entry(title, 5L));
     }
 
     @Test
     void latestPayloadPrefersHighestRevision() {
-        raw.insertIfNew(page(title, 9), runId);
-        raw.insertIfNew(page(title, 3), runId); // a late-stored older fetch must not win
+        raw.insertIfNew(Text.INTRODUCTION, page(title, 9), runId);
+        raw.insertIfNew(Text.INTRODUCTION, page(title, 3), runId); // a late-stored older fetch must not win
 
-        assertThat(raw.latestPayloads(List.of(title))).containsOnlyKeys(title);
-        assertThat(raw.latestPayloads(List.of(title)).get(title)).contains("\"lastrevid\": 9");
-        assertThat(raw.latestPayloads(List.of())).isEmpty();
+        assertThat(raw.latestPayloads(Text.INTRODUCTION, List.of(title))).containsOnlyKeys(title);
+        assertThat(raw.latestPayloads(Text.INTRODUCTION, List.of(title)).get(title)).contains("\"lastrevid\": 9");
+        assertThat(raw.latestPayloads(Text.INTRODUCTION, List.of())).isEmpty();
     }
 
     @Test
     void latestRevisionsOmitsUnknownTitles() {
-        raw.insertIfNew(page(title, 5), runId);
+        raw.insertIfNew(Text.INTRODUCTION, page(title, 5), runId);
 
-        assertThat(raw.latestRevisions(List.of(title, title + " unknown"))).containsOnlyKeys(title);
-        assertThat(raw.latestRevisions(List.of())).isEmpty();
+        assertThat(raw.latestRevisions(Text.INTRODUCTION, List.of(title, title + " unknown"))).containsOnlyKeys(title);
+        assertThat(raw.latestRevisions(Text.INTRODUCTION, List.of())).isEmpty();
+    }
+
+    /** The same page is fetched twice, once with its introduction and once in full, often in different revisions. */
+    @Test
+    void introductionAndArticleOfATitleAreKeptApart() {
+        raw.insertIfNew(Text.INTRODUCTION, page(title, 5), runId);
+
+        assertThat(raw.latestRevisions(Text.ARTICLE, List.of(title))).isEmpty();
+        assertThat(raw.insertIfNew(Text.ARTICLE, page(title, 6), runId)).isTrue();
+        assertThat(raw.insertIfNew(Text.ARTICLE, page(title, 6), runId)).isFalse();
+
+        assertThat(raw.latestRevisions(Text.INTRODUCTION, List.of(title))).containsOnly(entry(title, 5L));
+        assertThat(raw.latestRevisions(Text.ARTICLE, List.of(title))).containsOnly(entry(title, 6L));
+        assertThat(raw.latestPayloads(Text.ARTICLE, List.of(title)).get(title)).contains("\"lastrevid\": 6");
+        assertThat(jdbc.sql("select license from raw.wikipedia_article where title = :t")
+                .param("t", title).query(String.class).single()).isEqualTo("CC-BY-SA-4.0");
     }
 
     private int rowCount() {

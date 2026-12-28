@@ -1,17 +1,22 @@
 # How a hook is written
 
 A hook is the one or two sentences an app shows first about a place. Claude writes it in a Claude Code session, from the
-place's stored Wikipedia summary and nothing else. All of them are in
+place's stored Wikipedia article and nothing else. All of them are in
 [`written-hooks.tsv`](../../pipeline/src/main/resources/hooks/written-hooks.tsv) (ADR 0011).
+
+**The text** is the full article where `enrich` has stored one, otherwise its introduction ([ADR 0013](../adr/0013-full-articles.md)).
 
 **The test:** would a curious person who reads only this sentence think about going?
 
 ## What it must do
 
 - Name something to see, do, taste or stand in front of, or a story that changes how the place looks.
-- Say only what the summary says. No knowledge from elsewhere, also not if it is true.
+- Say only what the text says. No knowledge from elsewhere, also not if it is true.
 - Be one sentence, two if the first is a short question. At most 160 characters, in plain words.
-- Come with the exact words of the summary it rests on.
+- Come with the exact words of the text it rests on. **They must carry every number and every name in the hook** that is not in the
+  introduction or in the place's name. `build-graph` does not accept them from elsewhere in the article.
+- Quote whole statements, at least three words each. A number or name quoted alone proves nothing: "40" is somewhere in almost every
+  long article. The quoted words must say about the number or name what the hook says.
 
 ## When there is no hook
 
@@ -22,6 +27,8 @@ Most often because the text gives no reason to go. In doubt there is none. Never
 - a place people only pass through on the way elsewhere, such as a ferry terminal. Dylan rejected the one for Colman
   Dock; the reason given here is Claude's reading of that.
 - a shop or restaurant of which the text only says what kind it is
+- a bar, restaurant, shop, hotel or museum of which the text tells only the past of the building. The hook must say something about
+  what is there today. Dylan on a pub in an old library, 2026-12-27: "Why should I go there?"
 - a town of which the text only says where it is and how many people live there
 - a service for people in need, such as a shelter. It also goes on the list of places that are never suggested.
 
@@ -43,9 +50,15 @@ These are Claude's readings of the rule, from 1,624 places:
   shades of brick, fishing lures that move in the wind.
 - **A festival that comes back every year** may have a hook that says when it is. An event that is over may not.
 - **If nobody may enter,** the hook says so, or there is none.
-- **Two facts are not a cause.** "Because", "so" and "thanks to" only where the summary says it.
+- **Two facts are not a cause.** "Because", "so" and "thanks to" only where the text says it.
 
-**Somebody else than the writer reads every hook** with the whole summary next to it, and corrects or drops it. They also
+Since the readers have the full article (2026-12-27):
+
+- **A long article holds more old news.** An event, an exhibit or a dish counts only if the article describes it as still going on.
+  "In 2013 the bar held a contest" is no promise for today.
+- **What belongs to another place of ours stays with that place.** A town gets no hook about a lighthouse that has a line of its own.
+
+**Somebody else than the writer reads every hook** with the whole text next to it, and corrects or drops it. They also
 check the counts, because no program looks at a number in words ("two islands"). Of 710 hooks about one in five was corrected
 or dropped.
 
@@ -107,4 +120,5 @@ exception is a place that is closed for now: it keeps its hook in the file, and 
 
 ## Result of the trial
 
-Dylan read 20 hooks of random new places on 2026-12-24 and found 19 good. The gate was 16.
+Dylan read 20 hooks of random new places on 2026-12-24 and found 19 good. The gate was 16. Of 10 random results from the full articles
+they found 9 good on 2026-12-27. The gate was 8.

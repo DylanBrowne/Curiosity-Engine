@@ -91,17 +91,19 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
         assertThat(result.written()).isFalse();
         Map<String, Object> run = run(result.runId());
         assertThat(run).containsEntry("job_name", "enrich").containsEntry("status", "FAILED")
-                .containsEntry("discovered", PAGES).containsEntry("fetched", 3).containsEntry("raw_inserted", 3)
+                .containsEntry("discovered", PAGES + 7).containsEntry("fetched", 3).containsEntry("raw_inserted", 3)
                 .containsEntry("rejected", 3).containsEntry("enriched", 0);
         assertThat((String) run.get("error_message")).startsWith("summary_count_drop: 7 of 10 (70%) < 80%");
         assertThat((String) run.get("error_message")).doesNotContain("image_count_drop");
         assertThat(result.counts().enriched()).isZero();
         assertThat(result.counts().rejected()).isEqualTo(3);
         assertThat(checks(result.runId())).containsExactly(
+                tuple("article_count_drop", "BLOCKING", true, "current=7 next=7 min=6"),
                 tuple("image_count_drop", "BLOCKING", true, "current=0 next=0 min=0"),
                 tuple("summary_count_drop", "BLOCKING", false, "current=10 next=7 min=8"));
         assertThat(result.checks()).extracting(c -> c.name(), c -> c.passed())
-                .containsExactly(tuple("summary_count_drop", false), tuple("image_count_drop", true));
+                .containsExactly(tuple("summary_count_drop", false), tuple("image_count_drop", true),
+                        tuple("article_count_drop", true));
         assertThat(rejections(result.runId())).containsExactly(
                 tuple("wikipedia", "Q1", "wikipedia: empty extract"),
                 tuple("wikipedia", "Q2", "wikipedia: empty extract"),
@@ -155,6 +157,7 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
         assertThat(run(result.runId())).containsEntry("status", "SUCCEEDED");
         assertThat(stagedQids()).hasSize(7);
         assertThat(checks(result.runId())).containsExactly(
+                tuple("article_count_drop", "BLOCKING", true, "current=7 next=7 min=6"),
                 tuple("image_count_drop", "BLOCKING", true, "current=0 next=0 min=0"),
                 tuple("summary_count_drop", "BLOCKING", true, "current=0 next=7 min=0"));
     }
@@ -188,10 +191,11 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
 
         assertThat(result.written()).isFalse();
         Map<String, Object> run = run(result.runId());
-        assertThat(run).containsEntry("status", "FAILED").containsEntry("discovered", 2 * PAGES)
+        assertThat(run).containsEntry("status", "FAILED").containsEntry("discovered", 3 * PAGES)
                 .containsEntry("rejected", 3).containsEntry("enriched", 0)
                 .containsEntry("error_message", "image_count_drop: 7 of 10 (70%) < 80%");
         assertThat(checks(result.runId())).containsExactly(
+                tuple("article_count_drop", "BLOCKING", true, "current=10 next=10 min=8"),
                 tuple("image_count_drop", "BLOCKING", false, "current=10 next=7 min=8"),
                 tuple("summary_count_drop", "BLOCKING", true, "current=10 next=10 min=8"));
         assertThat(rejections(result.runId())).containsExactly(
@@ -220,7 +224,7 @@ class EnrichJobDropGuardIT extends PostgresTestBase {
                 .containsEntry("enriched", 0)
                 .containsEntry("error_message",
                         "summary_count_drop: 7 of 10 (70%) < 80%; image_count_drop: 7 of 10 (70%) < 80%");
-        assertThat(checks(result.runId())).extracting(t -> t.toList().get(2)).containsExactly(false, false);
+        assertThat(checks(result.runId())).extracting(t -> t.toList().get(2)).containsExactly(true, false, false);
         assertThat(summaries()).isEqualTo(summariesBefore);
         assertThat(images()).isEqualTo(imagesBefore);
     }

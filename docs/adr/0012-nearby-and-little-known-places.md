@@ -2,6 +2,7 @@
 
 - Status: Accepted by Dylan, 2026-12-27. Dylan made the choices marked below on 2026-12-26.
 - Date: 2026-12-26
+- Changed by [ADR 0013](0013-full-articles.md): the readers read the full article where the introduction says too little
 - Changes: [ADR 0011](0011-written-hooks.md) (random suggestions) and the spec, sections 3, 6 and 7
 - Plans: `docs/superpowers/plans/2026-12-26-m4d-nearby-and-little-known.md` and `2026-12-26-m4e-suggestible.md`
 - Rule for the readers: [`docs/m4/hook-rule.md`](../m4/hook-rule.md), "Which places may be suggested?"
@@ -11,7 +12,7 @@
 The `nearby` list of a page shows up to 8 places within 5 km that may be suggested, 6 with a hook and 2 lesser-known ones.
 They are picked anew at each request: one at random from the first kilometer, one from the second, up to the fifth, then again
 from the first. Each of the two kinds takes its own turns, so the 2 lesser-known ones come from the two closest kilometers that have
-any. One in four random suggestions is a lesser-known place. Whether a place may be suggested takes a reader's yes: you can, or
+any. One in four random suggestions is a lesser-known place (one in five since 2026-12-27, see below). Whether a place may be suggested takes a reader's yes: you can, or
 likely can, experience there what makes the place interesting. Where music happened and nobody has read about the place, the music
 moment is enough.
 
@@ -94,6 +95,8 @@ So the file has four answers. The first sorting on the same day had only asked w
 - **25% is a starting value, not a rule of the product** (Dylan). The goal is that lesser-known places get meaningful exposure. A fixed
   share does not promise that: among 370 of them, one came up 62% as often in the random suggestions as a place with a hook. Among the 658
   of today it is 47%. At a share of 35% it would be 76%, and at 42% both would come up equally often.
+  *Note, 2026-12-27:* the share is 20% now (Dylan). The hooks from full articles ([ADR 0013](0013-full-articles.md)) leave 376 lesser-known
+  places next to 1,361 with a hook. At 25% each would come up 1.2 times as often as a place with a hook, at 20% it is 0.9 times.
 
 ## Consequences
 
@@ -106,7 +109,7 @@ So the file has four answers. The first sorting on the same day had only asked w
   places nobody has read yet. It does not name those with a music hook: nothing is missing on their page.
 - **Distances are straight lines.** A place across the water can look close.
 - **1,584 places are suggested,** 926 with a hook and 658 without (live since 2026-12-27). There were 1,698 before this
-  decision and 1,062 after the first sorting.
+  decision and 1,062 after the first sorting. Since [ADR 0013](0013-full-articles.md) there are 1,737, 1,361 with a hook and 376 without.
 - **The list `never` has 224 entries.** It holds what a trail must not lead through. Should it grow much further, a fifth answer in the file
   would be the better place for it.
 - **Fewer pages have a trail** than before this decision: 862 of the 1,584 (54%), against 60%.

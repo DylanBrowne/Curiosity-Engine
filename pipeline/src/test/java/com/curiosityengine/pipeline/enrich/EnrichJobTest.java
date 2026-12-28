@@ -15,11 +15,13 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.curiosityengine.pipeline.graph.ArticleNeeds;
 import com.curiosityengine.pipeline.graph.QualityCheckRepository;
 import com.curiosityengine.pipeline.mediawiki.CommonsBatch;
 import com.curiosityengine.pipeline.mediawiki.MediaWikiClient;
 import com.curiosityengine.pipeline.raw.RawCommonsRepository;
 import com.curiosityengine.pipeline.raw.RawWikipediaRepository;
+import com.curiosityengine.pipeline.raw.RawWikipediaRepository.Text;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.staging.StagedPlaceRepository;
 import java.util.List;
@@ -31,6 +33,7 @@ import org.junit.jupiter.api.Test;
 class EnrichJobTest {
 
     EnrichmentTargets targets = mock(EnrichmentTargets.class);
+    ArticleNeeds articleNeeds = mock(ArticleNeeds.class);
     MediaWikiClient mediaWiki = mock(MediaWikiClient.class);
     RawWikipediaRepository rawWikipedia = mock(RawWikipediaRepository.class);
     RawCommonsRepository rawCommons = mock(RawCommonsRepository.class);
@@ -41,7 +44,7 @@ class EnrichJobTest {
     PipelineRunRepository runs = mock(PipelineRunRepository.class);
     QualityCheckRepository qualityChecks = mock(QualityCheckRepository.class);
 
-    EnrichJob job = new EnrichJob(targets, mediaWiki, rawWikipedia, rawCommons, summaryParser, imageParser,
+    EnrichJob job = new EnrichJob(targets, articleNeeds, mediaWiki, rawWikipedia, rawCommons, summaryParser, imageParser,
             staging, rejections, runs, qualityChecks);
 
     @Test
@@ -141,9 +144,9 @@ class EnrichJobTest {
         when(targets.wikipedia()).thenReturn(List.of(new Target("Q1", "Needle")));
         when(targets.images()).thenReturn(List.of(new Target("Q1", "A.jpg")));
         when(mediaWiki.wikipediaRevisions(any())).thenReturn(Map.of("Needle", 5L));
-        when(rawWikipedia.latestRevisions(any())).thenReturn(Map.of("Needle", 5L));
+        when(rawWikipedia.latestRevisions(eq(Text.INTRODUCTION), any())).thenReturn(Map.of("Needle", 5L));
         when(mediaWiki.commonsFiles(any())).thenReturn(new CommonsBatch(List.of(), Set.of()));
-        when(rawWikipedia.latestPayloads(any())).thenReturn(Map.of("Needle", "{}"));
+        when(rawWikipedia.latestPayloads(eq(Text.INTRODUCTION), any())).thenReturn(Map.of("Needle", "{}"));
         when(rawCommons.latestPayloads(any())).thenReturn(Map.of("A.jpg", "{}"));
         when(summaryParser.parse("{}", "Q1")).thenReturn(new EnrichParse.Parsed<>(
                 new WikipediaSummary("Needle", 1, 5, "Text.", "https://x", "CC-BY-SA-4.0")));

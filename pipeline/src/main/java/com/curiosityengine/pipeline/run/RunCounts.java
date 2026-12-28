@@ -6,15 +6,17 @@ package com.curiosityengine.pipeline.run;
  * {@code enrich-osm} jobs; a count a job does not produce stays 0.
  *
  * @param discovered     ingest: distinct QIDs found in the region. Enrich: Wikipedia title targets plus image
- *                       file targets (one per item). Enrich-osm: current places in the region. Enrich-music: distinct
- *                       MusicBrainz venue IDs of the region's current places. Enrich-books: towns and people to
- *                       find books for. Tells "nothing changed" apart from "nothing found"
+ *                       file targets (one per item) plus places that need their full article. Enrich-osm:
+ *                       current places in the region. Enrich-music: distinct MusicBrainz venue IDs of the region's
+ *                       current places. Enrich-books: towns and people to find books for. Tells "nothing changed"
+ *                       apart from "nothing found"
  * @param fetched        ingest: QIDs sent to the entity API because they were new or changed (0 on an unchanged
- *                       re-run). Enrich: titles sent for extracts because they were new or changed, plus every
- *                       distinct Commons file (always fetched). Enrich-osm: OpenStreetMap features in the
- *                       snapshot that match a place, changed or not. Enrich-music: MusicBrainz requests answered, one
- *                       per venue or release, including the answer that there is no such record. Enrich-books:
- *                       Open Library requests answered, one per distinct place subject or author ID
+ *                       re-run). Enrich: titles sent for extracts and for full articles because they were new or
+ *                       changed, plus every distinct Commons file (always fetched). Enrich-osm: OpenStreetMap
+ *                       features in the snapshot that match a place, changed or not. Enrich-music: MusicBrainz
+ *                       requests answered, one per venue or release, including the answer that there is no such
+ *                       record. Enrich-books: Open Library requests answered, one per distinct place subject or
+ *                       author ID
  * @param rawInserted    new raw rows, all jobs (0 on a re-run with unchanged upstream data)
  * @param stagedUpserted ingest: staging rows that were new or actually changed. Other jobs: 0
  * @param rejected       ingest and enrich: rejections recorded in this run, including items still invalid from
@@ -28,9 +30,9 @@ package com.curiosityengine.pipeline.run;
  * @param retired        ingest: places retired because they are no longer discovered. Other jobs: 0
  * @param topicsStaged   ingest: linked non-place items staged as topics. Enrich-music: artists staged as topics. Other
  *                       jobs: 0
- * @param enriched       staging rows written (new or actually changed). Enrich: summaries and images.
- *                       Enrich-osm: features and links. Enrich-music: moments and closing dates, deleted ones
- *                       included. Enrich-books: books and their links, deleted ones included. Ingest: 0
+ * @param enriched       staging rows written (new or actually changed). Enrich: summaries, images and
+ *                       full articles. Enrich-osm: features and links. Enrich-music: moments and closing dates,
+ *                       deleted ones included. Enrich-books: books and their links, deleted ones included. Ingest: 0
  */
 public record RunCounts(
         int discovered,

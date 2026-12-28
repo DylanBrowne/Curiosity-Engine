@@ -19,11 +19,12 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
 - Every run is logged, raw history is append-only, and bad records are rejected with a reason
   instead of failing the run.
 - An `enrich` job adds each item's English Wikipedia intro and a Commons image, with license and
-  attribution stored per record. Only allow-listed image licenses are kept.
+  attribution stored per record. Only allow-listed image licenses are kept. Where the intro says too little about a
+  place, it also stores the full article, for whoever writes the hooks.
 - An `enrich-music` job adds up to three music moments to a place from MusicBrainz, such as a session or
   a release recorded there. `build-graph` links the place to their artists.
-- `build-graph` also decides which places are worth suggesting (`curated.suggestion`) and gives two thirds of them
-  one or two sentences to show first, their main hook. Most hooks were written by AI from the place's Wikipedia summary.
+- `build-graph` also decides which places are worth suggesting (`curated.suggestion`) and gives about four in five of them
+  one or two sentences to show first, their main hook. Most hooks were written by AI from the place's Wikipedia article.
 - An `enrich-books` job adds a few books from Open Library: books about a town or county, and books by the
   people that places link to.
 - An `enrich-osm` job links places to OpenStreetMap by ID for outlines, opening hours, website, address
@@ -222,8 +223,17 @@ CC-BY-SA-4.0. An image is kept only if its license is on the allow-list
 License and Commons' "Attribution"; not GFDL) and its required attribution is present; otherwise it
 is rejected with a reason.
 
+**Full articles.** After the introductions, `enrich` fetches the whole article of each place that needs it, as plain text
+([ADR 0013](docs/adr/0013-full-articles.md)). A place needs it if it is or may become a suggestion and its introduction does not carry
+its hook already: nobody has read about it yet, its line in the [file of written hooks](#written-hooks) has no hook, or the words the
+hook rests on are not in the introduction. The API gives one article per request, so the first run takes at least 25 minutes
+longer, for 1,527 articles. It logs its progress after every 100. Later runs fetch only new and edited ones. **If a run breaks off
+or hangs, stop it and start it again:** what it has fetched is stored, and the next run goes on from there. The articles
+are not published, and one that no place needs any more leaves staging.
+
 Before writing staging, `enrich` parses everything in memory and checks, per source, that at least
-80% of the rows staged now would remain (`summary_count_drop`, `image_count_drop`). If a check
+80% of the rows staged now would remain (`summary_count_drop`, `image_count_drop`), and that at least 80% of the full articles
+it needs are usable (`article_count_drop`). If a check
 fails, the run is FAILED, **staging is left exactly as it was**, and the CLI exits `1`:
 
 ```
@@ -233,7 +243,7 @@ Enrichment not written; blocked by: summary_count_drop (current=3900 next=1200 m
 The run's `error_message` in `ops.pipeline_runs` states the same failure as
 `summary_count_drop: 1200 of 3900 (30%) < 80%` (plain numbers, percentage rounded down; several
 failed checks are joined by `; `).
-The first run (nothing staged yet) always passes.
+For summaries and images the first run (nothing staged yet) always passes.
 
 Look at why first: query the run's `ops.rejected_record` rows (below), which are recorded even when the
 guard stops the run. If the drop is real and intended, for example Wikipedia really removed many
@@ -453,7 +463,7 @@ there. So a house or a landing place goes on the `never` list unless its text sa
 park, offices, hotel, public-use airport). Apartment buildings stay: they are not one person's home. The list hides
 only the places somebody put on it, so someone has to look for new houses and landing places. Do it after an `ingest`
 that adds places, once all later jobs up to `build-graph` have run, and again after each later `enrich` or
-`enrich-music` with its `build-graph`: a new place is suggested only once somebody has read its summary, or once it has a
+`enrich-music` with its `build-graph`: a new place is suggested only once somebody has read about it, or once it has a
 music moment. This query only reads. It lists the suggested or shown places that sound like a home; those already on the
 list are neither, so they do not appear. It knows only these words, so it can miss a home with an unusual name:
 
@@ -533,10 +543,10 @@ rules, checked in this order:
 | 3 | the first "is", "are", "was" or "were" of its summary, outside parentheses, says that it is gone ("was a restaurant") and it is not on `still-there` | `gone` |
 | 4 | it has a closing date | `closed` |
 | 5 | it is on the `never` list | `exception` |
-| 6 | whoever read its summary answered something other than `yes` in the [file of written hooks](#written-hooks): there is surely no way, or it is no place to go to | `no_destination` |
+| 6 | whoever read about it answered something other than `yes` in the [file of written hooks](#written-hooks): there is surely no way, or it is no place to go to | `no_destination` |
 | | nothing we know makes it interesting, or nothing speaks for a way in | `unknown` |
 | | it is closed for now | `closed_for_now` |
-| 7 | nobody has read its summary yet, and it has no music moment | `not_read` |
+| 7 | nobody has read about it yet, and it has no music moment | `not_read` |
 
 So a place without a hook is suggested too, if somebody has read about it. The API gives these lesser-known places a share
 of its own, see [ADR 0012](docs/adr/0012-nearby-and-little-known-places.md).
@@ -582,12 +592,13 @@ partly recorded there.
 
 #### Written hooks
 
-Most hooks were written by an AI, Claude Opus 5.6, from the place's stored Wikipedia summary and nothing else. They are
+Most hooks were written by an AI, Claude Opus 5.6, from the place's stored Wikipedia article and nothing else: from its
+introduction, or from the full article where `enrich` has stored it. They are
 lines of a file, [`written-hooks.tsv`](pipeline/src/main/resources/hooks/written-hooks.tsv), so no job asks a language
 model. The rule for them is [`docs/m4/hook-rule.md`](docs/m4/hook-rule.md), and the reasons are in
-[ADR 0011](docs/adr/0011-written-hooks.md).
+[ADR 0011](docs/adr/0011-written-hooks.md) and [ADR 0013](docs/adr/0013-full-articles.md).
 
-Each line is one place: the hook, the exact words of the summary it rests on, and the revision of the article, or the reason
+Each line is one place: the hook, the exact words of the article it rests on, and the revision of the article, or the reason
 why there is no hook. `https://en.wikipedia.org/w/index.php?oldid=<revision_id>` shows that revision. **To correct a hook,**
 edit its line and run `build-graph`. A mistake in the form stops the program and names the line. The columns, with a tab
 between them:
@@ -595,22 +606,23 @@ between them:
 | Column | What it holds |
 |---|---|
 | `qid`, `place` | The Wikidata ID, and the name for whoever reads the file. |
-| `revision_id` | The revision of the article the line was written from (`curated.item_summary.revision_id`). |
+| `revision_id` | The revision of the article the line was written from: `staging.wikipedia_article.revision_id`, or `curated.item_summary.revision_id` if only the introduction was read. |
 | `hook` | One or two sentences, at most 160 characters. Empty if there is none. |
-| `based_on` | The exact words of the summary it rests on. Between two passages stands ` [...] `, with a space on each side. |
+| `based_on` | The exact words it rests on, from the introduction or the full article, in whole words and numbers. Between two passages stands ` [...] `, with a space on each side. |
 | `no_hook_because` | The reason, if there is no hook. A line has either a hook or a reason. |
 | `suggest` | `yes`, `unknown`, `closed for now` or `no`, by the question at the top of [Suggestions and main hooks](#suggestions-and-main-hooks-build-graph). With a hook always `yes` or `closed for now`. |
 | `look_again` | Only for a place that is closed for now: the date to find out whether it is open again, such as `2027-06-30`. |
 | `written_by` | Who wrote or corrected it: the model, or a person. Never empty. |
 
-`build-graph` publishes a hook only if it still fits the place's current summary: the words it rests on must be there, word
-for word, and so must its numbers in digits and its words with a capital letter. The check `written_hooks` warns otherwise, and names up to 10 places
+`build-graph` publishes a hook only if it still fits the place's current article. The words it rests on must be in the
+introduction or in the stored full article, word for word. Its numbers in digits and its words with a capital letter must be in those
+words, in the introduction or in the place's name. Elsewhere in the article they do not count: in a long text almost any number can be found. The check `written_hooks` warns otherwise, and names up to 10 places
 for each case:
 
-- `left out`: hooks whose words (`quote`), numbers (`number`) or names (`name`) are not in the summary any more. Compare the
-  article and correct the line.
+- `left out`: hooks whose words (`quote`), numbers (`number`) or names (`name`) are not there any more. Compare the
+  article and correct the line. If the article was never stored, run `enrich` first.
 - `places nobody has read yet`: places with a summary that no other rule leaves out, but without a hook or a line, for example
-  after an `ingest`. Write a line for each. Until then they are suggested only if they have a music moment.
+  after an `ingest`. Run `enrich` first, which also fetches the full articles of new places, then write a line for each. Until then they are suggested only if they have a music moment.
 
 The check compares single words, not the sense. It does not see a number in words ("two islands"), a new name made of known
 words, or a name at the start of a sentence. So somebody else than the writer has to read every new hook.
@@ -633,7 +645,7 @@ The API is a program of its own in `api/`. It reads the graph and answers two re
 | Request | Answer |
 |---|---|
 | `GET /api/v1/items/{qid}` | The page of a place or topic, by its Wikidata ID. Its places nearby are picked anew at each request. |
-| `GET /api/v1/suggestions/random` | A random place from `curated.suggestion`, with its page. One in four is a lesser-known one, without a hook. If the range has none of the wanted kind, the other kind answers. How it is picked may change. |
+| `GET /api/v1/suggestions/random` | A random place from `curated.suggestion`, with its page. One in five is a lesser-known one, without a hook. If the range has none of the wanted kind, the other kind answers. How it is picked may change. |
 
 It can only read: its database user, `curiosity_api`, may read 13 tables of `curated` and change nothing. It answers
 this computer only. Why it is built like this: [ADR 0008](docs/adr/0008-separate-read-only-api.md).
@@ -912,7 +924,7 @@ M4 live run, part D, nearby and lesser-known places (2026-12-26, same extract):
 |---|---|
 | `build-graph --accept-drop` | 8 s. All blocking checks passed; the loss of suggestions was intended. |
 | All 8,789 pages, four at a time | 30 s, every answer a 200. Half within 12 ms, 95 of 100 within 20 ms. |
-| 8,000 random places | 25.7% of them lesser known. The share is set to 25%. |
+| 8,000 random places | 25.7% of them lesser known. The share was set to 25% then. |
 
 - **Suggestions:** 1,062, so 636 fewer: 692 with a hook (661 written, 31 about music) and 370 lesser-known ones. Left out: 590 that are no
   destination and 1,169 that nobody has read yet. All 142 exceptions match an item.
@@ -941,6 +953,25 @@ M4 live run, part F, `pick-stories` removed (2026-12-27, same extract): `build-g
 (migration V37) and promoted the graph. The suggestions, the hooks and everything else in `curated` stayed the same, but for the
 8th neighbor (`nearby` edge) of a few places, where several places share one spot. On a copy of that database all 8,789 pages
 answered.
+
+Live run of the hooks from full articles (2026-12-27, same extract):
+
+| Run | Result |
+|---|---|
+| `enrich` | 28 min, with migration V38 applied before it. 1,528 full articles stored. |
+| `build-graph` | 8 s. All blocking checks passed, without `--accept-drop`. |
+| All 8,789 pages, four at a time | 29 s, every answer a 200. Half within 12 ms, 95 of 100 within 20 ms. |
+| 5,000 random places | 20.5% of them lesser known. The share is set to 20% since this run. |
+
+- **Suggestions:** 1,737, so 153 more: 1,361 with a hook (1,345 written, 16 about music) and 376 lesser-known ones. Left out: 687 unknown, 19
+  closed for now and 293 that are no destination. All 227 exceptions match an item, and no place is waiting to be read.
+- **The reading:** AI read the full articles of 1,153 places, 617 of them `unknown`. 164 of those are suggested now, 154 with a hook. 283 places
+  that were suggested before got their first hook. No older hook changed.
+- **The checking:** a second reader compared every answer with its article and changed 96. Dylan read 10 random results and found 9 good. The other
+  one sent people to a pub and told only the past of its building. Nine more like it were corrected before the run.
+- **`nearby`:** every entry is a suggested place within 5 km. 1,297 of the 1,737 pages have a full list of 8, and 39 have none within 5 km.
+- **Trails:** 955 of the 1,737 places have one (55%).
+- **Visit info:** on 1,341 pages.
 
 Inspect the results as the pipeline's user, so that no query runs with an administrator's rights. Inside the container it
 needs no password either:
@@ -975,6 +1006,10 @@ where e.src_qid = 'Q5317' order by e.edge_type, e.distance_m;
 select qid, title, revision_id, left(extract, 120) as start, license from staging.wikipedia_summary
 order by updated_at desc limit 10;
 
+-- staged full articles, longest first, and how many there are
+select qid, revision_id, length(full_text) as characters, count(*) over () as articles from staging.wikipedia_article
+order by characters desc limit 10;
+
 -- staged images, with license and attribution
 select qid, file_name, license_code, attribution_required, artist from staging.item_image
 order by updated_at desc limit 10;
@@ -998,7 +1033,7 @@ from curated.osm_link l join curated.osm_feature f using (feature_id) where l.qi
 ```
 
 A transient blank extract stays until the article's next edit (see Known limitations). To force a
-refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`.
+refetch, delete that title's latest row in `raw.wikipedia_page`, or in `raw.wikipedia_article` for a full article, and re-run `enrich`.
 
 ## How the pipeline works
 
@@ -1023,8 +1058,9 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
 7. **Books** (`enrich-books`): fetches lists of works into `raw.openlibrary_result`, chooses the books in
    memory, applies the drop guard, then writes `staging.book` and `staging.book_link` in one transaction.
 8. **Enrich** (`enrich`): fetches Wikipedia intros and Commons image metadata into
-   `raw.wikipedia_page` and `raw.commons_file`, parses them in memory, applies the drop guard, then
-   writes `staging.wikipedia_summary` and `staging.item_image`. Items that fail a rule are removed
+   `raw.wikipedia_page` and `raw.commons_file`, and parses them in memory. Then it fetches the full articles of the places that need
+   them into `raw.wikipedia_article` and parses those too. It applies the drop guard, then
+   writes `staging.wikipedia_summary`, `staging.item_image` and `staging.wikipedia_article`. Items that fail a rule are removed
    from staging and recorded in `ops.rejected_record` with their `source`.
 9. **OpenStreetMap** (`enrich-osm`): downloads the region's extract, filters it with osmium, stores the
    linked features in `raw.osm_feature`, then links, cross-checks, applies the drop guard and writes
@@ -1063,7 +1099,7 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
     enrichment, [ADR 0003](docs/adr/0003-enrichment-sources-and-licensing.md). For OpenStreetMap, see
     [ADR 0004](docs/adr/0004-osm-odbl-boundary.md) and [ADR 0005](docs/adr/0005-osm-extract-and-osmium.md).
     For music and books, see [ADR 0006](docs/adr/0006-music-and-book-sources.md), and for written hooks
-    [ADR 0011](docs/adr/0011-written-hooks.md). For what is suggested and shown, see
+    [ADR 0011](docs/adr/0011-written-hooks.md) and [ADR 0013](docs/adr/0013-full-articles.md). For what is suggested and shown, see
     [ADR 0009](docs/adr/0009-pipeline-decides-what-is-shown.md).
 
 ## Known limitations
@@ -1086,7 +1122,7 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   exactly the same distance competing for the last of the 8 slots, and there is no tie-break yet.
 - **Skipped items are counted, not listed.** Only rejections get a row with a reason.
 - **A transient blank Wikipedia extract is sticky.** It stays until the article's next edit. Delete
-  that title's latest `raw.wikipedia_page` row and re-run `enrich`.
+  that title's latest row in `raw.wikipedia_page`, or in `raw.wikipedia_article` for a full article, and re-run `enrich`.
 - **Redirect retargeting is not detected,** and the Commons query does not follow redirects: a
   renamed file is rejected as `commons: file missing` until Wikidata's P18 is updated.
 - **Attribution and extract are plain text that may contain a literal `<`.** The M5 frontend must
@@ -1112,8 +1148,14 @@ refetch, delete that title's latest `raw.wikipedia_page` row and re-run `enrich`
   next, its old moments show again until MusicBrainz answers.
 - **A small region has no room for a skipped venue.** With three or fewer venues, one skipped venue is more
   than 25% and ends the run. The same holds for releases.
-- **Two in five suggested places have no main hook** (658 of 1,584), because their summary gives no reason to go. They are
-  the lesser-known places: one in four random suggestions, and 2 of 8 places nearby.
+- **A small region has no room for an unusable article either.** If `enrich` needs four or fewer full articles, one unusable article is more
+  than 20% and stops every run, because this check compares with what is needed. `--accept-drop` lets one run through at a time.
+- **A full article that Wikipedia never delivers stops every `enrich`.** Only 429, 503 and network errors are
+  tried again, up to 3 times in all. If the run fails with a server error, start `enrich` again: it goes on where it stopped. If it
+  stops at the same title twice, that place blocks the run. Then answer `no` for it in `written-hooks.tsv` until Wikipedia delivers
+  the article again.
+- **About one in five suggested places has no main hook** (376 of 1,737), because what was read about them gives no reason to go. These are
+  the lesser-known places: one in five random suggestions, and 2 of 8 places nearby.
 - **A closed venue can still be suggested** if its Wikipedia article has not noticed. The rules know only what the texts say.
 - **A place nobody has read is not suggested,** unless it has a music moment. After an `ingest`, the check `written_hooks` counts the new ones.
 - **Some positions are wrong.** They come from Wikidata. A place that moved can still have its old position, and the Suquamish Museum is 3 km

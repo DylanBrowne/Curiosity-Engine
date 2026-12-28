@@ -192,7 +192,7 @@ public class QualityChecks {
     }
 
     /**
-     * Every written hook must still fit its summary, and somebody must have read every place that has a summary and that
+     * Every written hook must still fit its article, and somebody must have read every place that has a summary and that
      * no other rule leaves out. An {@code ingest} can break both. Then there is something to read, but the graph is fine.
      */
     static QualityCheckResult writtenHooks(GraphStats stats) {

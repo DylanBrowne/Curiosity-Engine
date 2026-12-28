@@ -18,7 +18,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
 /**
- * The hooks written by AI from the Wikipedia summaries, one line for each place somebody has read (ADR 0011). The file is
+ * The hooks written by AI from Wikipedia, one line for each place somebody has read (ADR 0011). The file is
  * read once, at the start. A mistake in its form stops the program: skipping a line quietly would hide it.
  */
 @Component
@@ -41,9 +41,14 @@ class WrittenHookFile {
         this.lines = parse(read(props.writtenHooks()));
     }
 
-    /** The line of a place, or empty if nobody has read its summary yet. It may say that there is no hook. */
+    /** The line of a place, or empty if nobody has read about it yet. It may say that there is no hook. */
     Optional<WrittenHook> line(String qid) {
         return Optional.ofNullable(lines.get(qid));
+    }
+
+    /** What somebody who read about the place decided, or {@link Review#NOT_READ}. */
+    Review review(String qid) {
+        return line(qid).map(WrittenHook::review).orElse(Review.NOT_READ);
     }
 
     int size() {

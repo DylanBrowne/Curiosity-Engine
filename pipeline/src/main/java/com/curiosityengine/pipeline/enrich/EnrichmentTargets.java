@@ -29,6 +29,18 @@ public class EnrichmentTargets {
         return select("image_file");
     }
 
+    /** Current places with a {@code wikipedia_en_title}: those whose full article may be needed. No topics. */
+    public List<PlaceArticle> placeArticles() {
+        return jdbc.sql("""
+                select qid, wikipedia_en_title, instance_of from staging.place
+                where retired_at is null and wikipedia_en_title is not null
+                order by qid
+                """)
+                .query((rs, n) -> new PlaceArticle(rs.getString("qid"), rs.getString("wikipedia_en_title"),
+                        List.of((String[]) rs.getArray("instance_of").getArray())))
+                .list();
+    }
+
     // column is one of two internal constants, never user input
     private List<Target> select(String column) {
         return jdbc.sql("""

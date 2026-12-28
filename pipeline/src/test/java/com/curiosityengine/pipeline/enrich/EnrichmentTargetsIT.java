@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.curiosityengine.pipeline.graph.StagingFixtures;
 import com.curiosityengine.pipeline.run.PipelineRunRepository;
 import com.curiosityengine.pipeline.support.PostgresTestBase;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -110,6 +111,25 @@ class EnrichmentTargetsIT extends PostgresTestBase {
         fx.retire("Q1");
 
         assertThat(targets.wikipedia()).isEmpty();
+    }
+
+    @Test
+    void articlesAreForCurrentPlacesWithATitle() {
+        fx.place("Q2", 2, 2, runId);
+        fx.place("Q1", 1, 1, runId);
+        fx.place("Q3", 3, 3, runId); // no title
+        fx.place("Q4", 4, 4, runId); // retired
+        fx.topic("Q10", runId);
+        fx.link("Q1", "P84", "Q10");
+        fx.placeTypes("Q1", "Q33506", "Q41176");
+        fx.wikipediaTitle("Q1", "One");
+        fx.wikipediaTitle("Q2", "Two");
+        fx.wikipediaTitle("Q4", "Four");
+        fx.wikipediaTitle("Q10", "Architect");
+        fx.retire("Q4");
+
+        assertThat(targets.placeArticles()).containsExactly(
+                new PlaceArticle("Q1", "One", List.of("Q33506", "Q41176")), new PlaceArticle("Q2", "Two", List.of("Q1")));
     }
 
     @Test
