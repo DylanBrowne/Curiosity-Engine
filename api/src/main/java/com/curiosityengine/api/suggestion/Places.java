@@ -9,10 +9,12 @@ import java.util.List;
 /** Suggested places in a part of the map, and how many there are. */
 record Places(
         @Schema(requiredMode = REQUIRED, description = "Up to 8 of the suggested places in the section, spread over "
-                + "it. Some of them may be lesser known; then their `hook` is null. Empty if the section has none.")
+                + "it. Some of them may be lesser known; then their `hook` is null. Empty if the section has none, or "
+                + "if all of them are excluded.")
         List<PlaceCard> places,
         @Schema(requiredMode = REQUIRED, description = "The number of all suggested places in the section.")
         int total,
-        @Schema(requiredMode = REQUIRED, description = "How many of them are not in this answer.")
+        @Schema(requiredMode = REQUIRED, description = "How many of them are neither excluded nor in this "
+                + "answer.")
         int remaining) {
 }

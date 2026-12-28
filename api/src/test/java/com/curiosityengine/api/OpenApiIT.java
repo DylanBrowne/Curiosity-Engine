@@ -81,7 +81,8 @@ class OpenApiIT extends ApiTestBase {
         }
         assertThat(parameterNames(paths.path(ITEM))).containsExactly("qid");
         assertThat(parameterNames(paths.path(RANDOM))).containsExactly("lat", "lon", "minKm", "maxKm");
-        assertThat(parameterNames(paths.path(SECTION))).containsExactly("west", "south", "east", "north");
+        assertThat(parameterNames(paths.path(SECTION))).containsExactly("west", "south", "east", "north",
+                "include", "exclude");
     }
 
     @Test

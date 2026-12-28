@@ -5,7 +5,9 @@ import com.curiosityengine.api.ReadsOneGraph;
 import com.curiosityengine.api.error.NoPlaceInRangeException;
 import com.curiosityengine.api.error.NoSuggestionsException;
 import com.curiosityengine.api.page.PageService;
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /** Picks places and puts their pages or cards next to them. Both come from the same build of the graph. */
@@ -43,13 +45,14 @@ class SuggestionService {
     }
 
     /**
-     * Places in the section, spread over it. A section without places is an empty list.
+     * Places in the section, spread over it, without the excluded ones and with the wanted one first. A section without
+     * places is an empty list.
      *
      * @throws NoSuggestionsException if there is no place to suggest at all
      */
     @ReadsOneGraph
-    Places inSection(Section section) {
-        SectionRepository.Picks picks = sections.pick(section);
+    Places inSection(Section section, @Nullable String include, List<String> exclude) {
+        SectionRepository.Picks picks = sections.pick(section, include, exclude);
         if (!picks.anySuggested()) {
             throw new NoSuggestionsException();
         }

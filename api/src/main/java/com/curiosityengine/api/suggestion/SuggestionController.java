@@ -2,9 +2,11 @@ package com.curiosityengine.api.suggestion;
 
 import com.curiosityengine.api.error.NotFoundAnswer;
 import com.curiosityengine.api.error.ProblemAnswers;
+import com.curiosityengine.api.page.ItemIds;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,8 +49,8 @@ class SuggestionController {
     }
 
     /**
-     * The section is checked before the database is asked. The answer is not to be kept: the next one differs, and the
-     * section says roughly where the reader is.
+     * The section and then the IDs are checked before the database is asked. The answer is not to be kept: the next one
+     * differs, and the section says roughly where the reader is.
      */
     @Operation(summary = "Places worth suggesting in a part of the map",
             description = "Up to 8 of the suggested places in a part of the map, or of all without its sides. How they "
@@ -66,8 +68,18 @@ class SuggestionController {
             @Parameter(description = "The eastern side, a longitude from -180 to 180.", example = "-122.2")
             @RequestParam(required = false) Double east,
             @Parameter(description = "The northern side, a latitude from -90 to 90.", example = "47.7")
-            @RequestParam(required = false) Double north) {
+            @RequestParam(required = false) Double north,
+            @Parameter(description = "The ID of a place that comes first, as one of the 8. It is ignored if the place "
+                    + "is not suggested or lies outside the section.", example = "Q5317")
+            @RequestParam(required = false) String include,
+            @Parameter(description = "The IDs of places to leave out, such as those already shown: at most 400, "
+                    + "separated by commas. The place of `include` comes all the same.", example = "Q5317,Q83125")
+            @RequestParam(required = false) String exclude) {
         Section section = new Section(west, south, east, north);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(suggestions.inSection(section));
+        String wanted = ItemIds.optional("include", include);
+        List<String> shown = ItemIds.list("exclude", exclude);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(suggestions.inSection(section, wanted, shown));
     }
 }

@@ -69,7 +69,7 @@ class SectionIT extends ApiTestBase {
     /** The places without a hook have the IDs from Q200 on. */
     private long littleKnownWithShare(double share) {
         List<String> qids = new SectionRepository(jdbc, new DiscoveryProperties(share))
-                .pick(new Section(-122.4, 47.5, -122.2, 47.7))
+                .pick(new Section(-122.4, 47.5, -122.2, 47.7), null, List.of())
                 .qids();
         assertThat(qids).hasSize(8);
         return qids.stream().filter(qid -> qid.startsWith("Q2")).count();
@@ -291,6 +291,143 @@ class SectionIT extends ApiTestBase {
         mvc.perform(get(ALL + query))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType("application/problem+json"))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().json("""
+                        {"title": "Bad Request", "status": 400, "detail": "%s"}
+                        """.formatted(detail), JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void shownPlacesDoNotComeAgain() throws Exception {
+        withAHook(100, 16, 47.6, -122.3);
+        littleKnown(200, 4, 47.6, -122.3);
+        List<String> shown = new ArrayList<>();
+        List<Integer> sizes = new ArrayList<>();
+        List<Integer> remaining = new ArrayList<>();
+
+        for (int request = 0; request < 3; request++) {
+            JsonNode answer = ok(SECTION + "&exclude=" + String.join(",", shown));
+            shown.addAll(qids(answer));
+            sizes.add(qids(answer).size());
+            remaining.add(answer.get("remaining").asInt());
+            assertThat(answer.get("total").asInt()).isEqualTo(20);
+        }
+
+        assertThat(sizes).containsExactly(8, 8, 4);
+        assertThat(shown).doesNotHaveDuplicates();
+        assertThat(remaining).containsExactly(12, 4, 0);
+    }
+
+    @Test
+    void everythingShownIsAnEmptyList() throws Exception {
+        withAHook(100, 3, 47.6, -122.3);
+
+        mvc.perform(get(SECTION + "&exclude=Q100,Q101,Q102"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"places": [], "total": 3, "remaining": 0}
+                        """, JsonCompareMode.STRICT));
+    }
+
+    /** IDs from outside the section, or that the graph no longer has, leave the count alone. */
+    @Test
+    void foreignIdsDoNotCount() throws Exception {
+        withAHook(100, 10, 47.6, -122.3);
+        withAHook(200, 1, 48.4, -121.9);
+
+        JsonNode answer = ok(SECTION + "&exclude=Q100,Q200,Q999999");
+
+        assertThat(places(answer)).hasSize(8);
+        assertThat(answer.get("total").asInt()).isEqualTo(10);
+        assertThat(answer.get("remaining").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void wantedPlaceComesFirst() throws Exception {
+        withAHook(100, 20, 47.6, -122.3);
+        littleKnown(200, 1, 47.6, -122.3);
+
+        for (int i = 0; i < TIMES; i++) {
+            List<String> qids = qids(ok(SECTION + "&include=Q200"));
+
+            assertThat(qids).hasSize(8).doesNotHaveDuplicates();
+            assertThat(qids.getFirst()).isEqualTo("Q200");
+        }
+    }
+
+    @Test
+    void wantedPlaceComesWhateverTheShare() {
+        withAHook(100, 20, 47.6, -122.3);
+        littleKnown(200, 1, 47.6, -122.3);
+        var sections = new SectionRepository(jdbc, new DiscoveryProperties(0));
+
+        for (int i = 0; i < TIMES; i++) {
+            List<String> qids = sections.pick(new Section(-122.4, 47.5, -122.2, 47.7), "Q200", List.of()).qids();
+
+            assertThat(qids).hasSize(8);
+            assertThat(qids.getFirst()).isEqualTo("Q200");
+        }
+    }
+
+    /** The wanted place is one of the 8, so it takes the turn of one of its own kind. */
+    @Test
+    void wantedPlaceCountsAsOneOfItsKind() throws Exception {
+        withAHook(100, 12, 47.6, -122.3);
+        littleKnown(200, 12, 47.6, -122.3);
+
+        for (String wanted : List.of("Q100", "Q200")) {
+            for (int i = 0; i < TIMES; i++) {
+                List<JsonNode> places = places(ok(SECTION + "&include=" + wanted));
+
+                assertThat(places).hasSize(8);
+                assertThat(places).filteredOn(place -> place.get("hook").isNull()).hasSize(2);
+            }
+        }
+    }
+
+    /** "Show on the map" for a place that was already shown. */
+    @Test
+    void includeWinsOverExclude() throws Exception {
+        withAHook(100, 10, 47.6, -122.3);
+
+        JsonNode answer = ok(SECTION + "&include=Q100&exclude=Q100,Q101");
+
+        assertThat(qids(answer)).hasSize(8).doesNotContain("Q101");
+        assertThat(qids(answer).getFirst()).isEqualTo("Q100");
+        assertThat(answer.get("total").asInt()).isEqualTo(10);
+        assertThat(answer.get("remaining").asInt()).isEqualTo(1);
+    }
+
+    /** Not suggested, outside the section, or unknown. */
+    @ParameterizedTest
+    @CsvSource({"Q1", "Q200", "Q999999"})
+    void unsuitableWantedPlaceIsIgnored(String wanted) throws Exception {
+        graph.place("Q1", "Not suggested", 47.6, -122.3);
+        withAHook(100, 3, 47.6, -122.3);
+        withAHook(200, 1, 48.4, -121.9);
+
+        JsonNode answer = ok(SECTION + "&include=" + wanted);
+
+        assertThat(qids(answer)).containsExactlyInAnyOrder("Q100", "Q101", "Q102");
+        assertThat(answer.get("total").asInt()).isEqualTo(3);
+        assertThat(answer.get("remaining").asInt()).isZero();
+    }
+
+    /** The sides are checked first, then the IDs, and no text repeats what was sent. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            ?include=x                      | The parameter 'include' must be an item ID: a Q and a number, for \
+            example Q5317.
+            ?exclude=Q1,47.6123456          | The parameter 'exclude' must hold item IDs, separated by commas. An \
+            item ID is a Q and a number, for example Q5317.
+            ?west=-122.4&include=x          | The parameters 'west', 'south', 'east' and 'north' belong together. \
+            Give all or none.
+            """)
+    void wrongIdsAre400(String query, String detail) throws Exception {
+        withAHook(100, 1, 47.6, -122.3);
+
+        mvc.perform(get(ALL + query))
+                .andExpect(status().isBadRequest())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(content().json("""
                         {"title": "Bad Request", "status": 400, "detail": "%s"}
