@@ -159,7 +159,7 @@ afterwards.
 |---|---|
 | `pipeline/` | Batch jobs: `ingest` (Wikidata → `raw` → `staging`), `enrich-music` (MusicBrainz → `raw` → `staging`), `enrich-books` (Open Library → `raw` → `staging`), `enrich` (Wikipedia and Commons → `raw` → `staging`), `enrich-osm` (OpenStreetMap → `raw` → `staging`) and `build-graph` (`staging` → `curated`), with a run log and quality-check results in `ops` |
 | `api/` | A read-only web program over `curated`: the page of a place or topic, and places worth suggesting, near a place, in a part of the map or at random. It shares the database schema with the pipeline, but no code |
-| `web/` | The web app, in React and TypeScript, built with Vite and npm. Gradle does not know it. It talks only to the API's address |
+| `web/` | The web app, in React and TypeScript, built with Vite and npm. Gradle does not know it. Of this project's programs it talks only to the API. [The web app](#the-web-app) says what else it contacts |
 
 ## Running the pipeline
 

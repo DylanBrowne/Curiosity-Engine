@@ -92,7 +92,8 @@ export const test = base.extend({
 
 export type StandInOptions = {
   places?: PlaceCard[]
-  pages?: Record<string, Page>
+  /** The answers to item requests, by what follows `/items/`. An item request without one fails the test. */
+  pages?: Record<string, Page | 'notFound'>
   /** `api` names the requests that get a 503, the first being 0. `map` takes the map's style away. */
   fail?: { api?: number[]; map?: boolean }
 }
@@ -111,6 +112,9 @@ export async function standIn(tab: Tab, { places = EVERYWHERE, pages = {}, fail 
     wrong.push(`console: ${message.text()} ${message.location().url}`)
   })
 
+  // The tests' own server. Anything else on this computer, such as an API that runs, is as far away as the web.
+  const own = new URL(base.info().project.use.baseURL ?? '').origin
+
   const json = (route: Route, body: unknown) =>
     route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } })
   const fails = (route: Route, status: number) => {
@@ -121,13 +125,18 @@ export async function standIn(tab: Tab, { places = EVERYWHERE, pages = {}, fail 
   // On the context, so that what the map's worker asks for comes here too.
   await tab.context().route('**/*', (route) => {
     const url = new URL(route.request().url())
-    if (url.hostname === '127.0.0.1') {
+    const unexpected = () => {
+      wrong.push(`no stand-in: ${url.href}`)
+      return route.abort()
+    }
+    if (url.origin === own) {
       if (!url.pathname.startsWith('/api/')) return route.continue()
       const number = asked.push(url.pathname + url.search) - 1
       if (fail.api?.includes(number)) return fails(route, 503)
       if (url.pathname === '/api/v1/suggestions') return json(route, suggest(places, url.searchParams))
       const item = pages[url.pathname.replace('/api/v1/items/', '')]
-      return item ? json(route, item) : fails(route, 404)
+      if (!item) return unexpected()
+      return item === 'notFound' ? fails(route, 404) : json(route, item)
     }
     if (url.origin === MAP_SERVICE && url.pathname === '/styles/bright') {
       return fail.map ? fails(route, 500) : json(route, STYLE)
@@ -136,8 +145,7 @@ export async function standIn(tab: Tab, { places = EVERYWHERE, pages = {}, fail 
       return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } })
     }
     if (PICTURES.includes(url.origin)) return route.fulfill({ contentType: 'image/png', body: PICTURE })
-    wrong.push(`no stand-in: ${url.href}`)
-    return route.abort()
+    return unexpected()
   })
 
   return { asked }

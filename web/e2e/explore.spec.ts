@@ -45,23 +45,6 @@ async function rest(page: Page): Promise<void> {
   )
 }
 
-/** Waits until the map has begun to move, or gives up after a time in which any move would be over. */
-async function underWay(page: Page): Promise<void> {
-  await markers(page).first().evaluate(
-    (marker) =>
-      new Promise<void>((done) => {
-        const start = marker.getBoundingClientRect()
-        let frames = 0
-        const look = () => {
-          const { x, y } = marker.getBoundingClientRect()
-          if (Math.hypot(x - start.x, y - start.y) > 10 || ++frames > 120) done()
-          else requestAnimationFrame(look)
-        }
-        requestAnimationFrame(look)
-      }),
-  )
-}
-
 async function open(page: Page, count = 8): Promise<void> {
   await page.goto('/')
   await expect(markers(page)).toHaveCount(count)
@@ -69,7 +52,9 @@ async function open(page: Page, count = 8): Promise<void> {
 }
 
 /** The markers that something covers, or that are off the map. Each is scrolled into the window first. */
-function hidden(page: Page): Promise<string[]> {
+async function hidden(page: Page, count = 8): Promise<string[]> {
+  // Without this, markers that are gone would count as none hidden.
+  await expect(markers(page)).toHaveCount(count)
   return markers(page).evaluateAll((all) => {
     const found = all.filter((marker) => {
       marker.scrollIntoView({ block: 'center', behavior: 'instant' })
@@ -102,6 +87,7 @@ async function moved(page: Page, before: { x: number; y: number }[]): Promise<nu
 
 /** Drags the map, starting where no marker and no button is. */
 async function drag(page: Page, dx: number, dy: number): Promise<void> {
+  const before = await places(page)
   const box = await page.getByRole('region', { name: 'Map of the places' }).boundingBox()
   expect(box).not.toBeNull()
   const from = await page.evaluate(({ x, y, width, height }) => {
@@ -117,6 +103,18 @@ async function drag(page: Page, dx: number, dy: number): Promise<void> {
   await page.mouse.move(from!.x + dx, from!.y + dy, { steps: 10 })
   await page.mouse.up()
   await rest(page)
+  expect(await moved(page, before), 'the drag moved the map').toBeGreaterThan(50)
+}
+
+/**
+ * Lets the stopped clock run for part of a glide to `to`, and fails unless the map is then on its way:
+ * moved from where it was, and not there yet.
+ */
+async function partWay(page: Page, to: { x: number; y: number }[]): Promise<void> {
+  const from = await places(page)
+  await page.clock.runFor(200)
+  expect(await moved(page, from), 'the map began to glide').toBeGreaterThan(10)
+  expect(await moved(page, to), 'the map had not arrived').toBeGreaterThan(10)
 }
 
 /** Presses Tab until the element has the focus, as a reader without a mouse does. */
@@ -420,6 +418,8 @@ for (const [from, to] of [
 
 test('eachSetKeepsItsPart: going back and forward shows where each set was left', async ({ page }) => {
   await standIn(page)
+  // A clock that the test can stop, so that a step surely comes while the map is on its way.
+  await page.clock.install()
   await open(page)
   const first = await names(page)
   await drag(page, 150, 90)
@@ -440,14 +440,16 @@ test('eachSetKeepsItsPart: going back and forward shows where each set was left'
   expect(await moved(page, leftSecond)).toBeLessThanOrEqual(2)
 
   // Again, but each step comes while the map is still on its way to the one before.
+  await page.clock.pauseAt(Date.now() + 60_000)
   await page.goBack()
   await after(page, second)
-  await underWay(page)
+  await partWay(page, leftFirst)
   await page.goForward()
   await after(page, first)
-  await underWay(page)
+  await partWay(page, leftSecond)
   await page.goBack()
   await after(page, second)
+  await page.clock.resume()
   await rest(page)
   expect(await moved(page, leftFirst)).toBeLessThanOrEqual(2)
   await page.goForward()
