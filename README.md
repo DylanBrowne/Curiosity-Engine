@@ -645,7 +645,7 @@ The API is a program of its own in `api/`. It reads the graph and answers two re
 | Request | Answer |
 |---|---|
 | `GET /api/v1/items/{qid}` | The page of a place or topic, by its Wikidata ID. Its places nearby are picked anew at each request. |
-| `GET /api/v1/suggestions/random` | A random place from `curated.suggestion`, with its page. One in four is a lesser-known one, without a hook. If the range has none of the wanted kind, the other kind answers. How it is picked may change. |
+| `GET /api/v1/suggestions/random` | A random place from `curated.suggestion`, with its page. One in five is a lesser-known one, without a hook. If the range has none of the wanted kind, the other kind answers. How it is picked may change. |
 
 It can only read: its database user, `curiosity_api`, may read 13 tables of `curated` and change nothing. It answers
 this computer only. Why it is built like this: [ADR 0008](docs/adr/0008-separate-read-only-api.md).
@@ -924,7 +924,7 @@ M4 live run, part D, nearby and lesser-known places (2026-12-26, same extract):
 |---|---|
 | `build-graph --accept-drop` | 8 s. All blocking checks passed; the loss of suggestions was intended. |
 | All 8,789 pages, four at a time | 30 s, every answer a 200. Half within 12 ms, 95 of 100 within 20 ms. |
-| 8,000 random places | 25.7% of them lesser known. The share is set to 25%. |
+| 8,000 random places | 25.7% of them lesser known. The share was set to 25% then. |
 
 - **Suggestions:** 1,062, so 636 fewer: 692 with a hook (661 written, 31 about music) and 370 lesser-known ones. Left out: 590 that are no
   destination and 1,169 that nobody has read yet. All 142 exceptions match an item.

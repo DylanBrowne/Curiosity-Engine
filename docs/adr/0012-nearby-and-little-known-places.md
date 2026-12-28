@@ -12,7 +12,7 @@
 The `nearby` list of a page shows up to 8 places within 5 km that may be suggested, 6 with a hook and 2 lesser-known ones.
 They are picked anew at each request: one at random from the first kilometer, one from the second, up to the fifth, then again
 from the first. Each of the two kinds takes its own turns, so the 2 lesser-known ones come from the two closest kilometers that have
-any. One in four random suggestions is a lesser-known place. Whether a place may be suggested takes a reader's yes: you can, or
+any. One in four random suggestions is a lesser-known place (one in five since 2026-12-27, see below). Whether a place may be suggested takes a reader's yes: you can, or
 likely can, experience there what makes the place interesting. Where music happened and nobody has read about the place, the music
 moment is enough.
 
