@@ -1,0 +1,1111 @@
+{
+  "components" : {
+    "schemas" : {
+      "Address" : {
+        "properties" : {
+          "city" : {
+            "description" : "The city. Null if not known.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "houseNumber" : {
+            "description" : "The house number. Null if not known.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "postcode" : {
+            "description" : "The postal code. Null if not known.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "state" : {
+            "description" : "The state. Null if not known.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "street" : {
+            "description" : "The street.",
+            "type" : "string"
+          },
+          "unit" : {
+            "description" : "The unit, such as a suite. Null if not known.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "city",
+          "houseNumber",
+          "postcode",
+          "state",
+          "street",
+          "unit"
+        ],
+        "type" : "object"
+      },
+      "Book" : {
+        "properties" : {
+          "authors" : {
+            "description" : "The names of the authors, at least one.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "firstPublishYear" : {
+            "description" : "The year the book was first published. Null if not known.",
+            "format" : "int32",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "relation" : {
+            "description" : "`about_place` for a book about this place (a town, county or other area), `written_by` for a book by the person of this page.",
+            "type" : "string"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/Source",
+            "description" : "Where the facts about the book come from."
+          },
+          "title" : {
+            "description" : "The title.",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "authors",
+          "firstPublishYear",
+          "relation",
+          "source",
+          "title"
+        ],
+        "type" : "object"
+      },
+      "Hook" : {
+        "properties" : {
+          "kind" : {
+            "description" : "`music` for something musical that happened here, `written` for one that AI wrote from the place's Wikipedia article. Please tell your readers so: \"Written by AI from the Wikipedia article\", with the link of `source`.",
+            "type" : "string"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/Source",
+            "description" : "Where the text, or the facts in it, come from."
+          },
+          "text" : {
+            "description" : "The reason to go, as plain text: one or two sentences.",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "kind",
+          "source",
+          "text"
+        ],
+        "type" : "object"
+      },
+      "Image" : {
+        "properties" : {
+          "artist" : {
+            "description" : "Who made the picture, as plain text. Null if not named.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "attributionRequired" : {
+            "description" : "Whether the license requires naming `artist` or `credit` wherever the picture is shown.",
+            "type" : "boolean"
+          },
+          "credit" : {
+            "description" : "The credit line of the picture, as plain text. Null if it has none.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "originalUrl" : {
+            "description" : "The address of the full picture.",
+            "type" : "string"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/Source",
+            "description" : "The page of the picture and its own license."
+          },
+          "thumbUrl" : {
+            "description" : "The address of a version to show on a page, usually a smaller one.",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "artist",
+          "attributionRequired",
+          "credit",
+          "originalUrl",
+          "source",
+          "thumbUrl"
+        ],
+        "type" : "object"
+      },
+      "Link" : {
+        "properties" : {
+          "direction" : {
+            "description" : "`out` if the item before states the link, as in \"its architect is that one\", `in` if the linked `item` does. The item before is that of the page, or in a trail that of the step before.",
+            "type" : "string"
+          },
+          "item" : {
+            "$ref" : "#/components/schemas/SmallItem",
+            "description" : "The item that the link leads to."
+          },
+          "relation" : {
+            "description" : "What the link says, read with `direction`: `recorded_here` (the artist recorded at the place), `architect`, `creator`, `named_after`, `commemorates`, `main_subject`, `genre`, `architectural_style`, `part_of`, or `nearby` (close by, only in trails).",
+            "type" : "string"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/Source",
+            "description" : "Where the link comes from. It does not cover the name and description of `item`: the page's `source` does."
+          }
+        },
+        "required" : [
+          "direction",
+          "item",
+          "relation",
+          "source"
+        ],
+        "type" : "object"
+      },
+      "Location" : {
+        "properties" : {
+          "lat" : {
+            "description" : "Latitude in degrees (WGS 84).",
+            "format" : "double",
+            "type" : "number"
+          },
+          "lon" : {
+            "description" : "Longitude in degrees (WGS 84).",
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "lat",
+          "lon"
+        ],
+        "type" : "object"
+      },
+      "Moment" : {
+        "properties" : {
+          "artistName" : {
+            "description" : "The name of the artist. Null for an event, and for a release without a named performer.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "artistQid" : {
+            "description" : "The Wikidata ID of the artist, if we have a page for them. Null if not.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "kind" : {
+            "description" : "`release` for a published recording made here at least in part, `session` for a recording session, `event` for an event held here.",
+            "type" : "string"
+          },
+          "on" : {
+            "description" : "When: a day such as `1969-05-17`, or only a year. For a span of time, its first year. Null if not known.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/Source",
+            "description" : "Where the record comes from."
+          },
+          "text" : {
+            "description" : "What happened, ready to show: a sentence, or for an event its name and date.",
+            "type" : "string"
+          },
+          "title" : {
+            "description" : "The title of the release or event. Null for a session.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "artistName",
+          "artistQid",
+          "kind",
+          "on",
+          "source",
+          "text",
+          "title"
+        ],
+        "type" : "object"
+      },
+      "NearbyPlaces" : {
+        "properties" : {
+          "places" : {
+            "description" : "Up to 8 places worth going to within 5 km, closest first, without the excluded ones. Some of them may be lesser known; then their `hook` is null. Empty if there is none, or if all of them are excluded.",
+            "items" : {
+              "$ref" : "#/components/schemas/Neighbor"
+            },
+            "type" : "array"
+          },
+          "remaining" : {
+            "description" : "How many of them are neither excluded nor in this answer.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "description" : "The number of all places worth going to within 5 km.",
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "places",
+          "remaining",
+          "total"
+        ],
+        "type" : "object"
+      },
+      "Neighbor" : {
+        "properties" : {
+          "distanceMeters" : {
+            "description" : "The straight-line distance from the place of this page in meters, not the way by road.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "hook" : {
+            "description" : "The reason to go there, with its own source and license. Null if we know of none, often because little is written about the place.",
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/Hook"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "item" : {
+            "$ref" : "#/components/schemas/SmallItem",
+            "description" : "The place close by."
+          },
+          "location" : {
+            "$ref" : "#/components/schemas/Location",
+            "description" : "Where it is."
+          }
+        },
+        "required" : [
+          "distanceMeters",
+          "hook",
+          "item",
+          "location"
+        ],
+        "type" : "object"
+      },
+      "Page" : {
+        "properties" : {
+          "books" : {
+            "description" : "Up to 5 books about the area, or up to 3 by the person, best first.",
+            "items" : {
+              "$ref" : "#/components/schemas/Book"
+            },
+            "type" : "array"
+          },
+          "connected" : {
+            "description" : "Up to 20 links from and to other items, the most telling first. Closeness is in `nearby`.",
+            "items" : {
+              "$ref" : "#/components/schemas/Link"
+            },
+            "type" : "array"
+          },
+          "connectedTotal" : {
+            "description" : "The number of all such links, also those that `connected` leaves out.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "description" : {
+            "description" : "A short description from Wikidata. Null if it has none.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "hook" : {
+            "description" : "The one or two sentences that are the reason to go. Null if we have none.",
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/Hook"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "image" : {
+            "description" : "A picture. Null if we have none whose license allows showing it.",
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/Image"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "kind" : {
+            "description" : "`place` if it has a location, `topic` if not, such as a person or a style.",
+            "type" : "string"
+          },
+          "label" : {
+            "description" : "The name.",
+            "type" : "string"
+          },
+          "location" : {
+            "description" : "Where the place is. Null for a topic.",
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/Location"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "music" : {
+            "description" : "Up to 3 musical things that happened here, best first.",
+            "items" : {
+              "$ref" : "#/components/schemas/Moment"
+            },
+            "type" : "array"
+          },
+          "nearby" : {
+            "description" : "Up to 8 places worth going to within 5 km, closest first. They are picked anew at each request. Some of them may be lesser known; then their `hook` is null.",
+            "items" : {
+              "$ref" : "#/components/schemas/Neighbor"
+            },
+            "type" : "array"
+          },
+          "nearbyTotal" : {
+            "description" : "The number of all places worth going to within 5 km, also those that `nearby` leaves out. `GET /api/v1/items/{qid}/nearby` answers with others.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "qid" : {
+            "description" : "The Wikidata ID of the item, a Q and a number.",
+            "type" : "string"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/Source",
+            "description" : "Covers all that comes from Wikidata: the names and descriptions of this item and of those in `connected`, `nearby` and `trails`, the location of this item and of those in `nearby`, and the distances in `nearby`, which are computed from locations."
+          },
+          "suggested" : {
+            "description" : "Whether we suggest going there. False for a topic, and for a place that we do not suggest, such as a school, a closed place or one that nobody may enter.",
+            "type" : "boolean"
+          },
+          "summary" : {
+            "description" : "The introduction from Wikipedia. Null if we have none.",
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/Summary"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "trails" : {
+            "description" : "Up to 5 ways of 2 or 3 links to places worth visiting, best first.",
+            "items" : {
+              "$ref" : "#/components/schemas/Trail"
+            },
+            "type" : "array"
+          },
+          "visit" : {
+            "description" : "Address, website and wheelchair access, from OpenStreetMap under the ODbL. Null if we have none to show.",
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/Visit"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          }
+        },
+        "required" : [
+          "books",
+          "connected",
+          "connectedTotal",
+          "description",
+          "hook",
+          "image",
+          "kind",
+          "label",
+          "location",
+          "music",
+          "nearby",
+          "nearbyTotal",
+          "qid",
+          "source",
+          "suggested",
+          "summary",
+          "trails",
+          "visit"
+        ],
+        "type" : "object"
+      },
+      "PlaceCard" : {
+        "properties" : {
+          "description" : {
+            "description" : "A short description from Wikidata. Null if it has none.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "hook" : {
+            "description" : "The reason to go, with its own source and license. Null if we know of none, often because little is written about the place.",
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/Hook"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "image" : {
+            "description" : "A picture. Null if we have none whose license allows showing it.",
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/Image"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "label" : {
+            "description" : "The name.",
+            "type" : "string"
+          },
+          "location" : {
+            "$ref" : "#/components/schemas/Location",
+            "description" : "Where the place is."
+          },
+          "qid" : {
+            "description" : "The Wikidata ID, a Q and a number. `GET /api/v1/items/{qid}` answers with its page.",
+            "type" : "string"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/Source",
+            "description" : "Covers what comes from Wikidata: the name, the description and the location."
+          }
+        },
+        "required" : [
+          "description",
+          "hook",
+          "image",
+          "label",
+          "location",
+          "qid",
+          "source"
+        ],
+        "type" : "object"
+      },
+      "Places" : {
+        "properties" : {
+          "places" : {
+            "description" : "Up to 8 of the suggested places in the section, spread over it. Some of them may be lesser known; then their `hook` is null. Empty if the section has none, or if all of them are excluded.",
+            "items" : {
+              "$ref" : "#/components/schemas/PlaceCard"
+            },
+            "type" : "array"
+          },
+          "remaining" : {
+            "description" : "How many of them are neither excluded nor in this answer.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "description" : "The number of all suggested places in the section.",
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "places",
+          "remaining",
+          "total"
+        ],
+        "type" : "object"
+      },
+      "ProblemDetail" : {
+        "description" : "The body of an error.",
+        "properties" : {
+          "detail" : {
+            "description" : "What went wrong, in a sentence for a reader.",
+            "type" : "string"
+          },
+          "status" : {
+            "description" : "The HTTP status, as a number.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "description" : "The name of the status, such as `Not Found`.",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "detail",
+          "status",
+          "title"
+        ],
+        "type" : "object"
+      },
+      "SmallItem" : {
+        "properties" : {
+          "description" : {
+            "description" : "A short description from Wikidata. Null if it has none.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "hasContent" : {
+            "description" : "Whether its page has a summary, a picture, music or books.",
+            "type" : "boolean"
+          },
+          "kind" : {
+            "description" : "`place` if it has a location, `topic` if not, such as a person or a style.",
+            "type" : "string"
+          },
+          "label" : {
+            "description" : "The name.",
+            "type" : "string"
+          },
+          "qid" : {
+            "description" : "The Wikidata ID, a Q and a number. `GET /api/v1/items/{qid}` answers with its page.",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "description",
+          "hasContent",
+          "kind",
+          "label",
+          "qid"
+        ],
+        "type" : "object"
+      },
+      "Source" : {
+        "properties" : {
+          "license" : {
+            "description" : "The license, such as `CC0-1.0`, `CC-BY-SA-4.0` or `ODbL-1.0`, or the name of a picture's license. `none-named` if the source names none.",
+            "type" : "string"
+          },
+          "licenseUrl" : {
+            "description" : "The address of the license text. Null for `none-named` and for some pictures.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "name" : {
+            "description" : "The name of the source, to show as the credit.",
+            "type" : "string"
+          },
+          "url" : {
+            "description" : "The page at the source that the part comes from.",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "license",
+          "licenseUrl",
+          "name",
+          "url"
+        ],
+        "type" : "object"
+      },
+      "Suggestion" : {
+        "properties" : {
+          "distanceKm" : {
+            "description" : "The straight-line distance from the given position in kilometers with one decimal, not the way by road. Null without a position.",
+            "format" : "double",
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "place" : {
+            "$ref" : "#/components/schemas/Page",
+            "description" : "The page of the suggested place."
+          }
+        },
+        "required" : [
+          "distanceKm",
+          "place"
+        ],
+        "type" : "object"
+      },
+      "Summary" : {
+        "properties" : {
+          "source" : {
+            "$ref" : "#/components/schemas/Source",
+            "description" : "The article and its license."
+          },
+          "text" : {
+            "description" : "The introduction of the English Wikipedia article, as plain text.",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "source",
+          "text"
+        ],
+        "type" : "object"
+      },
+      "Trail" : {
+        "properties" : {
+          "steps" : {
+            "description" : "The 2 or 3 links in order. The first starts at the item of the page, the last leads to the place.",
+            "items" : {
+              "$ref" : "#/components/schemas/Link"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "steps"
+        ],
+        "type" : "object"
+      },
+      "Visit" : {
+        "properties" : {
+          "address" : {
+            "description" : "The postal address. Null if the street is not known.",
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/Address"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "name" : {
+            "description" : "The name in OpenStreetMap. Null if it has none there.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "snapshotAt" : {
+            "description" : "How old the OpenStreetMap data is: the time of the oldest extract in use. Null if not known.",
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/Source",
+            "description" : "The OpenStreetMap entry and its license."
+          },
+          "website" : {
+            "description" : "The website, an `http` or `https` address. Null if not known.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "wheelchair" : {
+            "description" : "Wheelchair access: `yes`, `limited`, `no`, or `designated` (made for wheelchair users). Null if not known.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "address",
+          "name",
+          "snapshotAt",
+          "source",
+          "website",
+          "wheelchair"
+        ],
+        "type" : "object"
+      }
+    }
+  },
+  "info" : {
+    "description" : "Reasons to go outside: the page of a place or topic, and random places worth a visit.\n\nDistances are straight lines, not ways by road.\n\nEvery part of a page names its source and license. The names and descriptions of items, locations and the distances in `nearby` are from Wikidata and covered by the page's `source`; other parts have their own. A client must show them.\n\n`visit` holds everything that comes from OpenStreetMap, under the ODbL:\n[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). `snapshotAt` says how old the data is.\n\nWhoever wants the whole OpenStreetMap layer gets an export on request through the project's GitHub page, <https://github.com/DylanBrowne/Curiosity-Engine>. The pipeline that makes it is public there too.\n",
+    "title" : "Curiosity Engine API",
+    "version" : "v1"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/api/v1/items/{qid}" : {
+      "get" : {
+        "description" : "The places in `nearby` are picked anew at each request.",
+        "operationId" : "item",
+        "parameters" : [
+          {
+            "description" : "The Wikidata ID of the item: a Q and a number.",
+            "example" : "Q5317",
+            "in" : "path",
+            "name" : "qid",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Page"
+                }
+              }
+            },
+            "description" : "The page."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The request cannot be used. `detail` says why."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Nothing to answer with. `detail` says what is missing."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No answer can be given at the moment. Try again later."
+          }
+        },
+        "summary" : "The page of a place or topic",
+        "tags" : [
+          "item-controller"
+        ]
+      }
+    },
+    "/api/v1/items/{qid}/nearby" : {
+      "get" : {
+        "description" : "They are picked as in `nearby` of its page, without those in `exclude`. The `source` of the item's page covers their names, positions and distances.",
+        "operationId" : "nearby",
+        "parameters" : [
+          {
+            "description" : "The Wikidata ID of the item: a Q and a number.",
+            "example" : "Q5317",
+            "in" : "path",
+            "name" : "qid",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The IDs of places to leave out, such as those already shown: at most 400, separated by commas.",
+            "example" : "Q5317,Q83125",
+            "in" : "query",
+            "name" : "exclude",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NearbyPlaces"
+                }
+              }
+            },
+            "description" : "The places, and how many there are."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The request cannot be used. `detail` says why."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Nothing to answer with. `detail` says what is missing."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No answer can be given at the moment. Try again later."
+          }
+        },
+        "summary" : "Other places near a place",
+        "tags" : [
+          "item-controller"
+        ]
+      }
+    },
+    "/api/v1/suggestions" : {
+      "get" : {
+        "description" : "Up to 8 of the suggested places in a part of the map, or of all without its sides. How they are picked may change.",
+        "operationId" : "inSection",
+        "parameters" : [
+          {
+            "description" : "The western side, a longitude from -180 to 180, less than `east`. Give all four sides or none.",
+            "example" : -122.4,
+            "in" : "query",
+            "name" : "west",
+            "required" : false,
+            "schema" : {
+              "format" : "double",
+              "type" : "number"
+            }
+          },
+          {
+            "description" : "The southern side, a latitude from -90 to 90, less than `north`.",
+            "example" : 47.5,
+            "in" : "query",
+            "name" : "south",
+            "required" : false,
+            "schema" : {
+              "format" : "double",
+              "type" : "number"
+            }
+          },
+          {
+            "description" : "The eastern side, a longitude from -180 to 180.",
+            "example" : -122.2,
+            "in" : "query",
+            "name" : "east",
+            "required" : false,
+            "schema" : {
+              "format" : "double",
+              "type" : "number"
+            }
+          },
+          {
+            "description" : "The northern side, a latitude from -90 to 90.",
+            "example" : 47.7,
+            "in" : "query",
+            "name" : "north",
+            "required" : false,
+            "schema" : {
+              "format" : "double",
+              "type" : "number"
+            }
+          },
+          {
+            "description" : "The ID of a place that comes first, as one of the 8. It is ignored if the place is not suggested or lies outside the section.",
+            "example" : "Q5317",
+            "in" : "query",
+            "name" : "include",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The IDs of places to leave out, such as those already shown: at most 400, separated by commas. The place of `include` comes all the same.",
+            "example" : "Q5317,Q83125",
+            "in" : "query",
+            "name" : "exclude",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Places"
+                }
+              }
+            },
+            "description" : "The places, and how many there are."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The request cannot be used. `detail` says why."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No answer can be given at the moment. Try again later."
+          }
+        },
+        "summary" : "Places worth suggesting in a part of the map",
+        "tags" : [
+          "suggestion-controller"
+        ]
+      }
+    },
+    "/api/v1/suggestions/random" : {
+      "get" : {
+        "description" : "One of the suggested places in the range, or of all without a position. How it is picked may change. The same place can come again.",
+        "operationId" : "random",
+        "parameters" : [
+          {
+            "description" : "Your latitude, -90 to 90. Only together with `lon`.",
+            "example" : 47.608,
+            "in" : "query",
+            "name" : "lat",
+            "required" : false,
+            "schema" : {
+              "format" : "double",
+              "type" : "number"
+            }
+          },
+          {
+            "description" : "Your longitude, -180 to 180. Only together with `lat`.",
+            "example" : -122.335,
+            "in" : "query",
+            "name" : "lon",
+            "required" : false,
+            "schema" : {
+              "format" : "double",
+              "type" : "number"
+            }
+          },
+          {
+            "description" : "At least this many kilometers away in a straight line, not negative. Needs a position.",
+            "in" : "query",
+            "name" : "minKm",
+            "required" : false,
+            "schema" : {
+              "format" : "double",
+              "type" : "number"
+            }
+          },
+          {
+            "description" : "At most this many kilometers away in a straight line, not below `minKm`. Needs a position.",
+            "in" : "query",
+            "name" : "maxKm",
+            "required" : false,
+            "schema" : {
+              "format" : "double",
+              "type" : "number"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Suggestion"
+                }
+              }
+            },
+            "description" : "The place, and how far it is."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The request cannot be used. `detail` says why."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Nothing to answer with. `detail` says what is missing."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No answer can be given at the moment. Try again later."
+          }
+        },
+        "summary" : "A random place worth suggesting",
+        "tags" : [
+          "suggestion-controller"
+        ]
+      }
+    }
+  }
+}
