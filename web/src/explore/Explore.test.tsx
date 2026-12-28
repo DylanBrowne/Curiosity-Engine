@@ -1,0 +1,538 @@
+import { StrictMode } from 'react'
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import { routes } from '../routes.tsx'
+import { answer, card, cards, standIn } from '../test-standin.ts'
+import { sets } from './sets.ts'
+
+// Loaded before, so that it does not arrive in the middle of a test.
+beforeAll(() => import('../map/MapView.tsx'))
+beforeEach(() => sets.clear())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+const settle = () => act(async () => {})
+
+async function open() {
+  const router = createMemoryRouter(routes, { initialEntries: ['/'] })
+  const view = render(
+    <StrictMode>
+      <RouterProvider router={router} />
+    </StrictMode>,
+  )
+  await settle()
+  return { router, unmount: view.unmount }
+}
+
+async function click(name: string | RegExp) {
+  await userEvent.click(screen.getByRole('button', { name }))
+  await settle()
+}
+
+const heading = () => screen.getByRole('heading', { level: 1 }).textContent
+const listed = () => within(screen.getByRole('list')).getAllByRole('button')
+const chosen = () => listed().find((button) => button.getAttribute('aria-pressed') === 'true')!
+const page = () => document.querySelector('main')!.textContent
+const links = (name: string) => screen.queryAllByRole('link', { name }).map((link) => link.getAttribute('href'))
+
+test('opensOnDowntownWithOneRequest', async () => {
+  const calls = standIn(() => answer(cards(1, 8)))
+
+  await open()
+
+  expect(calls).toHaveLength(1)
+  expect(calls[0]!.signal.aborted).toBe(false)
+  const sides = ['west', 'south', 'east', 'north'].map((side) => Number(calls[0]!.url.searchParams.get(side)))
+  expect(sides[0]).toBeCloseTo(-122.47, 2)
+  expect(sides[1]).toBeCloseTo(47.518, 2)
+  expect(sides[2]).toBeCloseTo(-122.2, 2)
+  expect(sides[3]).toBeCloseTo(47.698, 2)
+  expect(heading()).toBe('Place 1')
+  expect(listed()).toHaveLength(8)
+  expect(said()).toBe('8 new places')
+  expect(document.title).toBe('Curiosity Engine')
+})
+
+test('aSetIsAStepInTheHistory', async () => {
+  const calls = standIn((_, n) => answer(cards(n * 8 + 1, 8)))
+  const { router } = await open()
+  await click(/Place 3$/)
+
+  await click('New places')
+  expect(heading()).toBe('Place 9')
+  expect(calls[1]!.url.searchParams.get('west')).toBe(calls[0]!.url.searchParams.get('west'))
+
+  await act(() => router.navigate(-1))
+  expect(heading()).toBe('Place 3')
+  expect(chosen().textContent).toContain('Place 3')
+
+  await act(() => router.navigate(1))
+  expect(heading()).toBe('Place 9')
+  expect(calls).toHaveLength(2)
+})
+
+test('the screen opened again shows the newest set without a request', async () => {
+  const calls = standIn(() => answer(cards(1, 8)))
+  const first = await open()
+  first.unmount()
+
+  await open()
+
+  expect(heading()).toBe('Place 1')
+  expect(calls).toHaveLength(1)
+})
+
+test('an entry whose set is forgotten counts as one without', async () => {
+  standIn(() => answer(cards(1, 8)))
+  const { router } = await open()
+
+  await act(() => router.navigate('/', { state: { set: 'gone' } }))
+
+  expect(heading()).toBe('Place 1')
+  expect(router.state.location.state).toEqual({ set: sets.lastShown()!.id })
+})
+
+test('selectingIsNoStep', async () => {
+  standIn(() => answer(cards(1, 8)))
+  const { router } = await open()
+  const entry = router.state.location.key
+
+  await click(/Place 2$/)
+
+  expect(router.state.location.key).toBe(entry)
+  expect(heading()).toBe('Place 2')
+  expect(page()).toContain('Reason 2.')
+  expect(screen.getByRole('img').getAttribute('src')).toBe('https://upload.wikimedia.org/2-small.jpg')
+  expect(screen.getByRole('img').getAttribute('alt')).toBe('Photo of Place 2')
+  expect(page()).toContain('Painter 2')
+  expect(chosen().textContent).toContain('Place 2')
+  expect(sets.lastShown()!.selected).toBe('Q2')
+})
+
+test('twoFastClicksGiveOneSet', async () => {
+  const calls = standIn((_, n) => (n === 0 ? answer(cards(1, 8)) : undefined))
+  await open()
+  const button = screen.getByRole('button', { name: 'New places' })
+
+  await userEvent.click(button)
+  expect(button.getAttribute('aria-busy')).toBe('true')
+  await userEvent.click(button)
+  expect(calls).toHaveLength(2)
+
+  calls[1]!.answer(answer(cards(9, 1), 0))
+  await settle()
+
+  expect(heading()).toBe('Place 9')
+  expect(button.getAttribute('aria-busy')).toBe('false')
+  // A new set is no change of screen.
+  expect(document.activeElement).toBe(button)
+  expect(said()).toBe('1 new place. These are the last new ones here')
+  expect(page()).toContain('These are the last new ones here')
+})
+
+test('a late answer of a canceled request changes nothing', async () => {
+  const calls = standIn((_, n) => (n < 2 ? answer(cards(n * 8 + 1, 8)) : undefined))
+  const { router } = await open()
+  await click('New places')
+
+  await click('New places')
+  await act(() => router.navigate(-1))
+  expect(calls[2]!.signal.aborted).toBe(true)
+  calls[2]!.answer(answer(cards(17, 8)))
+  await settle()
+
+  expect(heading()).toBe('Place 1')
+  expect(sets.shown()).not.toContain('Q17')
+  expect(screen.getByRole('button', { name: 'New places' }).getAttribute('aria-busy')).toBe('false')
+
+  // The way forward again, to the entry the canceled request was made from.
+  await act(() => router.navigate(1))
+  expect(screen.getByRole('button', { name: 'New places' }).getAttribute('aria-busy')).toBe('false')
+  vi.useFakeTimers()
+  act(() => vi.advanceTimersByTime(300))
+  expect(page()).not.toContain('Loading places')
+})
+
+test('a request canceled on the way back leaves no status', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  standIn((_, n) => (n < 2 ? answer(cards(n * 8 + 1, 8)) : undefined))
+  const router = createMemoryRouter(routes, { initialEntries: ['/'] })
+  render(<RouterProvider router={router} />)
+  await settle()
+  await act(async () => screen.getByRole('button', { name: 'New places' }).click())
+  await settle()
+  await act(async () => screen.getByRole('button', { name: 'New places' }).click())
+
+  await act(() => router.navigate(-1))
+  await act(() => router.navigate(1))
+  act(() => vi.advanceTimersByTime(300))
+
+  expect(screen.getByRole('button', { name: 'New places' }).getAttribute('aria-busy')).toBe('false')
+  expect(page()).not.toContain('Loading places')
+})
+
+test('leaving the screen cancels the request', async () => {
+  const calls = standIn()
+  const { router } = await open()
+  expect(calls[0]!.signal.aborted).toBe(false)
+
+  await act(() => router.navigate('/elsewhere'))
+  await settle()
+
+  expect(calls[0]!.signal.aborted).toBe(true)
+  expect(sets.lastShown()).toBe(null)
+})
+
+test('says that they start over', async () => {
+  standIn((_, n) => [answer(cards(1, 8), 0, 8), answer([], 0, 8), answer(cards(1, 8), 0, 8)][n])
+  await open()
+
+  await click('New places')
+
+  expect(page()).toContain('You have seen them all here, so they start over')
+  expect(page()).not.toContain('These are the last new ones here')
+})
+
+test('withoutHook', async () => {
+  standIn(() => answer([card(1, { hook: null })]))
+
+  await open()
+
+  expect(page()).toContain('Thing number 1')
+  expect(page()).toContain('Lesser known: we have no story for this one yet')
+  expect(listed()[0]!.textContent).toContain('lesser known')
+  expect(listed()[0]!.querySelector('.plate')!.classList.contains('lesser')).toBe(true)
+  expect(links('Wikipedia')).toEqual([])
+})
+
+test('withoutHook and without description', async () => {
+  standIn(() => answer([card(1, { hook: null, description: null })]))
+
+  await open()
+
+  expect(heading()).toBe('Place 1')
+  expect(page()).toContain('Lesser known: we have no story for this one yet')
+})
+
+test('withoutPicture', async () => {
+  standIn(() => answer([card(1, { image: null })]))
+
+  await open()
+
+  expect(screen.queryByRole('img')).toBe(null)
+  expect(page()).not.toContain('Photo')
+  expect(links('Wikipedia')).toHaveLength(1)
+})
+
+test('pictureThatFails', async () => {
+  standIn(() => answer(cards(1, 2)))
+  await open()
+
+  act(() => {
+    screen.getByRole('img').dispatchEvent(new Event('error'))
+  })
+
+  expect(screen.queryByRole('img')).toBe(null)
+  expect(page()).not.toContain('Painter 1')
+  expect(links('Wikimedia Commons')).toEqual([])
+  expect(page()).toContain('Written by AI from')
+
+  await click(/Place 2$/)
+  expect(screen.getByRole('img')).not.toBe(null)
+})
+
+const credit = () => document.querySelector('.credit')!.textContent
+
+test('credits', async () => {
+  standIn(() => answer(cards(1, 2)))
+
+  await open()
+
+  expect(credit()).toBe('Written by AI from Wikipedia, CC BY-SA 4.0. Photo: Painter 1, CC BY 4.0, Wikimedia Commons')
+  expect(links('Wikipedia')).toEqual(['https://en.wikipedia.org/wiki/1'])
+  expect(links('CC BY-SA 4.0')).toEqual(['https://creativecommons.org/licenses/by-sa/4.0/'])
+  expect(links('CC BY 4.0')).toEqual(['https://creativecommons.org/licenses/by/4.0/'])
+  expect(links('Wikimedia Commons')).toEqual(['https://commons.wikimedia.org/wiki/File:1'])
+  // Once for all the places, whichever is chosen.
+  expect(page()!.split('Names, descriptions and positions from Wikidata')).toHaveLength(2)
+  expect(links('Wikidata')).toEqual(['https://www.wikidata.org/'])
+})
+
+test('credits of a music hook and a credit line', async () => {
+  const plain = card(1)
+  standIn(() =>
+    answer([
+      card(1, {
+        hook: { kind: 'music', text: 'Recorded here.', source: { ...plain.hook!.source, name: 'MusicBrainz', url: 'https://musicbrainz.org/x' } },
+        image: { ...plain.image!, artist: null, credit: 'City archive', source: { ...plain.image!.source, license: 'none-named', licenseUrl: null } },
+      }),
+    ]),
+  )
+
+  await open()
+
+  expect(credit()).toBe('From MusicBrainz. Photo: City archive, no license named, Wikimedia Commons')
+  expect(links('MusicBrainz')).toEqual(['https://musicbrainz.org/x'])
+  expect(links('no license named')).toEqual([])
+})
+
+test('a picture whose author is not known', async () => {
+  standIn(() => answer([card(1, { hook: null, image: { ...card(1).image!, artist: null } })]))
+
+  await open()
+
+  expect(credit()).toBe('Photo: author not named, CC BY 4.0, Wikimedia Commons')
+})
+
+test('a long credit folds', async () => {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(60)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40)
+  const long = 'Somebody with a very long name, '.repeat(6)
+  standIn(() => answer([card(1, { image: { ...card(1).image!, artist: long } }), card(2)]))
+
+  await open()
+  expect(screen.getByRole('button', { name: 'Read more' })).not.toBe(null)
+
+  await click(/Place 2$/)
+  expect(screen.queryByRole('button', { name: 'Read more' })).toBe(null)
+})
+
+test('an address that is not of the web is no link and no picture', async () => {
+  const plain = card(1)
+  const bad = { ...plain.hook!.source, url: 'javascript:alert(1)', licenseUrl: 'javascript:alert(2)' }
+  standIn(() =>
+    answer([
+      card(1, {
+        hook: { ...plain.hook!, source: bad },
+        image: { ...plain.image!, thumbUrl: 'javascript:alert(3)' },
+      }),
+    ]),
+  )
+
+  await open()
+
+  expect(document.querySelectorAll('[href^="javascript:"], [src^="javascript:"]')).toHaveLength(0)
+  expect(credit()).toBe('Written by AI from Wikipedia, CC BY-SA 4.0')
+  expect(screen.queryByRole('img')).toBe(null)
+})
+
+test('text from the data is never read as HTML', async () => {
+  standIn(() => answer([card(1, { label: '<b>bold</b>' })]))
+
+  await open()
+
+  expect(heading()).toBe('<b>bold</b>')
+})
+
+test('nothingHere', async () => {
+  const calls = standIn((_, n) => (n === 0 ? answer([], 0, 0) : answer(cards(1, 8))))
+  await open()
+  expect(page()).toContain('We have no places in this part of the map')
+  expect(screen.queryByRole('button', { name: 'New places' })).toBe(null)
+
+  await click('Show the whole region')
+
+  expect(calls[1]!.url.searchParams.has('west')).toBe(false)
+  expect(heading()).toBe('Place 1')
+  expect(page()).not.toContain('We have no places')
+})
+
+test.each([503, 500])('apiAway at the start: %i', async (status) => {
+  const calls = standIn((_, n) => (n === 0 ? status : answer(cards(1, 8))))
+  await open()
+  expect(page()).toContain('This could not be loaded')
+  expect(heading()).toBe('Explore')
+
+  await click('Try again')
+
+  expect(calls).toHaveLength(2)
+  expect(calls[1]!.url.search).toBe(calls[0]!.url.search)
+  expect(heading()).toBe('Place 1')
+  expect(page()).not.toContain('This could not be loaded')
+})
+
+test('apiAway keeps the places that are there', async () => {
+  const calls = standIn((_, n) => (n === 1 ? 503 : answer(cards(n * 8 + 1, 8))))
+  const { router } = await open()
+
+  await click('New places')
+  expect(heading()).toBe('Place 1')
+  expect(page()).toContain('This could not be loaded')
+
+  await click('Try again')
+  expect(calls).toHaveLength(3)
+  expect(heading()).toBe('Place 17')
+  await act(() => router.navigate(-1))
+  expect(heading()).toBe('Place 1')
+})
+
+test('loading shows after 300 ms', async () => {
+  vi.useFakeTimers()
+  standIn()
+  await open()
+
+  act(() => vi.advanceTimersByTime(299))
+  expect(page()).not.toContain('Loading places')
+  act(() => vi.advanceTimersByTime(1))
+  expect(page()).toContain('Loading places')
+})
+
+// The latest announcement. That the map is loading comes on its own here, as this map never gets ready.
+const said = () =>
+  [...screen.getByRole('status').children].map((one) => one.textContent).filter((one) => one !== 'Loading the map').at(-1) ?? ''
+const title = () => screen.getByRole('heading', { level: 1 })
+const named = (name: string) => screen.getByRole('button', { name })
+
+test.each([
+  ['success', 0],
+  ['a second failure first', 1],
+])('try again keeps the button, busy and with the focus, until the answer is in: %s', async (_, again) => {
+  const calls = standIn((_url, n) => (n === 0 ? 503 : undefined))
+  await open()
+  expect(said()).toBe('This could not be loaded')
+
+  for (let n = 1; n <= again + 1; n++) {
+    const button = named('Try again')
+    await userEvent.click(button)
+    expect(button.isConnected).toBe(true)
+    expect(button.getAttribute('aria-busy')).toBe('true')
+    expect(document.activeElement).toBe(button)
+    await userEvent.click(button)
+    expect(calls).toHaveLength(n + 1)
+
+    const before = screen.getByRole('status').lastElementChild
+    calls[n]!.answer(n <= again ? 500 : answer(cards(1, 8)))
+    await settle()
+    if (n <= again) {
+      // Said again, and the button stays where the reader is.
+      expect(said()).toBe('This could not be loaded')
+      expect(screen.getByRole('status').lastElementChild).not.toBe(before)
+      expect(document.activeElement).toBe(button)
+      expect(button.getAttribute('aria-busy')).toBe('false')
+    }
+  }
+
+  expect(said()).toBe('8 new places')
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBe(null)
+  expect(document.activeElement).toBe(title())
+})
+
+test('the focus is not moved if it was elsewhere when the answer came', async () => {
+  const calls = standIn((_, n) => (n === 0 ? 503 : undefined))
+  await open()
+  await userEvent.click(named('Try again'))
+  const elsewhere = screen.getByRole('link', { name: 'Explore' })
+  act(() => elsewhere.focus())
+
+  calls[1]!.answer(answer(cards(1, 8)))
+  await settle()
+
+  expect(document.activeElement).toBe(elsewhere)
+})
+
+test('show the whole region stays, busy, and hands the focus to the heading', async () => {
+  const calls = standIn((_, n) => (n === 0 ? answer([], 0, 0) : undefined))
+  await open()
+  expect(said()).toBe('We have no places in this part of the map')
+
+  const button = named('Show the whole region')
+  await userEvent.click(button)
+  expect(button.isConnected).toBe(true)
+  expect(button.getAttribute('aria-busy')).toBe('true')
+  expect(document.activeElement).toBe(button)
+  await userEvent.click(button)
+  expect(calls).toHaveLength(2)
+
+  calls[1]!.answer(answer(cards(1, 8)))
+  await settle()
+
+  expect(said()).toBe('8 new places')
+  expect(document.activeElement).toBe(title())
+})
+
+test('loading is said when it shows', async () => {
+  vi.useFakeTimers()
+  standIn()
+  await open()
+  act(() => vi.advanceTimersByTime(299))
+  expect(said()).not.toBe('Loading places')
+
+  act(() => vi.advanceTimersByTime(1))
+
+  expect(said()).toBe('Loading places')
+})
+
+/** Where the heading lies when a place is chosen in the list. */
+function headingAt(top: number) {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, top, 300, 50))
+  return vi.spyOn(Element.prototype, 'scrollIntoView')
+}
+
+test.each([
+  ['above the screen', -98, 'full', 'smooth'],
+  ['below the screen', 900, 'full', 'smooth'],
+  ['above, with less motion', -98, 'less', 'auto'],
+])('a choice in the list brings the heading into view: %s', async (_, top, motion, behavior) => {
+  standIn(() => answer(cards(1, 8)))
+  await open()
+  document.documentElement.dataset.motion = motion
+  const scroll = headingAt(top)
+
+  await click(/Place 2$/)
+
+  expect(scroll.mock.contexts).toEqual([title()])
+  expect(scroll).toHaveBeenCalledWith({ block: 'nearest', behavior })
+  expect(document.activeElement).toBe(chosen())
+  delete document.documentElement.dataset.motion
+})
+
+test('a choice in the list scrolls nothing if the heading is visible', async () => {
+  standIn(() => answer(cards(1, 8)))
+  await open()
+  const scroll = headingAt(10)
+
+  await click(/Place 2$/)
+
+  expect(scroll).not.toHaveBeenCalled()
+})
+
+test('only the clicked button is busy', async () => {
+  standIn((_, n) => (n === 0 ? answer(cards(1, 8)) : n === 1 ? 503 : undefined))
+  await open()
+  await click('New places')
+
+  await click('Try again')
+
+  expect(named('Try again').getAttribute('aria-busy')).toBe('true')
+  expect(named('New places').getAttribute('aria-busy')).toBe('false')
+})
+
+test('show the whole region that fails can be tried again', async () => {
+  const calls = standIn((_, n) => (n === 0 ? answer([], 0, 0) : n === 1 ? 503 : answer(cards(1, 8))))
+  await open()
+
+  await click('Show the whole region')
+  expect(said()).toBe('This could not be loaded')
+  expect(document.activeElement).toBe(title())
+
+  await click('Try again')
+  expect(calls[2]!.url.searchParams.has('west')).toBe(false)
+  expect(heading()).toBe('Place 1')
+})
+
+test('a heading under the menu of the phone counts as hidden', async () => {
+  standIn(() => answer(cards(1, 8)))
+  await open()
+  document.documentElement.style.scrollPaddingBottom = '64px'
+  const scroll = headingAt(window.innerHeight - 60)
+
+  await click(/Place 2$/)
+
+  expect(scroll).toHaveBeenCalledTimes(1)
+  document.documentElement.style.scrollPaddingBottom = ''
+})

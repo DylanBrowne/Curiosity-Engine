@@ -304,6 +304,10 @@ A long author line is cut after two lines and unfolds. All texts are inserted as
 | Directions | ask each time, Google Maps, Apple Maps, Waze | ask each time |
 | Reset | puts all settings back and forgets what the tab remembers, after a question | |
 
+**Location** comes with the last of the three parts of the app, together with its setting (Dylan, 2026-12-28): the app must
+offer the way to turn it off from the moment it offers the location. **High contrast and reduced motion** are three choices
+each, as in the table, and not the switch of the look page, which cannot say "like the system" (Dylan, 2026-12-28).
+
 A change shows at once, also on the map. Keyboard, screen reader and colors are no settings, they always work:
 
 - WCAG 2.2, level AA. With high contrast, text has at least 7:1.
@@ -402,7 +406,7 @@ appears before it works, but the pages leave room for them.
 
 | Feature | Its place on the pages | What it needs first |
 |---|---|---|
-| Save a place (a star) and a list of saved places | Next to "Open" and "Directions"; the list in the menu | Nothing if it stays in the browser. An account to have it on every device |
+| Save a place (a star) and a list of saved places | Next to "Open" and "Directions"; the list in the menu | An account (M6). Keeping it only in the browser was offered, and Dylan chose to wait (2026-12-28) |
 | Share a place | Next to the star | The app at a public address |
 | Report a place: closed, no way in, wrong position, out of place | At the end of a place's page | Storage, protection from spam, somebody who reads the reports |
 | Suggest a new place, with a description and photos | On Explore and on the About page | The same, and a rule for places that Wikidata does not have |
@@ -420,9 +424,10 @@ writing.
 | 2. API | The two requests and three fields, the description file, ADR 0014 | The new requests in `/swagger-ui.html` |
 | 3. Explore | `web/`, its checks on GitHub, header, addresses, then the panel with the list, then the map | The app opens and shows places |
 | 4. Pages | Place and topic pages, credits, links, trails, other places nearby | The whole loop works |
-| 5. Finish | Settings, About, accessibility, translation test, README, roadmap | Ready for Dylan's last look |
+| 5. Finish | Your location, settings, About, accessibility, translation test, README, roadmap | Ready for Dylan's last look |
 
-Part 2 is a pull request of its own, and so are 3, 4 and 5.
+Part 2 is a pull request of its own, and so are 3, 4 and 5. Your location is in part 5 and not in part 3, because it comes
+with its setting (section 7).
 
 ## Testing
 

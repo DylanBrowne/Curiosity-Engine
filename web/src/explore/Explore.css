@@ -1,0 +1,82 @@
+/* This first part is also the layout without a map: the panel and the list take the whole width. */
+.explore { display: flex; flex-direction: column; padding: .25rem 0 3rem; }
+
+/* The words come first, then the picture. */
+.reading { display: flex; flex-direction: column; align-items: flex-start; }
+.reading h1 { line-height: 1.1; margin-left: -.03em; overflow-wrap: anywhere; }
+.reading .hook { max-width: 40rem; margin-top: .875rem; font-size: 1.4375rem; line-height: 1.42; text-wrap: pretty; }
+.reading.bare .hook { font-size: 1.75rem; line-height: 1.38; }
+.reading .small { margin-top: .625rem; }
+.reading .notice { margin: 0 0 .625rem; }
+.photo { width: 100%; aspect-ratio: 420 / 252; margin-top: 1.625rem; overflow: hidden; background: var(--s0); box-shadow: var(--lie-far); }
+.photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
+.reading .credit { margin-top: .875rem; overflow-wrap: anywhere; }
+
+/* Without a map, and where there is room, the picture stands beside the words. */
+@media (min-width: 47.5em) {
+  .explore:not(.mapped) .reading:not(.bare) { display: grid; grid-template-columns: minmax(0, 1fr) min(40rem, 50%); grid-template-rows: auto 1fr; column-gap: clamp(2rem, 4vw, 4rem); align-content: start; align-items: start; }
+  .explore:not(.mapped) .reading:not(.bare) .words { grid-row: span 2; }
+  .explore:not(.mapped) .reading:not(.bare) .photo { grid-column: 2; margin-top: .5rem; }
+  .explore:not(.mapped) .reading:not(.bare) .credit { grid-column: 2; }
+}
+/* After a choice the heading comes into view with a little room above it. */
+.reading h1 { scroll-margin-top: .75rem; }
+
+/* The sentence that the map is missing. */
+.stage > p { margin-top: 2.25rem; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: .875rem 1.5rem; margin-top: 2.25rem; }
+
+.set { margin-top: 1.5rem; }
+.set > .credit { margin-top: 1.25rem; }
+
+@media (max-width: 67.5em) {
+  .reading .hook { font-size: 1.25rem; }
+}
+
+@media (max-width: 47.4375em) {
+  .reading .hook, .reading.bare .hook { font-size: 1.25rem; line-height: 1.45; }
+  .photo { aspect-ratio: auto; height: 15rem; }
+}
+
+/* ---------- with the map ---------- */
+/* The words come first and are as strong as the map beside them. The photo stands below them. The map runs out to the right edge of the window. */
+.explore.mapped { display: grid; grid-template-columns: 26.25rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 3.25rem .25rem; min-height: max(47.5rem, calc(100vh - 5.25rem)); padding: 0 0 1.25rem; }
+.mapped .reading { padding-top: .25rem; }
+.mapped .photo { flex: 1 1 0; aspect-ratio: auto; min-height: 8.125rem; }
+.mapped .stage { position: relative; margin-right: calc(-1 * var(--edge)); }
+.mapped .set { grid-column: 1 / -1; min-height: 8.25rem; margin: 0; }
+
+/* On the map. Only what is in it takes the pointer, so that the map can be dragged beside it. */
+.mapped .controls { position: absolute; left: calc(var(--shore, 0px) + 1.25rem); right: 1.25rem; bottom: 1.25rem; z-index: 5; align-items: flex-end; gap: .625rem; margin: 0; pointer-events: none; }
+.mapped .controls > *, .mapped .controls .trouble > * { pointer-events: auto; }
+.mapped .controls .trouble { gap: .625rem; align-items: flex-end; pointer-events: none; }
+.credit-place { display: contents; }
+/* In the place of the map until it is there. */
+.mapped .map-wait { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
+.mapped .map-wait p { padding: .625rem .875rem; border-radius: 3px; background: var(--piece); color: var(--ink); box-shadow: var(--lie); }
+/* The app's ring can hardly be seen on the light map. A light and a dark line together show on land, water and shore. */
+.mapped .controls .button:focus-visible { outline: 2px solid var(--ring-dark); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ring-light), var(--lie); }
+/* Words on the map lie on a piece of paper. */
+.mapped .controls p { padding: .625rem .875rem; border-radius: 3px; background: var(--piece); color: var(--ink); box-shadow: var(--lie); }
+
+@media (max-width: 89.375em) {
+  .mapped .controls { bottom: 2.875rem; }
+}
+
+@media (max-width: 67.5em) {
+  .explore.mapped { grid-template-columns: 20.625rem minmax(0, 1fr); min-height: 0; }
+  .mapped .reading, .mapped .stage { min-height: 40rem; }
+  .mapped .reading h1 { font-size: 2.375rem; }
+}
+
+@media (max-width: 47.4375em) {
+  /* On a phone the map is on top. */
+  .explore.mapped { display: flex; flex-direction: column; gap: 0; }
+  .mapped .stage { order: -1; height: 28.125rem; min-height: 0; margin-inline: calc(-1 * var(--edge)); }
+  .mapped .reading { min-height: 0; padding-top: .875rem; }
+  .mapped .reading h1 { font-size: 2.25rem; }
+  .mapped .photo { flex: none; height: 15rem; }
+  .mapped .set { min-height: 0; margin-top: 2.25rem; }
+  .mapped .controls { left: .875rem; right: .875rem; bottom: calc(var(--shore-low, 0px) + .75rem); }
+  .mapped .controls .button { padding-inline: .8125rem; font-size: .9375rem; }
+}

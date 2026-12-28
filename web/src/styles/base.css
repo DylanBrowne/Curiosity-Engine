@@ -1,0 +1,62 @@
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+/* Percent of the browser's own size, so that what the reader set there still counts. */
+html[data-text='large'] { font-size: 112.5%; }
+html[data-text='larger'] { font-size: 125%; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+img { display: block; max-width: 100%; }
+[hidden] { display: none !important; }
+
+body {
+  position: relative;
+  min-height: 100vh;
+  margin: 0;
+  overflow-x: clip;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 1.125rem/1.5 "Mona Sans Variable", system-ui, sans-serif;
+  font-variant-ligatures: no-common-ligatures;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The paper is a scan and belongs to the page: it moves with it. */
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url(../map/assets/paper-calm.webp) 0 0 / 38.75rem, var(--page);
+  background-blend-mode: hard-light;
+  opacity: var(--rough);
+}
+
+h1, h2 { font-weight: 520; letter-spacing: -.012em; line-height: 1.15; text-wrap: balance; }
+h1 { font-size: 2.875rem; }
+/* The heading gets the focus after a change of screen. It is no control, so it shows no ring. */
+h1:focus { outline: none; }
+
+a { color: inherit; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-decoration-thickness: 1px; text-underline-offset: .26em; }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid var(--glow); outline-offset: 3px; }
+
+.wrap { --edge: clamp(1.25rem, 4.5vw, 4.5rem); width: calc(100% - 2 * var(--edge)); margin-inline: auto; }
+
+.small { font-size: 1.0625rem; color: var(--quiet); }
+.credit { font-size: .90625rem; line-height: 1.5; color: var(--quiet); }
+
+/* A piece of the same paper that lies on the page. */
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: .5625rem 1.25rem .625rem; border-radius: 3px; font-size: 1.0625rem; font-weight: 520; background: url(../map/assets/paper-calm.webp) 0 0 / 38.75rem, var(--piece); background-blend-mode: hard-light; box-shadow: var(--lie); transition: background-color .12s, box-shadow .12s, translate .12s; }
+.button:hover { background-color: var(--piece-hover); }
+.button:active { translate: 0 1px; box-shadow: var(--dent); }
+.text-button { min-height: 2rem; font-weight: 550; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .26em; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+html[data-motion='less'], html[data-motion='less']::before, html[data-motion='less']::after,
+html[data-motion='less'] *, html[data-motion='less'] *::before, html[data-motion='less'] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+
+@media (max-width: 47.4375em) {
+  h1 { font-size: 2.25rem; }
+}

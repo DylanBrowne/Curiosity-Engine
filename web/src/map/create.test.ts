@@ -1,0 +1,257 @@
+// The real create.ts over a stand-in for MapLibre, which fires its events as the library does:
+// resize() ends with moveend, and a new move first ends the one that runs.
+import { beforeEach, expect, test, vi } from 'vitest'
+import type { View } from '../explore/sets.ts'
+import { createMap } from './create.ts'
+
+vi.unmock('./create.ts')
+
+type Data = Record<string, unknown>
+
+const library = vi.hoisted(() => {
+  const maps: FakeMap[] = []
+  class FakeMap {
+    listeners = new Map<string, ((event: Record<string, unknown>) => void)[]>()
+    gliding: Record<string, unknown> | null = null
+    box: HTMLElement
+    options: Record<string, unknown>
+    center = { lat: 47.6, lng: -122.3 }
+    zoom = 11
+    corners = [{ lng: -122.4, lat: 47.5 }, { lng: -122.2, lat: 47.7 }]
+    touchZoomRotate = { disableRotation() {} }
+    keyboard = { disableRotation() {} }
+    cooperativeGestures = { enable() {}, disable() {} }
+    constructor(options: { container: HTMLElement }) {
+      this.box = options.container
+      this.options = options
+      maps.push(this)
+    }
+    on(name: string, listener: (event: Record<string, unknown>) => void) {
+      this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener])
+    }
+    fire(name: string, data: Record<string, unknown> = {}) {
+      this.listeners.get(name)?.forEach((listener) => listener({ type: name, ...data }))
+    }
+    stop() {
+      const data = this.gliding
+      this.gliding = null
+      if (data) this.fire('moveend', data)
+    }
+    easeTo(to: { center?: [number, number]; zoom?: number }, data: Record<string, unknown> = {}) {
+      this.stop()
+      if (to.center) this.center = { lng: to.center[0], lat: to.center[1] }
+      this.zoom = to.zoom ?? this.zoom
+      this.gliding = data
+    }
+    fitBounds(_bounds: unknown, _options: unknown, data: Record<string, unknown> = {}) {
+      this.easeTo({}, data)
+    }
+    resize(data: Record<string, unknown> = {}) {
+      if (!this.gliding) this.fire('moveend', data)
+    }
+    drag() {
+      this.stop()
+      this.fire('moveend', { originalEvent: {} })
+    }
+    getCenter = () => this.center
+    getZoom = () => this.zoom
+    // The box can have another size than the map was last told. The canvas has that one, here with two
+    // pixels for each one of the page.
+    boxHeight = 600
+    asked: [number, number][] = []
+    getContainer = () => ({ clientWidth: 800, clientHeight: this.boxHeight })
+    getCanvas = () => ({ clientWidth: 800, clientHeight: 600, width: 1600, height: 1200 })
+    unproject = ([x, y]: [number, number]) => {
+      this.asked.push([x, y])
+      return x < 400 ? this.corners[0]! : this.corners[1]!
+    }
+    remove() {}
+  }
+  return { maps, FakeMap }
+})
+
+vi.mock('maplibre-gl', () => ({ Map: library.FakeMap, Marker: class {}, setWorkerUrl: () => undefined }))
+
+const style = { version: 8, sources: { openmaptiles: { type: 'vector', url: 'x' } }, layers: [] }
+const answer = (ok: boolean) => Promise.resolve({ ok, json: () => Promise.resolve(style) })
+
+beforeEach(() => {
+  library.maps.length = 0
+  vi.stubGlobal('fetch', () => answer(true))
+})
+
+const options = (onView: (view: View) => void = () => undefined, signal = new AbortController().signal) => ({
+  onMoved: vi.fn<() => void>(),
+  onFail: vi.fn<() => void>(),
+  section: { west: -122.4, south: 47.5, east: -122.2, north: 47.7 },
+  view: null,
+  label: 'Map',
+  cooperative: false,
+  padding: { top: 0, bottom: 0, left: 0, right: 0 },
+  onView,
+  signal,
+})
+
+async function open() {
+  const onView = vi.fn<(view: View) => void>()
+  const given = options(onView)
+  const handle = (await createMap(document.createElement('div'), given))!
+  return { handle, onView, onMoved: given.onMoved, onFail: given.onFail, map: library.maps[0]! }
+}
+
+const at = (lat: number): View => ({ center: { lat, lon: -122.3 }, zoom: 12 })
+const reported = (lat: number, zoom: number, moved: boolean) => ({ center: { lat, lon: -122.3 }, zoom, size: { width: 800, height: 600 }, moved })
+
+test('the app sizes the map itself, and that never reaches onView', async () => {
+  const { handle, onView, map } = await open()
+  expect((map.options as Data).trackResize).toBe(false)
+
+  handle.pad({ top: 1, bottom: 1, left: 1, right: 1 }, false)
+
+  expect(onView).not.toHaveBeenCalled()
+})
+
+test('a view is reported when the map has arrived, not the one it left', async () => {
+  const { handle, onView, map } = await open()
+
+  handle.show(at(47.1), false)
+  expect(onView).not.toHaveBeenCalled()
+  map.stop()
+
+  expect(onView.mock.calls).toEqual([[reported(47.1, 12, false)]])
+})
+
+test('a view on its way is not reported when another one takes over', async () => {
+  const { handle, onView, map } = await open()
+
+  handle.show(at(47.1), false)
+  handle.show(at(47.2), false)
+  handle.fit({ west: -122.4, south: 47.5, east: -122.2, north: 47.7 })
+  map.stop()
+
+  expect(onView.mock.calls).toEqual([[reported(47.2, 12, false)]])
+})
+
+test('a map told to stay reports nothing of the move it was on', async () => {
+  const { handle, onView, map } = await open()
+
+  handle.show(at(47.1), false)
+  handle.stay()
+  map.stop()
+
+  expect(onView).not.toHaveBeenCalled()
+})
+
+test('a move of the reader is marked as theirs', async () => {
+  const { handle, onView, map } = await open()
+
+  map.drag()
+  handle.zoom(1)
+  map.stop()
+
+  expect(onView.mock.calls).toEqual([[reported(47.6, 11, true)], [reported(47.6, 12, true)]])
+})
+
+test('the free part never leaves the earth', async () => {
+  const { handle, map } = await open()
+  map.corners = [{ lng: -190, lat: -95 }, { lng: 200, lat: 93 }]
+
+  expect(handle.section()).toEqual({ west: -180, south: -90, east: 180, north: 90 })
+})
+
+test.each([['style', '/styles/'], ['worker', 'worker']])('no map without the %s', async (_, part) => {
+  vi.stubGlobal('fetch', (address: string) => answer(!address.includes(part)))
+
+  expect(await createMap(document.createElement('div'), options())).toBe(null)
+  expect(library.maps).toHaveLength(0)
+})
+
+test('stopped while it loads, no map is built', async () => {
+  const stop = new AbortController()
+  let asked: AbortSignal | undefined
+  vi.stubGlobal('fetch', (_address: string, init: { signal: AbortSignal }) => {
+    asked = init.signal
+    return answer(true)
+  })
+
+  const made = createMap(document.createElement('div'), options(undefined, stop.signal))
+  stop.abort()
+
+  expect(await made).toBe(null)
+  expect(asked!.aborted).toBe(true)
+  expect(library.maps).toHaveLength(0)
+})
+
+test('a flick of the reader that the app cuts short is not stored in the set to come', async () => {
+  const { handle, onView, map } = await open()
+
+  map.easeTo({}, { originalEvent: {} })
+  handle.show(at(47.1), false)
+  expect(onView).not.toHaveBeenCalled()
+  map.stop()
+
+  expect(onView.mock.calls).toEqual([[reported(47.1, 12, false)]])
+})
+
+test('a move that is not the app\'s is the reader\'s, such as one notch of the wheel', async () => {
+  const { onView, onMoved, map } = await open()
+
+  map.fire('moveend')
+
+  expect(onView.mock.calls).toEqual([[reported(47.6, 11, true)]])
+  expect(onMoved).toHaveBeenCalledTimes(1)
+})
+
+test('a move of the reader that the app cuts short still counts as one', async () => {
+  const { handle, onView, onMoved, map } = await open()
+
+  map.easeTo({}, { originalEvent: {} })
+  handle.stay()
+
+  expect(onMoved).toHaveBeenCalledTimes(1)
+  expect(onView).not.toHaveBeenCalled()
+})
+
+test('a move of the app is none of the reader', async () => {
+  const { handle, onMoved, map } = await open()
+
+  handle.show(at(47.1), false)
+  map.stop()
+  handle.fit({ west: -122.4, south: 47.5, east: -122.2, north: 47.7 })
+  handle.stay()
+
+  expect(onMoved).not.toHaveBeenCalled()
+})
+
+const source = { sourceId: 'openmaptiles' }
+
+test('map data that cannot be loaded at all means no map', async () => {
+  const { onFail, map } = await open()
+
+  map.fire('error', source)
+
+  expect(onFail).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+  ['a single tile', { ...source, tile: {} }, false],
+  ['an error that is not of the data', {}, false],
+  ['the data, once it was there', source, true],
+])('no reason to give the map up: %s', async (_, error, there) => {
+  const { onFail, map } = await open()
+  if (there) map.fire('sourcedata', { ...source, sourceDataType: 'metadata' })
+
+  map.fire('error', error)
+
+  expect(onFail).not.toHaveBeenCalled()
+})
+
+test('the free part is measured on the map as it is drawn, not on a box that has just changed', async () => {
+  const { handle, map } = await open()
+  handle.pad({ top: 50, bottom: 100, left: 10, right: 20 }, false)
+  map.boxHeight = 572
+
+  handle.section()
+
+  expect(map.asked).toEqual([[10, 500], [780, 50]])
+})

@@ -1,0 +1,15 @@
+/* The list reads like the key of a printed map. */
+.legend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .125rem .375rem; margin-left: -.625rem; }
+.legend button { display: flex; align-items: center; gap: .6875rem; max-width: 100%; min-height: 2.5rem; padding: .3125rem .75rem .375rem .625rem; border-radius: 3px; line-height: 1.22; text-align: left; }
+.legend .name { padding: .0625rem 0 .125rem; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.legend button:not([aria-pressed='true']):hover .name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
+.legend [aria-pressed='true'] { background: var(--pressed); box-shadow: var(--dent); color: var(--chosen); }
+
+@media (max-width: 67.5em) {
+  .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 47.4375em) {
+  .legend { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .legend button { min-height: 2.875rem; }
+}
