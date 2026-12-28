@@ -30,5 +30,19 @@ test('an error of a screen shows our own page without details', () => {
   expect(screen.getByRole('button', { name: 'Try again' })).not.toBe(null)
   expect(screen.getByRole('navigation')).not.toBe(null)
   expect(document.body.textContent).not.toContain('secret')
+  // The frame has the margins already.
+  expect(document.querySelector('.wrap .wrap')).toBe(null)
+  vi.restoreAllMocks()
+})
+
+test('an error of the frame shows the same page, with margins of its own', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  const broken: RouteObject[] = [{ path: '/', Component: Broken, errorElement: routes[0]!.errorElement }]
+
+  render(<RouterProvider router={createMemoryRouter(broken)} />)
+
+  expect(screen.getByRole('main').classList.contains('wrap')).toBe(true)
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Something went wrong')
   vi.restoreAllMocks()
 })

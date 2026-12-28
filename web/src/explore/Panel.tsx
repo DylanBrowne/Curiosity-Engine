@@ -19,16 +19,18 @@ export function Panel({ heading, place, notice }: {
 
   return (
     <section className={image ? 'reading' : 'reading bare'} aria-label={words.places.chosen}>
-      {notice && <p className="small notice">{words.places[notice]}</p>}
-      {/* Always the same element, so that the focus stays on it while the places come. */}
-      <h1 ref={heading} tabIndex={-1}>
-        {place?.label ?? words.explore}
-      </h1>
+      <div className="words">
+        {notice && <p className="small notice">{words.places[notice]}</p>}
+        {/* Always the same element, so that the focus stays on it while the places come. */}
+        <h1 ref={heading} tabIndex={-1}>
+          {place?.label ?? words.explore}
+        </h1>
+        {place?.hook && <p className="hook">{place.hook.text}</p>}
+        {place && !place.hook && place.description && <p className="hook">{sentence(place.description)}</p>}
+        {place && !place.hook && <p className="small">{words.places.lesser}</p>}
+      </div>
       {place && (
         <>
-          {place.hook && <p className="hook">{place.hook.text}</p>}
-          {!place.hook && place.description && <p className="hook">{sentence(place.description)}</p>}
-          {!place.hook && <p className="small">{words.places.lesser}</p>}
           {image && (
             <div className="photo">
               <Picture

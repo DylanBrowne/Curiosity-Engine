@@ -82,6 +82,19 @@ test.each(['getItem', 'setItem'] as const)('full or forbidden storage keeps the 
   expect(sets.shown()).toEqual(['Q1', 'Q1001'])
 })
 
+test('forgets also what lies in the margin that the API was asked for', async () => {
+  const sets = await load()
+  const inMargin = card(1, { location: { lat: 47.6, lon: -122.4005 } })
+  const outside = card(2, { location: { lat: 47.6, lon: -122.402 } })
+  sets.add({ ...set(1), places: [inMargin, outside] })
+  const section = { west: -122.4001, south: 47.5, east: -122.2, north: 47.7 }
+
+  expect(sets.shownOutside(section)).toEqual(['Q2'])
+  sets.forgetIn(section)
+
+  expect(sets.shown()).toEqual(['Q2'])
+})
+
 test('clear forgets everything', async () => {
   const sets = await load()
   sets.add(set(1))

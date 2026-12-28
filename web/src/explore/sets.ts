@@ -1,7 +1,7 @@
 // The sets of places of this tab, so that going back needs no request, and which places were shown,
 // so that they do not come again. Held in memory too: the storage may be full or forbidden.
 import type { PlaceCard } from '../api/client.ts'
-import { contains, type Point, type Section } from '../geo.ts'
+import { contains, outward, type Point, type Section } from '../geo.ts'
 import { read, write } from '../storage.ts'
 
 export type View = { center: Point; zoom: number }
@@ -69,6 +69,13 @@ function keep(next: Stored): void {
   write('session', KEY, next)
 }
 
+function outside(section: Section | null): Shown[] {
+  if (!section) return []
+  // The API is asked for the section rounded outward, so a place in that margin belongs to it.
+  const asked = outward(section)
+  return all().shown.filter((one) => !contains(asked, one.at))
+}
+
 const change = (id: string, part: Partial<PlaceSet>) =>
   keep({ ...all(), sets: all().sets.map((set) => (set.id === id ? { ...set, ...part } : set)) })
 
@@ -87,8 +94,8 @@ export const sets = {
   look: (id: string, view: View) => change(id, { view }),
   /** The IDs of the places that were shown, the newest last. */
   shown: () => all().shown.map((one) => one.qid),
-  forgetIn(section: Section | null) {
-    keep({ ...all(), shown: section ? all().shown.filter((one) => !contains(section, one.at)) : [] })
-  },
+  /** What `forgetIn` would keep. */
+  shownOutside: (section: Section | null) => outside(section).map((one) => one.qid),
+  forgetIn: (section: Section | null) => keep({ ...all(), shown: outside(section) }),
   clear: () => keep({ sets: [], shown: [] }),
 }

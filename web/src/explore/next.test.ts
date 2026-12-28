@@ -68,6 +68,17 @@ test('startsOver: the whole region forgets all', async () => {
   expect(calls[2]!.url.searchParams.has('west')).toBe(false)
 })
 
+test('startsOver: a failed second request forgets nothing, so trying again still says so', async () => {
+  const calls = standIn((_, n) => [answer(cards(1, 2)), answer([], 0, 2), 503, answer([], 0, 2), answer(cards(1, 2), 0, 2)][n])
+  await next()
+
+  await expect(nextSet({ section })).rejects.toThrow()
+  expect(sets.shown()).toEqual(['Q1', 'Q2'])
+
+  expect((await next()).notice).toBe('startedOver')
+  expect(excluded(calls[4]!.url)).toEqual([])
+})
+
 test('emptyIsEmpty', async () => {
   const calls = standIn(() => answer([], 0, 0))
 

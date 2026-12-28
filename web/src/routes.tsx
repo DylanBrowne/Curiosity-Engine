@@ -9,7 +9,11 @@ export const routes: RouteObject[] = [
     path: '/',
     Component: Frame,
     // For an error in the frame itself. One in a screen is caught below, so that the menu stays.
-    errorElement: <BrokenScreen />,
+    errorElement: (
+      <main className="wrap">
+        <BrokenScreen />
+      </main>
+    ),
     children: [
       {
         errorElement: <BrokenScreen />,

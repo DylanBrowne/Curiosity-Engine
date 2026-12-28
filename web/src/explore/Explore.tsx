@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { announce } from '../frame/announce.ts'
 import { Trouble } from '../frame/Trouble.tsx'
@@ -14,7 +14,8 @@ import { sets } from './sets.ts'
 import './Explore.css'
 
 // What became of the last request made from a step in the history.
-type Status = { entry: string; kind: 'asking' | 'failed' | 'empty'; section: Section | null }
+// `trouble` is what went wrong. It stays, with its button, while the next request is on its way.
+type Status = { entry: string; section: Section | null; asking: boolean; trouble: 'failed' | 'empty' | null }
 
 /** The ID of the set that a step in the history shows, which a reload keeps. */
 function setIn(state: unknown): string | null {
@@ -30,6 +31,10 @@ export function Explore() {
   const [status, setStatus] = useState<Status | null>(null)
   const pending = useRef<{ entry: string; stop: AbortController } | null>(null)
   const mounted = useRef(false)
+  // What had the focus when an answer came, and whether a place was chosen: both matter only
+  // once the screen shows the result.
+  const focused = useRef<Element | null>(null)
+  const chosen = useRef(false)
 
   const id = setIn(location.state)
   const own = id === null ? null : sets.get(id)
@@ -41,12 +46,22 @@ export function Explore() {
     if (pending.current) return
     const mine = { entry: location.key, stop: new AbortController() }
     pending.current = mine
-    setStatus({ entry: mine.entry, kind: 'asking', section })
+    const request = { entry: mine.entry, section }
+    setStatus({ ...request, asking: true, trouble: now?.trouble ?? null })
+
+    const answered = () => {
+      pending.current = null
+      focused.current = document.activeElement
+    }
+    const wentWrong = (trouble: 'failed' | 'empty') => {
+      setStatus({ ...request, asking: false, trouble })
+      announce(trouble === 'failed' ? words.trouble.notLoaded : words.places.none)
+    }
     nextSet({ section }, mine.stop.signal).then(
       (next) => {
         if (pending.current !== mine) return
-        pending.current = null
-        if (next === 'empty') return setStatus({ entry: mine.entry, kind: 'empty', section })
+        answered()
+        if (next === 'empty') return wentWrong('empty')
         setStatus(null)
         announce(words.places.came(next.places.length, next.notice ? words.places[next.notice] : undefined))
         // A step of its own, unless this one showed no places yet. The button stays where it is.
@@ -54,17 +69,33 @@ export function Explore() {
       },
       () => {
         if (pending.current !== mine) return
-        pending.current = null
-        setStatus({ entry: mine.entry, kind: 'failed', section })
+        answered()
+        wentWrong('failed')
       },
     )
   }
+
+  useLayoutEffect(() => {
+    // A button that was taken away would leave the focus nowhere.
+    if (focused.current && !focused.current.isConnected) heading.current?.focus()
+    focused.current = null
+
+    if (!chosen.current) return
+    chosen.current = false
+    const title = heading.current
+    if (!title) return
+    const { top, bottom } = title.getBoundingClientRect()
+    if (top >= 0 && bottom <= window.innerHeight) return
+    const behavior = document.documentElement.dataset.motion === 'less' ? 'auto' : 'smooth'
+    title.scrollIntoView({ block: 'nearest', behavior })
+  })
 
   useEffect(() => {
     // An answer for another step in the history is no longer wanted.
     if (pending.current && pending.current.entry !== location.key) {
       pending.current.stop.abort()
       pending.current = null
+      setStatus(null)
     }
     if (own) return
     const newest = sets.newest()
@@ -93,16 +124,16 @@ export function Explore() {
 
       <div className="controls">
         {set && (
-          <button type="button" className="button" aria-busy={now?.kind === 'asking'} onClick={() => ask(set.section)}>
+          <button type="button" className="button" aria-busy={now?.asking ?? false} onClick={() => ask(set.section)}>
             {words.places.new}
           </button>
         )}
-        {now?.kind === 'asking' && <Wait what={words.places.loading} />}
-        {now?.kind === 'failed' && <Trouble onRetry={() => ask(now.section)} />}
-        {now?.kind === 'empty' && (
+        {now?.asking && <Wait what={words.places.loading} />}
+        {now?.trouble === 'failed' && <Trouble busy={now.asking} onRetry={() => ask(now.section)} />}
+        {now?.trouble === 'empty' && (
           <div className="trouble">
             <p>{words.places.none}</p>
-            <button type="button" className="button" onClick={() => ask(null)}>
+            <button type="button" className="button" aria-busy={now.asking} onClick={() => ask(null)}>
               {words.places.region}
             </button>
           </div>
@@ -116,6 +147,7 @@ export function Explore() {
             selected={set.selected}
             onSelect={(qid) => {
               sets.select(set.id, qid)
+              chosen.current = true
               redraw()
             }}
           />

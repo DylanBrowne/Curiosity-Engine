@@ -8,18 +8,19 @@ export async function nextSet(
   { section, include }: { section: Section | null; include?: string },
   signal?: AbortSignal,
 ): Promise<PlaceSet | 'empty'> {
-  const ask = async () => {
-    const answer = await getPlaces({ section: section ?? undefined, include, exclude: sets.shown() }, signal)
+  const ask = async (exclude: string[]) => {
+    const answer = await getPlaces({ section: section ?? undefined, include, exclude }, signal)
     // A request that was canceled after its answer arrived must not change anything either.
     signal?.throwIfAborted()
     return answer
   }
 
-  let answer = await ask()
+  let answer = await ask(sets.shown())
   const startsOver = answer.places.length === 0 && answer.total > 0
   if (startsOver) {
+    answer = await ask(sets.shownOutside(section))
+    // Only now: if the request fails, trying again has to start over too.
     sets.forgetIn(section)
-    answer = await ask()
   }
   const first = firstOf(answer.places, include)
   if (!first) return 'empty'
