@@ -1,0 +1,9 @@
+/* Which app shows the way. */
+.ways { width: min(27.5rem, 100% - 2rem); padding: 1.75rem; border: 0; border-radius: 3px; color: var(--ink); background: var(--page); box-shadow: var(--lie-far); }
+.ways::backdrop { background: var(--behind); }
+.ways h2 { font-size: 1.75rem; }
+.ways .choices { display: grid; gap: .75rem; margin: 1.5rem 0; }
+.ways .choices .button { justify-content: flex-start; min-height: 3.25rem; text-decoration: none; }
+.ways label { display: flex; align-items: center; gap: .625rem; min-height: 2rem; }
+.ways input { width: 1.5rem; height: 1.5rem; accent-color: var(--glow); }
+.ways .close { display: block; min-height: 2.75rem; margin-top: .75rem; font-size: 1.0625rem; font-weight: 550; color: var(--quiet); }

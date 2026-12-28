@@ -8,7 +8,7 @@ import { createMap } from '../map/create.ts'
 import { routes } from '../routes.tsx'
 import { mapStandIn } from '../test-standin-map.ts'
 import type { Reach } from '../map/Shore.tsx'
-import { answer, card, cards, standIn } from '../test-standin.ts'
+import { answer, card, cards, page, standIn } from '../test-standin.ts'
 import { sets } from './sets.ts'
 
 // jsdom lays out nothing, so the shore is never drawn here. A test says when the screen has another size.
@@ -237,7 +237,7 @@ const view = (moved: boolean) => ({ center: { lat: 47.7, lon: -122.2 }, zoom: 13
 
 async function openPlaces() {
   const map = mapStandIn()
-  standIn(() => answer(places()))
+  standIn((url) => (url.pathname.endsWith('/suggestions') ? answer(places()) : page(1)))
   const screen_ = await open()
   const live = map.live()
   live.handle.fit.mockClear()
@@ -516,4 +516,32 @@ test('a size that hardly differs ends no move', async () => {
   resize(map.size, 921, 650)
 
   expect(live.handle.stay).not.toHaveBeenCalled()
+})
+
+test('Open in the middle of a drag keeps what the reader sees', async () => {
+  const { live } = await openPlaces()
+  const id = sets.lastShown()!.id
+  const before = sets.get(id)!.view
+  // A drag that was let go outside the map: the map has moved and has not said so.
+  live.handle.unreported.mockReturnValue(true)
+  live.handle.view.mockReturnValue(view(true))
+
+  await userEvent.click(screen.getByRole('link', { name: 'Open' }))
+  await settle()
+
+  expect(before).not.toEqual(view(true))
+  expect(sets.get(id)!.view).toEqual(view(true))
+})
+
+test('Open while the app glides keeps the view that was stored', async () => {
+  const { live } = await openPlaces()
+  const id = sets.lastShown()!.id
+  const before = sets.get(id)!.view
+  live.handle.view.mockReturnValue(view(true))
+
+  await userEvent.click(screen.getByRole('link', { name: 'Open' }))
+  await settle()
+
+  expect(live.handle.remove).toHaveBeenCalled()
+  expect(sets.get(id)!.view).toEqual(before)
 })

@@ -1,0 +1,30 @@
+.page { padding: .625rem 0 6rem; overflow-wrap: anywhere; }
+.back { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; font-size: 1.0625rem; font-weight: 500; color: var(--quiet); text-decoration: none; }
+.back:hover { color: var(--ink); }
+/* What stands below the way back without a page. */
+.page > .small, .went-wrong { margin-top: 1.375rem; }
+.went-wrong h1 + p { margin-top: 1.25rem; }
+
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); gap: 4.5rem; margin-top: 1.375rem; }
+.hero.bare { grid-template-columns: minmax(0, 56.25rem); }
+.hero .words { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.hero h1 { max-width: 100%; font-size: clamp(2.625rem, 4.4vw, 4rem); line-height: 1.1; margin-left: -.02em; }
+.hero .what { margin-top: 1rem; font-size: 1.1875rem; color: var(--quiet); }
+.hero .hook { max-width: min(32ch, 100%); margin-top: 2rem; font-size: 1.8125rem; line-height: 1.38; text-wrap: pretty; }
+.hero .actions { display: flex; flex-wrap: wrap; gap: .875rem; margin-top: 2.25rem; }
+.hero .credit { margin-top: auto; padding-top: 2rem; }
+.well { position: relative; height: 32.5rem; overflow: hidden; background: var(--s0); box-shadow: var(--lie-far); margin-right: calc(-1 * var(--edge)); }
+.well img { width: 100%; height: 100%; object-fit: cover; }
+.page > .data { margin-top: 3.5rem; }
+
+@media (max-width: 67.5em) {
+  .hero { gap: 2.5rem; }
+}
+
+@media (max-width: 47.4375em) {
+  .hero, .hero.bare { display: flex; flex-direction: column; gap: 2rem; margin-top: .5rem; }
+  .hero h1 { font-size: 2.5rem; }
+  .hero .hook { margin-top: 1.375rem; font-size: 1.4375rem; }
+  .hero .actions { margin-top: 1.625rem; }
+  .well { height: 17.5rem; margin-inline: calc(-1 * var(--edge)); }
+}

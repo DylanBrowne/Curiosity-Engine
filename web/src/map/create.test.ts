@@ -255,3 +255,35 @@ test('the free part is measured on the map as it is drawn, not on a box that has
 
   expect(map.asked).toEqual([[10, 500], [780, 50]])
 })
+
+// A drag that was let go beside the map: the library has moved, but says nothing of its end, not even
+// when it is told to stop.
+test('a move of the reader that has not ended is told, until it has', async () => {
+  const { handle, map } = await open()
+  expect(handle.unreported()).toBe(false)
+
+  map.fire('move', { originalEvent: {} })
+  expect(handle.unreported()).toBe(true)
+  map.fire('moveend', { originalEvent: {} })
+  expect(handle.unreported()).toBe(false)
+})
+
+test.each([
+  ['a glide of the app', { app: true }],
+  ['a new size', { sized: true }],
+])('%s is no move of the reader', async (_, data) => {
+  const { handle, map } = await open()
+
+  map.fire('move', data)
+
+  expect(handle.unreported()).toBe(false)
+})
+
+test('a new size in the middle of a drag does not end it', async () => {
+  const { handle, map } = await open()
+  map.fire('move', { originalEvent: {} })
+
+  handle.pad({ top: 1, bottom: 1, left: 1, right: 1 }, false)
+
+  expect(handle.unreported()).toBe(true)
+})

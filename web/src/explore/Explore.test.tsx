@@ -38,6 +38,8 @@ const heading = () => screen.getByRole('heading', { level: 1 }).textContent
 const listed = () => within(screen.getByRole('list')).getAllByRole('button')
 const chosen = () => listed().find((button) => button.getAttribute('aria-pressed') === 'true')!
 const page = () => document.querySelector('main')!.textContent
+// The photo is a link for the mouse only and hidden from screen readers, so the search has to look there.
+const photo = () => screen.queryByRole('img', { hidden: true })
 const links = (name: string) => screen.queryAllByRole('link', { name }).map((link) => link.getAttribute('href'))
 
 test('opensOnDowntownWithOneRequest', async () => {
@@ -107,8 +109,8 @@ test('selectingIsNoStep', async () => {
   expect(router.state.location.key).toBe(entry)
   expect(heading()).toBe('Place 2')
   expect(page()).toContain('Reason 2.')
-  expect(screen.getByRole('img').getAttribute('src')).toBe('https://upload.wikimedia.org/2-small.jpg')
-  expect(screen.getByRole('img').getAttribute('alt')).toBe('Photo of Place 2')
+  expect(photo()!.getAttribute('src')).toBe('https://upload.wikimedia.org/2-small.jpg')
+  expect(photo()!.getAttribute('alt')).toBe('Photo of Place 2')
   expect(page()).toContain('Painter 2')
   expect(chosen().textContent).toContain('Place 2')
   expect(sets.lastShown()!.selected).toBe('Q2')
@@ -224,7 +226,7 @@ test('withoutPicture', async () => {
 
   await open()
 
-  expect(screen.queryByRole('img')).toBe(null)
+  expect(photo()).toBe(null)
   expect(page()).not.toContain('Photo')
   expect(links('Wikipedia')).toHaveLength(1)
 })
@@ -234,16 +236,16 @@ test('pictureThatFails', async () => {
   await open()
 
   act(() => {
-    screen.getByRole('img').dispatchEvent(new Event('error'))
+    photo()!.dispatchEvent(new Event('error'))
   })
 
-  expect(screen.queryByRole('img')).toBe(null)
+  expect(photo()).toBe(null)
   expect(page()).not.toContain('Painter 1')
   expect(links('Wikimedia Commons')).toEqual([])
   expect(page()).toContain('Written by AI from')
 
   await click(/Place 2$/)
-  expect(screen.getByRole('img')).not.toBe(null)
+  expect(photo()!).not.toBe(null)
 })
 
 const credit = () => document.querySelector('.credit')!.textContent
@@ -318,7 +320,7 @@ test('an address that is not of the web is no link and no picture', async () => 
 
   expect(document.querySelectorAll('[href^="javascript:"], [src^="javascript:"]')).toHaveLength(0)
   expect(credit()).toBe('Written by AI from Wikipedia, CC BY-SA 4.0')
-  expect(screen.queryByRole('img')).toBe(null)
+  expect(photo()).toBe(null)
 })
 
 test('text from the data is never read as HTML', async () => {
@@ -535,4 +537,55 @@ test('a heading under the menu of the phone counts as hidden', async () => {
 
   expect(scroll).toHaveBeenCalledTimes(1)
   document.documentElement.style.scrollPaddingBottom = ''
+})
+
+test('Open leads to the page of the chosen place, and so does the photo for the mouse', async () => {
+  standIn(() => answer(cards(1, 8)))
+  await open()
+  await click(/Place 2$/)
+
+  const open_ = screen.getByRole('link', { name: 'Open' })
+
+  expect(open_.getAttribute('href')).toBe('/items/Q2')
+  const around = photo()!.closest('a')!
+  expect(around.getAttribute('href')).toBe('/items/Q2')
+  expect(around.getAttribute('tabindex')).toBe('-1')
+  expect(around.getAttribute('aria-hidden')).toBe('true')
+})
+
+test('going back to an earlier set says which place is chosen and keeps the focus on the screen', async () => {
+  standIn((_, n) => answer(cards(n * 8 + 1, 8)))
+  const { router } = await open()
+  await click('New places')
+  await click(/Place 11$/)
+  expect(document.activeElement).toBe(chosen())
+
+  await act(() => router.navigate(-1))
+
+  expect(said()).toBe('Place 1 is chosen')
+  expect(document.activeElement).toBe(title())
+
+  await act(() => router.navigate(1))
+  expect(said()).toBe('Place 11 is chosen')
+})
+
+test('going back leaves a focus that stays where it is', async () => {
+  standIn((_, n) => answer(cards(n * 8 + 1, 8)))
+  const { router } = await open()
+  await click('New places')
+  const menu = screen.getByRole('link', { name: 'Explore' })
+  act(() => menu.focus())
+
+  await act(() => router.navigate(-1))
+
+  expect(said()).toBe('Place 1 is chosen')
+  expect(document.activeElement).toBe(menu)
+})
+
+test('a new set that came by a click is only said to have come', async () => {
+  standIn((_, n) => answer(cards(n * 8 + 1, 8)))
+  await open()
+  await click('New places')
+
+  expect(said()).toBe('8 new places')
 })

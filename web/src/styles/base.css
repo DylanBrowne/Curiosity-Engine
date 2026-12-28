@@ -50,6 +50,8 @@ a:hover { text-decoration-color: currentColor; }
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: .5625rem 1.25rem .625rem; border-radius: 3px; font-size: 1.0625rem; font-weight: 520; background: url(../map/assets/paper-calm.webp) 0 0 / 38.75rem, var(--piece); background-blend-mode: hard-light; box-shadow: var(--lie); transition: background-color .12s, box-shadow .12s, translate .12s; }
 .button:hover { background-color: var(--piece-hover); }
 .button:active { translate: 0 1px; box-shadow: var(--dent); }
+.button-main { background-color: var(--glow); color: var(--on-glow); padding-inline: 1.75rem; }
+.button-main:hover { background-color: var(--glow-hover); }
 .text-button { min-height: 2rem; font-weight: 550; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .26em; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

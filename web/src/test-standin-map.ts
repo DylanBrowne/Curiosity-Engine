@@ -23,6 +23,7 @@ export function mapStandIn(part: Section = { west: -122.4, south: 47.55, east: -
       show: vi.fn<MapHandle['show']>(),
       view: vi.fn<MapHandle['view']>(() => ({ center: { lat: 47.6, lon: -122.35 }, zoom: 11, size: { ...screenSize } })),
       stay: vi.fn<MapHandle['stay']>(),
+      unreported: vi.fn<MapHandle['unreported']>(() => false),
       section: vi.fn<MapHandle['section']>(() => seen),
       zoom: vi.fn<MapHandle['zoom']>(),
       pad: vi.fn<MapHandle['pad']>(),

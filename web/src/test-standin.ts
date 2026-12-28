@@ -1,8 +1,8 @@
 // The API as the tests see it: no network, and each answer comes when the test says so.
 import { vi } from 'vitest'
-import type { PlaceCard, Places } from './api/client.ts'
+import type { Page, PlaceCard, Places } from './api/client.ts'
 
-type Reply = Places | number
+type Reply = Places | Page | number
 
 export type Call = { url: URL; signal: AbortSignal; answer(reply: Reply): void }
 
@@ -50,3 +50,24 @@ export function card(number: number, change: Partial<PlaceCard> = {}): PlaceCard
 export const cards = (from: number, count: number) => Array.from({ length: count }, (_, i) => card(from + i))
 
 export const answer = (places: PlaceCard[], remaining = 100, total = 200): Places => ({ places, remaining, total })
+
+/** The page of a place with a hook and a picture, without links. */
+export function page(number: number, change: Partial<Page> = {}): Page {
+  const { location, ...about } = card(number)
+  return {
+    ...about,
+    kind: 'place',
+    location,
+    suggested: true,
+    summary: null,
+    visit: null,
+    books: [],
+    connected: [],
+    connectedTotal: 0,
+    music: [],
+    nearby: [],
+    nearbyTotal: 0,
+    trails: [],
+    ...change,
+  }
+}

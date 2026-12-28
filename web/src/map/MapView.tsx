@@ -121,6 +121,19 @@ export default function MapView({ set, onSelect, onView, handle, onMissing, onRe
     }
   }, [])
 
+  // Leaving the screen is the last chance to keep a view that the reader has made and the map has not
+  // reported yet, as after a drag that was let go beside it. A move of the app is not kept. A layout
+  // effect, so that the map's box still has its size.
+  useLayoutEffect(() => {
+    if (!map) return
+    return () => {
+      if (!map.unreported()) return
+      moved.current = true
+      keep(map.view())
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `keep` reads only refs.
+  }, [map])
+
   useImperativeHandle<MapHandle | null, MapHandle | null>(handle, () => map, [map])
 
   const elements = useMemo(

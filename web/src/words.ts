@@ -30,8 +30,28 @@ export const words = {
       return notice ? `${places}. ${notice}` : places
     },
     photoOf: (place: string) => `Photo of ${place}`,
+    open: 'Open',
+    // What is read out when going back has brought another set.
+    chosenNow: (place: string) => `${place} is chosen`,
     data: 'Names, descriptions and positions from ',
     wikidata: 'Wikidata',
+  },
+  item: {
+    back: 'Map',
+    loading: 'Loading the page',
+    unknown: 'We have no page for this',
+    notSuggested: "We don't suggest a visit here. It may be private or closed, or we know too little about it.",
+    // Before the link to Wikidata, on a page without a position.
+    data: 'Names and descriptions from ',
+  },
+  directions: {
+    open: 'Directions',
+    ask: 'Open directions in',
+    remember: 'Remember my choice',
+    cancel: 'Cancel',
+    apps: { google: 'Google Maps', apple: 'Apple Maps', waze: 'Waze' },
+    // The name of the link once an app is remembered. It starts with what the link shows.
+    openIn: (app: string) => `Directions in ${app}`,
   },
   map: {
     label: 'Map of the places',

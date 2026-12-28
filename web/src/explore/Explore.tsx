@@ -59,6 +59,11 @@ export function Explore() {
   // once the screen shows the result.
   const focused = useRef<Element | null>(null)
   const chosen = useRef(false)
+  // The set that the step before showed, the one a click has just brought, and what on this screen
+  // had the focus last: going back between sets has to tell what changed.
+  const stepShowed = useRef<string | null>(null)
+  const brought = useRef<string | null>(null)
+  const lastFocus = useRef<Element | null>(null)
   const map = useRef<MapHandle>(null)
   const [missing, setMissing] = useState(false)
   const [mapReady, setMapReady] = useState(false)
@@ -106,6 +111,7 @@ export function Explore() {
         if (next === 'empty') return wentWrong('empty')
         setStatus(null)
         announce(words.places.came(next.places.length, next.notice ? words.places[next.notice] : undefined))
+        brought.current = next.id
         // A step of its own, unless this one showed no places yet. The button stays where it is.
         void navigate('/', { state: { set: next.id }, replace: !own, preventScrollReset: true })
       },
@@ -134,7 +140,20 @@ export function Explore() {
     title.scrollIntoView({ block: 'nearest', behavior })
   })
 
+  // Back or forward brought another set: nothing else says so.
+  function toldWhatChanged() {
+    const before = stepShowed.current
+    const byClick = brought.current
+    stepShowed.current = set?.id ?? null
+    brought.current = null
+    if (!before || !place || set?.id === before || set?.id === byClick) return
+    announce(words.places.chosenNow(place.label))
+    const lost = lastFocus.current && !lastFocus.current.isConnected && document.activeElement === document.body
+    if (lost) heading.current?.focus({ preventScroll: true })
+  }
+
   useEffect(() => {
+    toldWhatChanged()
     // An answer for another step in the history is no longer wanted.
     if (pending.current && pending.current.entry !== location.key) {
       pending.current.stop.abort()
@@ -163,7 +182,12 @@ export function Explore() {
   }, [])
 
   return (
-    <div className={missing ? 'explore' : 'explore mapped'}>
+    <div
+      className={missing ? 'explore' : 'explore mapped'}
+      onFocus={(event) => {
+        lastFocus.current = event.target
+      }}
+    >
       <Panel heading={heading} place={place} notice={set?.notice ?? null} />
 
       <div className="stage">

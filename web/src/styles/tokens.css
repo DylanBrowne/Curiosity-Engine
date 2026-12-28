@@ -7,6 +7,8 @@
   --quiet: #b4c3c9;
   --line: rgb(185 201 209 / .2);
   --glow: #efc9b3;
+  --glow-hover: #f7d9c7;
+  --on-glow: #14222b;
   --chosen: #f3cfba;
   --piece: #18394c;
   --piece-hover: #1f455a;
@@ -27,6 +29,8 @@
   --dent: inset 0 1.5px 3px rgb(2 10 16 / .55), inset 0 -1px 0 rgb(200 225 238 / .07);
   /* What lies at the bottom of the screen throws its shadow upward. */
   --lie-up: 0 -6px 18px rgb(2 10 16 / .35);
+  /* Over the page while a question is open. */
+  --behind: rgb(4 16 25 / .6);
   /* The two lines of the focus ring of a button on the map, the same by day and by night like the map. */
   --ring-dark: #0a2233;
   --ring-light: #fbf8ef;
@@ -44,6 +48,8 @@
   --quiet: #43565e;
   --line: rgb(20 39 47 / .22);
   --glow: #1d4a5e;
+  --glow-hover: #26586e;
+  --on-glow: #f6ebe2;
   --chosen: #14272f;
   --piece: #f1f1ec;
   --piece-hover: #fafaf6;
