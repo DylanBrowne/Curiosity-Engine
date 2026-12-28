@@ -9,9 +9,10 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "types": "npx --yes openapi-typescript@7.13.0 src/api/openapi.json -o src/api/schema.d.ts",
     "types:check": "npm run types -- --check",
-    "lint": "oxlint src scripts",
+    "lint": "oxlint src e2e scripts",
     "test": "vitest run",
-    "size": "node scripts/size.mjs"
+    "size": "node scripts/size.mjs",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/mona-sans": "^6.0.1",
@@ -22,6 +23,7 @@
     "react-router": "~8.5.0"
   },
   "devDependencies": {
+    "@playwright/test": "~1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",

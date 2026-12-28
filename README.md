@@ -34,6 +34,8 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
 - A read-only web API answers four requests: the page of a place or topic, other places near a place, places worth
   suggesting in a part of the map, and a random one, within a distance if asked. It runs on this computer only, there is
   no hosting yet.
+- A web app in `web/`, with its first part built: a map with up to 8 places, the reason to go to the chosen one, "New
+  places", and going back. It runs on this computer only, see [The web app](#the-web-app).
 - It is tested against real PostGIS with Testcontainers and a local fake server for Wikidata,
   Wikipedia, Commons, MusicBrainz, Open Library and the OpenStreetMap download.
 
@@ -56,6 +58,7 @@ OpenStreetMap data is © OpenStreetMap contributors, available under the
 
 - Java 25 (the Gradle wrapper downloads Gradle itself; no global install needed)
 - Docker Desktop, running (local database, integration tests and `enrich-osm`)
+- Node 24, only for the web app
 
 ## Getting started
 
@@ -156,6 +159,7 @@ afterwards.
 |---|---|
 | `pipeline/` | Batch jobs: `ingest` (Wikidata → `raw` → `staging`), `enrich-music` (MusicBrainz → `raw` → `staging`), `enrich-books` (Open Library → `raw` → `staging`), `enrich` (Wikipedia and Commons → `raw` → `staging`), `enrich-osm` (OpenStreetMap → `raw` → `staging`) and `build-graph` (`staging` → `curated`), with a run log and quality-check results in `ops` |
 | `api/` | A read-only web program over `curated`: the page of a place or topic, and places worth suggesting, near a place, in a part of the map or at random. It shares the database schema with the pipeline, but no code |
+| `web/` | The web app, in React and TypeScript, built with Vite and npm. Gradle does not know it. It talks only to the API's address |
 
 ## Running the pipeline
 
@@ -808,9 +812,36 @@ is. Whoever wants the whole OpenStreetMap layer gets an export on request throug
 [project's GitHub page](https://github.com/DylanBrowne/Curiosity-Engine). It is made with the command under
 [License](#license) and names the extract it was built from.
 
-**For the web app** there is only one file so far, `web/src/api/openapi.json`: the description of the API, from which the app's
-types will be generated. If the test `OpenApiFileIT` fails, the API has changed: copy `api/build/openapi.json`, which the test
-writes, to `web/src/api/openapi.json` and, once the app exists, generate its types anew.
+**For the web app,** `web/src/api/openapi.json` is the description of the API, from which the app's types are made. If the
+test `OpenApiFileIT` fails, the API has changed: copy `api/build/openapi.json`, which the test writes, to
+`web/src/api/openapi.json` and run `npm run types` in `web/`.
+
+### The web app
+
+Start the API first, as above. Then, in another terminal:
+
+```bash
+cd web
+npm ci         # once, and after package-lock.json has changed
+npm run dev
+```
+
+Open <http://127.0.0.1:5173>. The app sends its requests to `/api` there, and the server passes them on to the API on port
+8080. Without the API the app says that it could not load.
+
+**What the app contacts:** the API; `tiles.openfreemap.org` for the map; `upload.wikimedia.org` and `thumb.wikimedia.org`
+for pictures. The map service and Wikimedia see the reader's IP address and what is loaded, so roughly which part of the
+map is on the screen. The app has no accounts and counts nobody. A link to another site is only followed when clicked.
+
+**Its tests** need neither the API nor the network:
+
+```bash
+npm test                           # logic and components
+npx playwright install chromium    # once: downloads the browser for the next line
+npm run e2e                        # builds the app and tries it in that browser
+```
+
+`npm run lint`, `npm run build`, `npm run size` and `npm run types:check` are the other checks that GitHub runs.
 
 ### Live runs
 

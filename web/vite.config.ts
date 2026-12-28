@@ -8,7 +8,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // The API runs beside the app, so the browser sees one address and the API needs no allowed origins.
-    proxy: { '/api': 'http://127.0.0.1:8080' },
+    // The browser tests set the variable, so that their server has no way to the real API.
+    proxy: { '/api': process.env.CURIOSITY_API_ADDRESS ?? 'http://127.0.0.1:8080' },
   },
   // size.mjs reads the manifest to know what the first load needs.
   build: { manifest: true },
