@@ -8,6 +8,8 @@ export function mapStandIn(part: Section = { west: -122.4, south: 47.55, east: -
   const maps: ReturnType<typeof build>[] = []
   // The size of the map's box, which a test can change.
   const screenSize = { width: 936, height: 612 }
+  // What of the map is in sight, which a test can change as a reader who moves the map does.
+  let seen = part
 
   function build(box: HTMLElement, options: Parameters<typeof createMap>[1]) {
     let marks: Parameters<MapHandle['put']>[0] = []
@@ -21,7 +23,7 @@ export function mapStandIn(part: Section = { west: -122.4, south: 47.55, east: -
       show: vi.fn<MapHandle['show']>(),
       view: vi.fn<MapHandle['view']>(() => ({ center: { lat: 47.6, lon: -122.35 }, zoom: 11, size: { ...screenSize } })),
       stay: vi.fn<MapHandle['stay']>(),
-      section: vi.fn<MapHandle['section']>(() => part),
+      section: vi.fn<MapHandle['section']>(() => seen),
       zoom: vi.fn<MapHandle['zoom']>(),
       pad: vi.fn<MapHandle['pad']>(),
       remove: vi.fn<MapHandle['remove']>(),
@@ -38,6 +40,9 @@ export function mapStandIn(part: Section = { west: -122.4, south: 47.55, east: -
   return {
     maps,
     size: screenSize,
+    see(next: Section) {
+      seen = next
+    },
     /** The one map that is on the screen. */
     live() {
       const found = maps.filter((map) => map.handle.remove.mock.calls.length === 0)

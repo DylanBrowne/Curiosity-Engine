@@ -73,6 +73,8 @@ beforeEach(() => {
 })
 
 const options = (onView: (view: View) => void = () => undefined, signal = new AbortController().signal) => ({
+  onMoved: vi.fn<() => void>(),
+  onFail: vi.fn<() => void>(),
   section: { west: -122.4, south: 47.5, east: -122.2, north: 47.7 },
   view: null,
   label: 'Map',
@@ -84,8 +86,9 @@ const options = (onView: (view: View) => void = () => undefined, signal = new Ab
 
 async function open() {
   const onView = vi.fn<(view: View) => void>()
-  const handle = (await createMap(document.createElement('div'), options(onView)))!
-  return { handle, onView, map: library.maps[0]! }
+  const given = options(onView)
+  const handle = (await createMap(document.createElement('div'), given))!
+  return { handle, onView, onMoved: given.onMoved, onFail: given.onFail, map: library.maps[0]! }
 }
 
 const at = (lat: number): View => ({ center: { lat, lon: -122.3 }, zoom: 12 })
@@ -180,4 +183,57 @@ test('a flick of the reader that the app cuts short is not stored in the set to 
   map.stop()
 
   expect(onView.mock.calls).toEqual([[reported(47.1, 12, false)]])
+})
+
+test('a move that is not the app\'s is the reader\'s, such as one notch of the wheel', async () => {
+  const { onView, onMoved, map } = await open()
+
+  map.fire('moveend')
+
+  expect(onView.mock.calls).toEqual([[reported(47.6, 11, true)]])
+  expect(onMoved).toHaveBeenCalledTimes(1)
+})
+
+test('a move of the reader that the app cuts short still counts as one', async () => {
+  const { handle, onView, onMoved, map } = await open()
+
+  map.easeTo({}, { originalEvent: {} })
+  handle.stay()
+
+  expect(onMoved).toHaveBeenCalledTimes(1)
+  expect(onView).not.toHaveBeenCalled()
+})
+
+test('a move of the app is none of the reader', async () => {
+  const { handle, onMoved, map } = await open()
+
+  handle.show(at(47.1), false)
+  map.stop()
+  handle.fit({ west: -122.4, south: 47.5, east: -122.2, north: 47.7 })
+  handle.stay()
+
+  expect(onMoved).not.toHaveBeenCalled()
+})
+
+const source = { sourceId: 'openmaptiles' }
+
+test('map data that cannot be loaded at all means no map', async () => {
+  const { onFail, map } = await open()
+
+  map.fire('error', source)
+
+  expect(onFail).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+  ['a single tile', { ...source, tile: {} }, false],
+  ['an error that is not of the data', {}, false],
+  ['the data, once it was there', source, true],
+])('no reason to give the map up: %s', async (_, error, there) => {
+  const { onFail, map } = await open()
+  if (there) map.fire('sourcedata', { ...source, sourceDataType: 'metadata' })
+
+  map.fire('error', error)
+
+  expect(onFail).not.toHaveBeenCalled()
 })

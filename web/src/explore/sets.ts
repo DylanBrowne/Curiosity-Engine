@@ -24,7 +24,8 @@ const MOST_SHOWN = 400
 
 // With its position, so that one section can start over without the others.
 type Shown = { qid: string; at: Point }
-type Stored = { sets: PlaceSet[]; shown: Shown[] }
+// `last` is the ID of the set that was on the screen last. Older data does not have it.
+type Stored = { sets: PlaceSet[]; shown: Shown[]; last?: string }
 
 type Check = (value: unknown) => boolean
 
@@ -68,7 +69,7 @@ const placeSet = shape({
   ),
   notice: orNull((value) => value === 'last' || value === 'startedOver'),
 })
-const stored = shape({ sets: listOf(placeSet), shown: listOf(shape({ qid: text, at: point })) })
+const stored = shape({ sets: listOf(placeSet), shown: listOf(shape({ qid: text, at: point })), last: orMissing(text) })
 const isStored = (value: unknown): value is Stored => stored(value)
 
 let held: Stored | undefined
@@ -92,14 +93,18 @@ const change = (id: string, part: Partial<PlaceSet>) =>
 
 export const sets = {
   get: (id: string) => all().sets.find((set) => set.id === id) ?? null,
-  newest: () => all().sets.at(-1) ?? null,
+  /** The set that was on the screen last, or the newest if that one is gone. */
+  lastShown: () => all().sets.find((set) => set.id === all().last) ?? all().sets.at(-1) ?? null,
+  see(id: string) {
+    if (all().last !== id) keep({ ...all(), last: id })
+  },
   add(set: PlaceSet) {
     const again = new Set(set.places.map((place) => place.qid))
     const shown = [
       ...all().shown.filter((one) => !again.has(one.qid)),
       ...set.places.map((place) => ({ qid: place.qid, at: { lat: place.location.lat, lon: place.location.lon } })),
     ]
-    keep({ sets: [...all().sets, set].slice(-MOST_SETS), shown: shown.slice(-MOST_SHOWN) })
+    keep({ sets: [...all().sets, set].slice(-MOST_SETS), shown: shown.slice(-MOST_SHOWN), last: set.id })
   },
   select: (id: string, qid: string) => change(id, { selected: qid }),
   look: (id: string, view: View) => change(id, { view }),

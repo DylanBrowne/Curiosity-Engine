@@ -57,8 +57,10 @@ function spread(places: PlaceCard[], first: PlaceCard | undefined): PlaceCard[] 
   const chosen: PlaceCard[] = first ? [first] : places.slice(0, 1)
   while (chosen.length < 8) {
     let next: PlaceCard | undefined
-    let far = 0
+    // Below any distance, so that a second place at the same spot comes too.
+    let far = -1
     for (const place of places) {
+      if (chosen.includes(place)) continue
       const nearest = Math.min(...chosen.map((one) => apart(one, place)))
       if (nearest > far) [next, far] = [place, nearest]
     }

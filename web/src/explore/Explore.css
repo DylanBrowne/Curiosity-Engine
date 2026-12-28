@@ -51,6 +51,9 @@
 .mapped .controls > *, .mapped .controls .trouble > * { pointer-events: auto; }
 .mapped .controls .trouble { gap: .625rem; align-items: flex-end; pointer-events: none; }
 .credit-place { display: contents; }
+/* In the place of the map until it is there. */
+.mapped .map-wait { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
+.mapped .map-wait p { padding: .625rem .875rem; border-radius: 3px; background: var(--piece); color: var(--ink); box-shadow: var(--lie); }
 /* The app's ring can hardly be seen on the light map. A light and a dark line together show on land, water and shore. */
 .mapped .controls .button:focus-visible { outline: 2px solid var(--ring-dark); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ring-light), var(--lie); }
 /* Words on the map lie on a piece of paper. */

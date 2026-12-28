@@ -96,10 +96,13 @@ function inLook(layer: LayerSpecification): LayerSpecification | null {
 export function recolor(style: StyleSpecification, font: string): StyleSpecification {
   const { openmaptiles } = style.sources
   if (!openmaptiles) throw new Error('The style has no map data')
-  return {
+  const made: StyleSpecification = {
     ...style,
     layers: style.layers.map(inLook).filter((layer) => layer !== null),
     sources: { openmaptiles },
     'font-faces': { [FONT]: font },
   }
+  // The icons of the style, which the look never shows.
+  delete made.sprite
+  return made
 }

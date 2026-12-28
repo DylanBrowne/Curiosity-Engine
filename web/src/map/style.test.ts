@@ -6,6 +6,7 @@ const source = 'openmaptiles'
 // A small copy of the layers of the style Bright, one for each kind that is treated on its own.
 const bright: StyleSpecification = {
   version: 8,
+  sprite: 'https://tiles.openfreemap.org/sprites/ofm',
   sources: {
     openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
     ne2_shaded: { type: 'raster', tiles: ['https://tiles.openfreemap.org/natural_earth/{z}/{x}/{y}.png'] },
@@ -70,4 +71,8 @@ test('what the look leaves out is gone, also a layer it does not know', () => {
 
 test('only the source of the map stays', () => {
   expect(Object.keys(made.sources)).toEqual(['openmaptiles'])
+})
+
+test('no icons are loaded, since the look has none', () => {
+  expect(made.sprite).toBeUndefined()
 })

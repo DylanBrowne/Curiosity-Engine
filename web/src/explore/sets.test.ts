@@ -32,7 +32,7 @@ test('keeps sets, selection and view until the tab closes', async () => {
 
   expect(after.get('set1')?.selected).toBe('Q1001')
   expect(after.get('set1')?.view).toEqual({ center: { lat: 47.6, lon: -122.3 }, zoom: 12 })
-  expect(after.newest()?.id).toBe('set2')
+  expect(after.lastShown()?.id).toBe('set2')
   expect(after.shown()).toEqual(['Q1', 'Q1001', 'Q2', 'Q1002'])
 })
 
@@ -42,7 +42,7 @@ test('20 sets at most, the oldest go first', async () => {
 
   expect(sets.get('set1')).toBe(null)
   expect(sets.get('set2')).not.toBe(null)
-  expect(sets.newest()?.id).toBe('set21')
+  expect(sets.lastShown()?.id).toBe('set21')
 })
 
 test('a place shown again counts as the newest', async () => {
@@ -65,7 +65,7 @@ test.each([
 
   const sets = await load()
 
-  expect(sets.newest()).toBe(null)
+  expect(sets.lastShown()).toBe(null)
   expect(sets.shown()).toEqual([])
 })
 
@@ -101,7 +101,7 @@ test('clear forgets everything', async () => {
 
   sets.clear()
 
-  expect((await load()).newest()).toBe(null)
+  expect((await load()).lastShown()).toBe(null)
   expect(sets.shown()).toEqual([])
 })
 
@@ -122,5 +122,30 @@ test('a view with a size that is none is thrown away', async () => {
 
   const sets = await load()
 
-  expect(sets.newest()).toBe(null)
+  expect(sets.lastShown()).toBe(null)
+})
+
+test('remembers the set last shown, also after a reload', async () => {
+  const sets = await load()
+  sets.add(set(1))
+  sets.add(set(2))
+  expect(sets.lastShown()?.id).toBe('set2')
+
+  sets.see('set1')
+
+  expect((await load()).lastShown()?.id).toBe('set1')
+})
+
+test('if the set last shown is gone, the newest stands in', async () => {
+  const sets = await load()
+  sets.add(set(1))
+  sets.see('forgotten')
+
+  expect(sets.lastShown()?.id).toBe('set1')
+})
+
+test('what was stored without it is still read', async () => {
+  sessionStorage.setItem(KEY, JSON.stringify({ sets: [set(1), set(2)], shown: [] }))
+
+  expect((await load()).lastShown()?.id).toBe('set2')
 })

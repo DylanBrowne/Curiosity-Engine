@@ -85,7 +85,7 @@ test('emptyIsEmpty', async () => {
   expect(await nextSet({ section })).toBe('empty')
 
   expect(calls).toHaveLength(1)
-  expect(sets.newest()).toBe(null)
+  expect(sets.lastShown()).toBe(null)
   expect(sets.shown()).toEqual([])
 })
 
@@ -98,7 +98,7 @@ test('a canceled request stores nothing, even if its answer came', async () => {
   stop.abort()
 
   await expect(pending).rejects.toThrow()
-  expect(sets.newest()).toBe(null)
+  expect(sets.lastShown()).toBe(null)
 })
 
 test('selectsAGoodFirst', async () => {

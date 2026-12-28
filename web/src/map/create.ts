@@ -18,7 +18,8 @@ const GIVE_UP_AFTER_MS = 10_000
 const MAX_ZOOM = 15.5
 // Far enough out that places from the whole region fit on a phone too.
 const MIN_ZOOM = 5
-// Marks a change of size by the app, which is no move of the map.
+// The app marks its own moves and its changes of size. Every other move is the reader's.
+const APP = { app: true }
 const SIZED = { sized: true }
 
 export type MapHandle = {
@@ -77,6 +78,10 @@ export async function createMap(
     padding: PaddingOptions
     /** Where the map has come to rest, after a move of the app or of the reader. */
     onView?(view: View): void
+    /** The reader has moved the map, also if the app cut that move short. */
+    onMoved?(): void
+    /** The map that was made has to be given up: its data cannot be loaded at all. */
+    onFail?(): void
     signal?: AbortSignal
   },
 ): Promise<MapHandle | null> {
@@ -119,7 +124,14 @@ export async function createMap(
 
   // Without a listener MapLibre writes each error to the console, with the address of a tile, which
   // tells where the reader is looking. One tile less is nothing to report.
-  map.on('error', () => undefined)
+  // Only the data as a whole matters, and only until it was there once.
+  let loaded = false
+  map.on('sourcedata', (event) => {
+    loaded ||= event.sourceDataType === 'metadata'
+  })
+  map.on('error', (event) => {
+    if (!loaded && 'sourceId' in event && !('tile' in event)) options.onFail?.()
+  })
   map.touchZoomRotate.disableRotation()
   map.keyboard.disableRotation()
 
@@ -129,7 +141,8 @@ export async function createMap(
     return { center: { lat, lon: lng }, zoom: map.getZoom(), size: { width, height } }
   }
   // A move that is cut short ends right there, with a moveend of its own. When the app cuts it short,
-  // that view must not be stored: the set shown by now is the one the map is about to go to.
+  // that view must not be stored: the set shown by now is the one the map is about to go to. A move of
+  // the reader that is cut short still counts as theirs.
   let ending = false
   const stop = () => {
     ending = true
@@ -137,8 +150,10 @@ export async function createMap(
     ending = false
   }
   map.on('moveend', (event) => {
-    if (ending || 'sized' in event) return
-    options.onView?.({ ...view(), moved: event.originalEvent !== undefined || 'reader' in event })
+    if ('sized' in event) return
+    const moved = !('app' in event)
+    if (moved) options.onMoved?.()
+    if (!ending) options.onView?.({ ...view(), moved })
   })
 
   // The reader's setting decides, not only the device's.
@@ -163,12 +178,12 @@ export async function createMap(
       stop()
       // The box may have changed its size just now.
       map.resize(SIZED)
-      map.fitBounds(bounds(section), { padding: covered(), maxZoom: MAX_ZOOM, ...motion(500) })
+      map.fitBounds(bounds(section), { padding: covered(), maxZoom: MAX_ZOOM, ...motion(500) }, APP)
     },
     show({ center, zoom }, jump) {
       stop()
       map.resize(SIZED)
-      map.easeTo({ center: [center.lon, center.lat], zoom, ...motion(jump ? 0 : 500) })
+      map.easeTo({ center: [center.lon, center.lat], zoom, ...motion(jump ? 0 : 500) }, APP)
     },
     view,
     stay: stop,
@@ -179,7 +194,7 @@ export async function createMap(
       const northEast = map.unproject([width - right, top])
       return onEarth({ west: southWest.lng, south: southWest.lat, east: northEast.lng, north: northEast.lat })
     },
-    zoom: (by) => void map.easeTo({ zoom: map.getZoom() + by, ...motion(250) }, { reader: true }),
+    zoom: (by) => void map.easeTo({ zoom: map.getZoom() + by, ...motion(250) }),
     pad(next, cooperative) {
       padding = next
       map.resize(SIZED)

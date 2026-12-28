@@ -2,7 +2,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import type { PlaceCard } from '../api/client.ts'
-import { around, contains, DOWNTOWN, type Point, type Section } from '../geo.ts'
+import { around, contains, DOWNTOWN, outward, type Point, type Section } from '../geo.ts'
 import type { PlaceSet, Size, View } from '../explore/sets.ts'
 import { ExternalLink } from '../parts/ExternalLink.tsx'
 import { Plate } from '../parts/Plate.tsx'
@@ -32,9 +32,10 @@ function reveal(map: MapHandle, point: Point) {
   map.fit({ west: point.lon - lon, south: point.lat - lat, east: point.lon + lon, north: point.lat + lat })
 }
 
-/** For a screen of another size: all places again, or, once the reader moved the map, only the chosen one. */
+/** For a screen of another size: what the set was asked for again, or, once the reader moved the map, only the chosen one. */
 function adapt(map: MapHandle, set: PlaceSet, moved: boolean) {
-  if (!moved) return map.fit(boundsOf(set.places))
+  // The part that was asked for. Without one, the whole region was, and the places say how far that is.
+  if (!moved) return map.fit(set.section ?? boundsOf(set.places))
   const chosen = set.places.find((place) => place.qid === set.selected)
   if (chosen) reveal(map, chosen.location)
 }
@@ -45,11 +46,13 @@ export type MapViewProps = {
   onView: (view: View) => void
   handle: Ref<MapHandle | null>
   onMissing: () => void
+  /** The map is there. */
+  onReady: () => void
   /** Where the credit goes, so that it comes after the buttons for the keyboard. */
   creditPlace: HTMLElement | null
 }
 
-export default function MapView({ set, onSelect, onView, handle, onMissing, creditPlace }: MapViewProps) {
+export default function MapView({ set, onSelect, onView, handle, onMissing, onReady, creditPlace }: MapViewProps) {
   const [map, setMap] = useState<MapHandle | null>(null)
   const [lying, setLying] = useState(() => window.matchMedia(PHONE).matches)
   const box = useRef<HTMLDivElement>(null)
@@ -61,10 +64,10 @@ export default function MapView({ set, onSelect, onView, handle, onMissing, cred
   // The screen the view was made for, and whether the reader has moved the map since the set came.
   const sized = useRef<{ size: Size; lying: boolean } | null>(null)
   const moved = useRef(false)
-  const latest = useRef({ set, onView, onMissing })
+  const latest = useRef({ set, onView, onMissing, onReady })
 
   useLayoutEffect(() => {
-    latest.current = { set, onView, onMissing }
+    latest.current = { set, onView, onMissing, onReady }
   })
 
   const keep = (view: View) => latest.current.onView({ ...view, moved: moved.current })
@@ -96,6 +99,10 @@ export default function MapView({ set, onSelect, onView, handle, onMissing, cred
         moved.current ||= view.moved === true
         keep(view)
       },
+      onMoved: () => {
+        moved.current = true
+      },
+      onFail: () => latest.current.onMissing(),
       signal: stop.signal,
     }).then((ready) => {
       if (stop.signal.aborted) return ready?.remove()
@@ -104,6 +111,7 @@ export default function MapView({ set, onSelect, onView, handle, onMissing, cred
       ready.pad(padding.current, window.matchMedia(PHONE).matches)
       created = ready
       setMap(ready)
+      latest.current.onReady()
     })
     return () => {
       stop.abort()
@@ -138,6 +146,8 @@ export default function MapView({ set, onSelect, onView, handle, onMissing, cred
     const first = shown.current === null
     shown.current = set.id
     chosen.current = set.selected
+    // A move that still runs ends here, so that it counts for the set before.
+    map.stay()
     const { size } = map.view()
     sized.current = { size, lying: window.matchMedia(PHONE).matches }
     const kept = set.view
@@ -158,9 +168,11 @@ export default function MapView({ set, onSelect, onView, handle, onMissing, cred
     else if (first) map.fit(set.section ?? boundsOf(set.places))
     else if (!set.section) map.fit(boundsOf(set.places))
     else {
-      // "New places" asked for what is in sight, so the map stays. Kept for going back.
-      map.stay()
-      keep(map.view())
+      // "New places" asked for what was in sight then. The map stays if that still shows every place,
+      // compared as the API got it, rounded outward. Kept for going back.
+      const seen = outward(map.section())
+      if (set.places.every((place) => contains(seen, place.location))) keep(map.view())
+      else map.fit(set.section)
     }
   }, [map, set])
 

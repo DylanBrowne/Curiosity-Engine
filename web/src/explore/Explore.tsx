@@ -9,22 +9,32 @@ import type { MapHandle } from '../map/create.ts'
 import type { MapViewProps } from '../map/MapView.tsx'
 import { ExternalLink } from '../parts/ExternalLink.tsx'
 import { words } from '../words.ts'
+import { MapBoundary } from './MapBoundary.tsx'
 import { nextSet } from './next.ts'
 import { Panel } from './Panel.tsx'
 import { PlaceList } from './PlaceList.tsx'
 import { sets } from './sets.ts'
 import './Explore.css'
 
-// The map is large and comes after the first screen. If its script cannot be loaded, the map is
-// missing, and nothing else is.
-const MapView = lazy<ComponentType<MapViewProps>>(() =>
-  import('../map/MapView.tsx').catch(() => ({
-    default: function NoMapView({ onMissing }: MapViewProps) {
-      useEffect(onMissing, [onMissing])
-      return null
-    },
-  })),
-)
+// How long the script of the map may take.
+const SCRIPT_MS = 30_000
+
+function NoMapView({ onMissing }: MapViewProps) {
+  useEffect(onMissing, [onMissing])
+  return null
+}
+
+// The map is large and comes after the first screen. If its script cannot be loaded, or not in time,
+// the map is missing, and nothing else is.
+const MapView = lazy<ComponentType<MapViewProps>>(() => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, giveUp) => {
+    timer = setTimeout(giveUp, SCRIPT_MS)
+  })
+  return Promise.race([import('../map/MapView.tsx'), late])
+    .catch(() => ({ default: NoMapView }))
+    .finally(() => clearTimeout(timer))
+})
 
 // What became of the last request made from a step in the history.
 // `by` is the button that was clicked, null if the screen asked by itself. `trouble` is what went wrong. It stays, with its button, while the next request is on its way.
@@ -51,19 +61,21 @@ export function Explore() {
   const chosen = useRef(false)
   const map = useRef<MapHandle>(null)
   const [missing, setMissing] = useState(false)
+  const [mapReady, setMapReady] = useState(false)
   const [creditPlace, setCreditPlace] = useState<HTMLDivElement | null>(null)
 
   const id = setIn(location.state)
   const own = id === null ? null : sets.get(id)
-  const set = own ?? sets.newest()
+  const set = own ?? sets.lastShown()
   const place = set ? (set.places.find((one) => one.qid === set.selected) ?? null) : null
   const now = status?.entry === location.key ? status : null
 
   // Stable, as the stand-in for a map that did not load asks for.
   const [noMap] = useState(() => () => {
     setMissing(true)
-    announce(words.map.missing)
+    announce(sets.lastShown() ? words.map.missingWithList : words.map.missing)
   })
+  const [onReady] = useState(() => () => setMapReady(true))
 
   function select(qid: string) {
     if (!set) return
@@ -129,9 +141,9 @@ export function Explore() {
       pending.current = null
       setStatus(null)
     }
-    if (own) return
-    const newest = sets.newest()
-    if (newest) void navigate('/', { state: { set: newest.id }, replace: true, preventScrollReset: true })
+    if (own) return sets.see(own.id)
+    const last = sets.lastShown()
+    if (last) void navigate('/', { state: { set: last.id }, replace: true, preventScrollReset: true })
     else ask(around(DOWNTOWN), null)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Only a step in the history starts something.
   }, [location.key])
@@ -156,20 +168,28 @@ export function Explore() {
 
       <div className="stage">
         {missing ? (
-          <p className="small">{words.map.missing}</p>
+          <p className="small">{set ? words.map.missingWithList : words.map.missing}</p>
         ) : (
-          <Suspense fallback={null}>
-            <MapView
-              set={set}
-              handle={map}
-              onSelect={select}
-              onView={(view) => {
-                if (set) sets.look(set.id, view)
-              }}
-              onMissing={noMap}
-              creditPlace={creditPlace}
-            />
-          </Suspense>
+          <MapBoundary onBroken={noMap}>
+            <Suspense fallback={null}>
+              <MapView
+                set={set}
+                handle={map}
+                onSelect={select}
+                onView={(view) => {
+                  if (set) sets.look(set.id, view)
+                }}
+                onReady={onReady}
+                onMissing={noMap}
+                creditPlace={creditPlace}
+              />
+            </Suspense>
+          </MapBoundary>
+        )}
+        {!missing && !mapReady && (
+          <div className="map-wait">
+            <Wait what={words.map.loading} />
+          </div>
         )}
         <div className="controls">
           {set && (

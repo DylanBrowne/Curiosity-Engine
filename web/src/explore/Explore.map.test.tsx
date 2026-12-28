@@ -12,9 +12,10 @@ import { answer, card, cards, standIn } from '../test-standin.ts'
 import { sets } from './sets.ts'
 
 // jsdom lays out nothing, so the shore is never drawn here. A test says when the screen has another size.
-const shore = vi.hoisted(() => ({ resized: () => undefined as void }))
+const shore = vi.hoisted(() => ({ resized: () => undefined as void, broken: false }))
 vi.mock('../map/Shore.tsx', () => ({
   Shore: ({ children, onReach }: { children: React.ReactNode; onReach: (reach: Reach, width: number) => void }) => {
+    if (shore.broken) throw new Error('broken on purpose')
     shore.resized = () => onReach({ low: 190, widest: 222, foot: 0 }, 900)
     return children
   },
@@ -24,6 +25,7 @@ beforeAll(() => import('../map/MapView.tsx'))
 beforeEach(() => {
   sets.clear()
   vi.mocked(createMap).mockReset()
+  shore.broken = false
 })
 
 const settle = () => act(async () => {})
@@ -134,7 +136,7 @@ test('New places asks for the free part of the map and leaves the map where it i
   expect(marks()[0]!.getAttribute('aria-label')).toBe('1 Place 9')
   expect(handle.fit).not.toHaveBeenCalled()
   expect(handle.show).not.toHaveBeenCalled()
-  expect(sets.newest()!.view).toEqual({ center: { lat: 47.6, lon: -122.35 }, zoom: 11, size: { width: 936, height: 612 }, moved: false })
+  expect(sets.lastShown()!.view).toEqual({ center: { lat: 47.6, lon: -122.35 }, zoom: 11, size: { width: 936, height: 612 }, moved: false })
   // Whatever move still ran is not for the new set.
   expect(handle.stay).toHaveBeenCalled()
   expect(map.maps.filter((one) => one.handle.remove.mock.calls.length === 0)).toHaveLength(1)
@@ -145,7 +147,7 @@ test('the view is kept for the set that is shown, and going back takes it', asyn
   standIn((_, n) => answer(cards(n * 8 + 1, 8)))
   const { router } = await open()
   const live = map.live()
-  const first = sets.newest()!.id
+  const first = sets.lastShown()!.id
   const entry = router.state.location.key
   const moved = { center: { lat: 47.7, lon: -122.2 }, zoom: 13, size: { width: 936, height: 612 }, moved: true }
 
@@ -253,7 +255,7 @@ test('another size, and the reader has not moved the map: the set fits again', a
 
   resize(map.size, 700, 900)
 
-  expect(live.handle.fit.mock.calls).toEqual([[BOUNDS]])
+  expect(live.handle.fit.mock.calls).toEqual([[live.options.section]])
 })
 
 test('a size that hardly differs moves nothing', async () => {
@@ -271,7 +273,7 @@ test('another size after the reader moved: only a covered chosen place comes int
   // The chosen place 1 is in the free part.
   resize(map.size, 700, 900)
   expect(live.handle.fit).not.toHaveBeenCalled()
-  expect(sets.newest()!.view).toMatchObject({ size: { width: 700, height: 900 }, moved: true })
+  expect(sets.lastShown()!.view).toMatchObject({ size: { width: 700, height: 900 }, moved: true })
 
   await press(/^2 Place 2, lesser/)
   live.handle.fit.mockClear()
@@ -291,7 +293,8 @@ test.each([
 
   await open()
 
-  expect(first.map.live().handle.fit.mock.calls).toEqual(fits)
+  const asked = sets.lastShown()!.section
+  expect(first.map.live().handle.fit.mock.calls).toEqual(fits.length ? [[asked]] : [])
 })
 
 test.each([
@@ -316,7 +319,7 @@ test.each([
     expect(live.handle.fit).not.toHaveBeenCalled()
   } else {
     expect(live.handle.show).not.toHaveBeenCalled()
-    expect(live.handle.fit.mock.calls).toEqual([[BOUNDS]])
+    expect(live.handle.fit.mock.calls).toEqual([[live.options.section]])
   }
 })
 
@@ -326,7 +329,7 @@ test('a view that was stored without a size is shown as it is', async () => {
   const { router } = await open()
   const live = map.live()
   const old = { center: { lat: 47.7, lon: -122.2 }, zoom: 13 }
-  sets.look(sets.newest()!.id, old)
+  sets.look(sets.lastShown()!.id, old)
   await press('New places')
   map.size.width = 400
 
@@ -356,4 +359,140 @@ test('leaving before the map is there stops it from being built', async () => {
   const signals = vi.mocked(createMap).mock.calls.map(([, options]) => options.signal!)
   expect(signals.length).toBeGreaterThan(0)
   expect(signals.every((signal) => signal.aborted)).toBe(true)
+})
+
+// Both cards of `cards` lie at 47.6, -122.33.
+const AWAY = { west: -122.2, south: 47.7, east: -122.1, north: 47.8 }
+
+test('a set that comes shows all its places: the map fits what was asked if one is out of sight', async () => {
+  const map = mapStandIn()
+  const calls = standIn((_, n) => (n === 0 ? answer(cards(1, 8)) : undefined))
+  await open()
+  const { handle } = map.live()
+  handle.fit.mockClear()
+  await press('New places')
+  const asked = map.live().handle.section.mock.results.at(-1)!.value
+
+  // The reader moves on while the answer is on its way.
+  map.see(AWAY)
+  calls[1]!.answer(answer(cards(9, 8)))
+  await settle()
+
+  expect(handle.fit.mock.calls).toEqual([[asked]])
+})
+
+test('a set that was asked for before the reader moved on, after a failure', async () => {
+  const map = mapStandIn()
+  standIn((_, n) => (n === 1 ? 503 : answer(cards(n * 8 + 1, 8))))
+  await open()
+  const { handle } = map.live()
+  handle.fit.mockClear()
+  await press('New places')
+  const asked = handle.section.mock.results.at(-1)!.value
+
+  map.see(AWAY)
+  await press('Try again')
+
+  expect(handle.fit.mock.calls).toEqual([[asked]])
+})
+
+test('what the API got by rounding counts as in sight', async () => {
+  // The place lies just outside the part, inside what was asked.
+  const map = mapStandIn({ west: -122.3299, south: 47.55, east: -122.3, north: 47.65 })
+  standIn((_, n) => answer(cards(n * 8 + 1, 8)))
+  await open()
+  const { handle } = map.live()
+  handle.fit.mockClear()
+
+  await press('New places')
+
+  expect(handle.fit).not.toHaveBeenCalled()
+})
+
+test('a move of the reader that ends without a view counts too', async () => {
+  const { map, live } = await openPlaces()
+
+  act(() => live.options.onMoved!())
+  resize(map.size, 700, 900)
+
+  expect(live.handle.fit).not.toHaveBeenCalled()
+})
+
+test('a step without a set shows the set last shown', async () => {
+  mapStandIn()
+  standIn((_, n) => answer(cards(n * 8 + 1, 8)))
+  const { router } = await open()
+  await press('New places')
+  await press('New places')
+  await act(() => router.navigate(-1))
+  await settle()
+  expect(heading()).toBe('Place 9')
+
+  await userEvent.click(screen.getByRole('link', { name: 'Explore' }))
+  await settle()
+
+  expect(heading()).toBe('Place 9')
+})
+
+const loading = () => screen.queryByText('Loading the map', { selector: 'p' })
+
+test('says that the map is loading, after 300 ms and until it is ready', async () => {
+  vi.useFakeTimers()
+  const map = mapStandIn()
+  let ready = () => {}
+  const stand = vi.mocked(createMap).getMockImplementation()!
+  vi.mocked(createMap).mockImplementation((box, options) => {
+    const made = stand(box, options)
+    return new Promise((done) => {
+      ready = () => void made.then(done)
+    })
+  })
+  standIn(() => answer(cards(1, 8)))
+  await open()
+  expect(loading()).toBe(null)
+
+  act(() => vi.advanceTimersByTime(300))
+  expect(loading()).not.toBe(null)
+
+  ready()
+  await settle()
+  expect(loading()).toBe(null)
+  expect(map.maps.length).toBeGreaterThan(0)
+  vi.useRealTimers()
+})
+
+test('with neither API nor map, no list is promised', async () => {
+  mapStandIn()
+  vi.mocked(createMap).mockResolvedValue(null)
+  standIn(() => 503)
+
+  await open()
+
+  expect(screen.getByText('The map is missing.', { selector: 'p' })).not.toBe(null)
+  const said = [...screen.getByRole('status').children].map((one) => one.textContent)
+  expect(said).toContain('The map is missing.')
+  expect(said).toContain('This could not be loaded')
+})
+
+test('map data that fails leaves the layout without a map', async () => {
+  const { live } = await openPlaces()
+
+  act(() => live.options.onFail!())
+
+  expect(screen.getByText('The map is missing. The places are in the list.', { selector: 'p' })).not.toBe(null)
+  expect(marks()).toHaveLength(0)
+})
+
+test('an error inside the map leaves the rest of the screen', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  mapStandIn()
+  shore.broken = true
+  standIn(() => answer(cards(1, 8)))
+
+  await open()
+
+  expect(screen.queryByText('Something went wrong')).toBe(null)
+  expect(heading()).toBe('Place 1')
+  expect(screen.getByText('The map is missing. The places are in the list.', { selector: 'p' })).not.toBe(null)
+  vi.restoreAllMocks()
 })

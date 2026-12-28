@@ -482,3 +482,127 @@ test('noNeedlessScrollbar: nothing scrolls sideways at any width', async ({ page
     expect(await sideways(page), `${width} px`).toBeLessThanOrEqual(0)
   }
 })
+
+const WORLD_EDGE = { dx: -300, dy: -220 }
+
+/** Drags the map far from where it was: no marker of the set before is left in sight. */
+async function wander(page: Page): Promise<void> {
+  for (let i = 0; i < 3; i++) await drag(page, WORLD_EDGE.dx, WORLD_EDGE.dy)
+}
+
+test('aLateAnswerIsInSight: the map is dragged while the answer waits, or after a failure', async ({ page }) => {
+  await standIn(page, { fail: { api: [2] } })
+  await open(page)
+  let release = () => {}
+  const held = new Promise<void>((done) => (release = done))
+  let asked = 0
+  await page.route('**/api/v1/suggestions?*exclude*', async (route) => {
+    if (asked++ === 0) await held
+    await route.fallback()
+  })
+  let before = await names(page)
+
+  await newPlaces(page).click()
+  await wander(page)
+  release()
+  before = await after(page, before)
+  await rest(page)
+  expect(await hidden(page)).toEqual([])
+
+  await newPlaces(page).click()
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await wander(page)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await after(page, before)
+  await rest(page)
+  expect(await hidden(page)).toEqual([])
+})
+
+const storedZoom = (page: Page) =>
+  page.evaluate(() => JSON.parse(sessionStorage.getItem('curiosity.sets.1')!).sets.at(-1).view.zoom as number)
+
+test('aSetOfOnePlaceKeepsTheMap: a change of size does not dive to the street', async ({ page }) => {
+  await standIn(page, { places: grid(3, 3, { step: 0.03 }) })
+  await open(page)
+  await newPlaces(page).click()
+  await expect(list(page)).toHaveCount(1)
+  await rest(page)
+  const before = await storedZoom(page)
+
+  await page.setViewportSize({ width: 1300, height: 900 })
+  await rest(page)
+
+  expect(Math.abs((await storedZoom(page)) - before)).toBeLessThan(0.5)
+  expect(await hidden(page, 1)).toEqual([])
+})
+
+test('exploreKeepsWhatWasShown: "Explore" on an older set leaves it there', async ({ page }) => {
+  await standIn(page)
+  await open(page)
+  const first = await names(page)
+  await newPlaces(page).click()
+  const second = await after(page, first)
+  await newPlaces(page).click()
+  const third = await after(page, second)
+  await page.goBack()
+  expect(await after(page, third)).toEqual(second)
+
+  await page.getByRole('link', { name: 'Explore', exact: true }).click()
+  await rest(page)
+  expect(await names(page)).toEqual(second)
+  await page.goBack()
+  expect(await after(page, second)).toEqual(first)
+  await page.goForward()
+  expect(await after(page, first)).toEqual(second)
+  await page.goForward()
+  expect(await after(page, second)).toEqual(third)
+})
+
+test('theMapSaysThatItLoads: a sign stands in its place until it is there', async ({ page }) => {
+  await standIn(page)
+  let release = () => {}
+  const held = new Promise<void>((done) => (release = done))
+  await page.route('**/assets/MapView-*.js', async (route) => {
+    await held
+    await route.fallback()
+  })
+  await page.goto('/')
+  const sign = page.getByRole('main').getByText('Loading the map', { exact: true })
+
+  await expect(sign).toBeVisible()
+  release()
+
+  await expect(markers(page)).toHaveCount(8)
+  await expect(sign).toHaveCount(0)
+})
+
+test('twoPlacesAtOneSpot: both come, and both can be chosen in the list', async ({ page }) => {
+  await standIn(page, { places: [card(1), card(2)] })
+  await open(page, 2)
+  await names(page, 2)
+
+  for (const place of ['Place 2', 'Place 1']) {
+    await inList(page, place).click()
+    await expect(heading(page)).toHaveText(place)
+  }
+})
+
+test('aVeryLongName: it stays inside its boxes', async ({ page }) => {
+  const long = 'Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogochdonaudampfschifffahrtsgesellschaft Hall'
+  const other = card(2, { location: { lat: 47.62, lon: -122.35 } })
+  await standIn(page, { places: [card(1, { label: long }), other] })
+  await open(page, 2)
+
+  // The label on the map, which a phone does not show.
+  await inList(page, long).click()
+  const tag = onMap(page, long).locator('.tag')
+  expect(await tag.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+
+  await page.setViewportSize({ width: 360, height: 740 })
+  await rest(page)
+  for (const place of ['Place 2', long]) {
+    await inList(page, place).click()
+    await expect(heading(page)).toHaveText(place)
+    expect(await sideways(page)).toBeLessThanOrEqual(0)
+  }
+})

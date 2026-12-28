@@ -54,7 +54,7 @@ test('opensOnDowntownWithOneRequest', async () => {
   expect(sides[3]).toBeCloseTo(47.698, 2)
   expect(heading()).toBe('Place 1')
   expect(listed()).toHaveLength(8)
-  expect(screen.getByRole('status').textContent).toBe('8 new places')
+  expect(said()).toBe('8 new places')
   expect(document.title).toBe('Curiosity Engine')
 })
 
@@ -94,7 +94,7 @@ test('an entry whose set is forgotten counts as one without', async () => {
   await act(() => router.navigate('/', { state: { set: 'gone' } }))
 
   expect(heading()).toBe('Place 1')
-  expect(router.state.location.state).toEqual({ set: sets.newest()!.id })
+  expect(router.state.location.state).toEqual({ set: sets.lastShown()!.id })
 })
 
 test('selectingIsNoStep', async () => {
@@ -111,7 +111,7 @@ test('selectingIsNoStep', async () => {
   expect(screen.getByRole('img').getAttribute('alt')).toBe('Photo of Place 2')
   expect(page()).toContain('Painter 2')
   expect(chosen().textContent).toContain('Place 2')
-  expect(sets.newest()!.selected).toBe('Q2')
+  expect(sets.lastShown()!.selected).toBe('Q2')
 })
 
 test('twoFastClicksGiveOneSet', async () => {
@@ -131,7 +131,7 @@ test('twoFastClicksGiveOneSet', async () => {
   expect(button.getAttribute('aria-busy')).toBe('false')
   // A new set is no change of screen.
   expect(document.activeElement).toBe(button)
-  expect(screen.getByRole('status').textContent).toBe('1 new place. These are the last new ones here')
+  expect(said()).toBe('1 new place. These are the last new ones here')
   expect(page()).toContain('These are the last new ones here')
 })
 
@@ -147,7 +147,7 @@ test('a late answer of a canceled request changes nothing', async () => {
   await settle()
 
   expect(heading()).toBe('Place 1')
-  expect(sets.newest()!.places[0]!.qid).toBe('Q9')
+  expect(sets.shown()).not.toContain('Q17')
   expect(screen.getByRole('button', { name: 'New places' }).getAttribute('aria-busy')).toBe('false')
 
   // The way forward again, to the entry the canceled request was made from.
@@ -185,7 +185,7 @@ test('leaving the screen cancels the request', async () => {
   await settle()
 
   expect(calls[0]!.signal.aborted).toBe(true)
-  expect(sets.newest()).toBe(null)
+  expect(sets.lastShown()).toBe(null)
 })
 
 test('says that they start over', async () => {
@@ -382,7 +382,9 @@ test('loading shows after 300 ms', async () => {
   expect(page()).toContain('Loading places')
 })
 
-const said = () => screen.getByRole('status').textContent
+// The latest announcement. That the map is loading comes on its own here, as this map never gets ready.
+const said = () =>
+  [...screen.getByRole('status').children].map((one) => one.textContent).filter((one) => one !== 'Loading the map').at(-1) ?? ''
 const title = () => screen.getByRole('heading', { level: 1 })
 const named = (name: string) => screen.getByRole('button', { name })
 
@@ -403,13 +405,13 @@ test.each([
     await userEvent.click(button)
     expect(calls).toHaveLength(n + 1)
 
-    const before = screen.getByRole('status').firstElementChild
+    const before = screen.getByRole('status').lastElementChild
     calls[n]!.answer(n <= again ? 500 : answer(cards(1, 8)))
     await settle()
     if (n <= again) {
       // Said again, and the button stays where the reader is.
       expect(said()).toBe('This could not be loaded')
-      expect(screen.getByRole('status').firstElementChild).not.toBe(before)
+      expect(screen.getByRole('status').lastElementChild).not.toBe(before)
       expect(document.activeElement).toBe(button)
       expect(button.getAttribute('aria-busy')).toBe('false')
     }

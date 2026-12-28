@@ -35,7 +35,9 @@ export const words = {
   },
   map: {
     label: 'Map of the places',
-    missing: 'The map is missing. The places are in the list.',
+    loading: 'Loading the map',
+    missing: 'The map is missing.',
+    missingWithList: 'The map is missing. The places are in the list.',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
     mark: (number: number, place: string, lesser: boolean) => `${number} ${place}${lesser ? ', lesser known' : ''}`,

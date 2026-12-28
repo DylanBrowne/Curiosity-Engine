@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { words } from '../words.ts'
-import { latestAnnouncement, subscribe } from './announce.ts'
+import { announcements, subscribe } from './announce.ts'
 import { ScreenChanged } from './screenChanged.ts'
 import './Frame.css'
 
@@ -13,7 +13,7 @@ export function Frame() {
   // Set while rendering, so that the new screen already knows it when its effects run.
   if (!changed && key !== firstKey) setChanged(true)
 
-  const announcement = useSyncExternalStore(subscribe, latestAnnouncement)
+  const said = useSyncExternalStore(subscribe, announcements)
 
   return (
     <ScreenChanged value={changed}>
@@ -30,8 +30,11 @@ export function Frame() {
       <main className="wrap">
         <Outlet />
       </main>
-      <output className="visually-hidden">
-        <span key={announcement.number}>{announcement.text}</span>
+      {/* Only what is new is read, not the ones before it again. */}
+      <output className="visually-hidden" aria-atomic="false">
+        {said.map((announcement) => (
+          <span key={announcement.number}>{announcement.text}</span>
+        ))}
       </output>
       <ScrollRestoration />
     </ScreenChanged>
