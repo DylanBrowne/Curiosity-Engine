@@ -1,0 +1,60 @@
+/* The colors of the picked look: evening on the Sound. Every color of the app is here.
+   Peach is the last sun: the chosen place and the way to go on, nothing else. */
+:root {
+  --page: #0c2536;
+  --ink: #e9eae4;
+  --quiet: #b4c3c9;
+  --line: rgb(185 201 209 / .2);
+  --glow: #efc9b3;
+  --glow-hover: #f7d9c7;
+  --on-glow: #14222b;
+  --chosen: #f3cfba;
+  --piece: #18394c;
+  --piece-hover: #1f455a;
+  --pressed: rgb(2 12 20 / .3);
+  --plate: #1f4a5f;
+  --fold: rgb(2 12 20 / .55);
+  --fold-lit: rgb(185 215 230 / .1);
+  --s0: #13384b;
+  --s1: #1d4f62;
+  --s2: #375a59;
+  --s3: #5b7867;
+  --s4: #929c83;
+  --s6: #d9b8a2;
+  --lie: 0 1px 1.5px rgb(2 10 16 / .55), -1px 4px 9px -2px rgb(2 10 16 / .5);
+  --lie-far: 0 1px 2px rgb(2 10 16 / .5), -3px 10px 22px -4px rgb(2 10 16 / .6);
+  --dent: inset 0 1.5px 3px rgb(2 10 16 / .55), inset 0 -1px 0 rgb(200 225 238 / .07);
+  /* How strongly the paper shows. */
+  --rough: .75;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --page: #e4e6e0;
+    --ink: #14272f;
+    --quiet: #43565e;
+    --line: rgb(20 39 47 / .22);
+    --glow: #1d4a5e;
+    --glow-hover: #26586e;
+    --on-glow: #f6ebe2;
+    --chosen: #14272f;
+    --piece: #f1f1ec;
+    --piece-hover: #fafaf6;
+    --pressed: rgb(20 39 47 / .1);
+    --plate: #1f4a5f;
+    --fold: rgb(20 39 47 / .24);
+    --fold-lit: rgb(255 255 255 / .65);
+    --s0: #c5d2d3;
+    --s1: #93b1b8;
+    --s2: #6d9291;
+    --s3: #7a927c;
+    --s4: #a9ae93;
+    --s6: #dcbda8;
+    --lie: 0 1px 1.5px rgb(20 39 47 / .3), -1px 4px 9px -2px rgb(20 39 47 / .25);
+    --lie-far: 0 1px 2px rgb(20 39 47 / .3), -3px 10px 22px -4px rgb(20 39 47 / .32);
+    --dent: inset 0 1.5px 3px rgb(20 39 47 / .3), inset 0 -1px 0 rgb(255 255 255 / .6);
+    --rough: .65;
+    color-scheme: light;
+  }
+}

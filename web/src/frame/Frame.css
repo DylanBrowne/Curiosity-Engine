@@ -1,0 +1,20 @@
+.site { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; min-height: 5.25rem; }
+.site strong { font-size: 1.375rem; font-weight: 580; letter-spacing: -.005em; }
+.site strong a { text-decoration: none; }
+
+/* Words in a row. Only the screen one is on is pressed into the page. */
+.site-nav { display: flex; gap: .25rem; margin-right: -.125rem; }
+.site-nav a { display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .5rem 1rem .5625rem; border-radius: 3px; font-size: 1.0625rem; font-weight: 480; text-decoration: none; color: var(--quiet); transition: color .12s; }
+.site-nav a:hover { color: var(--ink); }
+.site-nav a[aria-current] { color: var(--ink); background: var(--pressed); box-shadow: var(--dent); }
+
+/* On a phone the menu is at the bottom, under the thumb. */
+@media (max-width: 47.4375em) {
+  /* Keeps what gets the focus, and the end of the page, clear of the menu. */
+  html { scroll-padding-bottom: 4rem; }
+  body { padding-bottom: 3.5rem; }
+  .site { min-height: 3.75rem; }
+  .site strong { font-size: 1.25rem; }
+  .site-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; padding: .3125rem .5rem calc(.3125rem + env(safe-area-inset-bottom)); background: var(--page); box-shadow: 0 -1px 0 var(--line), var(--lie-far); }
+  .site-nav a { flex: 1; min-height: 2.875rem; }
+}
