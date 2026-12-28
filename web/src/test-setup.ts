@@ -13,6 +13,11 @@ beforeEach(() => {
   })
   // jsdom cannot scroll and complains each time the router tries to.
   vi.stubGlobal('scrollTo', () => undefined)
+  // jsdom lays out nothing, so no size ever changes.
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    disconnect() {}
+  })
 })
 
 afterEach(() => {

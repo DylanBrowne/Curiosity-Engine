@@ -1,0 +1,6 @@
+.plate { position: relative; flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.6875rem; font-size: .9375rem; font-weight: 600; line-height: 1; color: var(--plate-ink); font-variant-numeric: lining-nums tabular-nums; }
+.plate::before { content: ""; position: absolute; inset: 0; border-radius: 2px; background: var(--plate); }
+.plate.lesser::before { inset: .125rem 0 .0625rem; rotate: 45deg; scale: .84; }
+.plate span { position: relative; }
+.plate.chosen { color: var(--on-plate-chosen); }
+.plate.chosen::before { background: var(--plate-chosen); }

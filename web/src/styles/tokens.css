@@ -14,6 +14,10 @@
   --piece-hover: #1f455a;
   --pressed: rgb(2 12 20 / .3);
   --plate: #1f4a5f;
+  /* The signs keep these by day and by night, like the map. */
+  --plate-ink: #eef2f1;
+  --plate-chosen: #efc3a9;
+  --on-plate-chosen: #14222b;
   --fold: rgb(2 12 20 / .55);
   --fold-lit: rgb(185 215 230 / .1);
   --s0: #13384b;

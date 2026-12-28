@@ -43,6 +43,15 @@ a:hover { text-decoration-color: currentColor; }
 
 .wrap { --edge: clamp(1.25rem, 4.5vw, 4.5rem); width: calc(100% - 2 * var(--edge)); margin-inline: auto; }
 
+.small { font-size: 1.0625rem; color: var(--quiet); }
+.credit { font-size: .90625rem; line-height: 1.5; color: var(--quiet); }
+
+/* A piece of the same paper that lies on the page. */
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: .5625rem 1.25rem .625rem; border-radius: 3px; font-size: 1.0625rem; font-weight: 520; background: url(../map/assets/paper-calm.webp) 0 0 / 38.75rem, var(--piece); background-blend-mode: hard-light; box-shadow: var(--lie); transition: background-color .12s, box-shadow .12s, translate .12s; }
+.button:hover { background-color: var(--piece-hover); }
+.button:active { translate: 0 1px; box-shadow: var(--dent); }
+.text-button { min-height: 2rem; font-weight: 550; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .26em; }
+
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 html[data-motion='less'], html[data-motion='less']::before, html[data-motion='less']::after,

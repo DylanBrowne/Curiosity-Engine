@@ -3,8 +3,14 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { expect, test } from 'vitest'
+import { beforeEach, expect, test } from 'vitest'
 import { routes } from './routes.tsx'
+import { standIn } from './test-standin.ts'
+
+// Explore asks for places when it opens. Here the answer never comes.
+beforeEach(() => {
+  standIn()
+})
 
 function open(address: string) {
   const router = createMemoryRouter(routes, { initialEntries: [address] })

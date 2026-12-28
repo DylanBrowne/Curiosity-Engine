@@ -1,0 +1,94 @@
+// The sets of places of this tab, so that going back needs no request, and which places were shown,
+// so that they do not come again. Held in memory too: the storage may be full or forbidden.
+import type { PlaceCard } from '../api/client.ts'
+import { contains, type Point, type Section } from '../geo.ts'
+import { read, write } from '../storage.ts'
+
+export type View = { center: Point; zoom: number }
+export type Notice = 'last' | 'startedOver' | null
+export type PlaceSet = {
+  id: string
+  places: PlaceCard[]
+  selected: string
+  section: Section | null
+  view: View | null
+  notice: Notice
+}
+
+const KEY = 'curiosity.sets.1'
+const MOST_SETS = 20
+// The API takes no more IDs to leave out.
+const MOST_SHOWN = 400
+
+// With its position, so that one section can start over without the others.
+type Shown = { qid: string; at: Point }
+type Stored = { sets: PlaceSet[]; shown: Shown[] }
+
+type Check = (value: unknown) => boolean
+
+const text: Check = (value) => typeof value === 'string'
+const number: Check = (value) => typeof value === 'number'
+const orNull = (check: Check): Check => (value) => value === null || check(value)
+const listOf = (check: Check): Check => (value) => Array.isArray(value) && value.every(check)
+const shape = (fields: Record<string, Check>): Check => (value) => {
+  if (typeof value !== 'object' || value === null) return false
+  const found = new Map<string, unknown>(Object.entries(value))
+  return Object.entries(fields).every(([name, check]) => check(found.get(name)))
+}
+
+// Only what the screens read is checked. Anything else in older data does no harm.
+const point = shape({ lat: number, lon: number })
+const source = shape({ name: text, url: text })
+const licensed = shape({ name: text, url: text, license: text, licenseUrl: orNull(text) })
+const card = shape({
+  qid: text,
+  label: text,
+  description: orNull(text),
+  location: point,
+  hook: orNull(shape({ kind: text, text, source: licensed })),
+  image: orNull(shape({ artist: orNull(text), credit: orNull(text), thumbUrl: text, source: licensed })),
+  source,
+})
+const placeSet = shape({
+  id: text,
+  places: listOf(card),
+  selected: text,
+  section: orNull(shape({ west: number, south: number, east: number, north: number })),
+  view: orNull(shape({ center: point, zoom: number })),
+  notice: orNull((value) => value === 'last' || value === 'startedOver'),
+})
+const stored = shape({ sets: listOf(placeSet), shown: listOf(shape({ qid: text, at: point })) })
+const isStored = (value: unknown): value is Stored => stored(value)
+
+let held: Stored | undefined
+
+const all = () => (held ??= read('session', KEY, isStored) ?? { sets: [], shown: [] })
+
+function keep(next: Stored): void {
+  held = next
+  write('session', KEY, next)
+}
+
+const change = (id: string, part: Partial<PlaceSet>) =>
+  keep({ ...all(), sets: all().sets.map((set) => (set.id === id ? { ...set, ...part } : set)) })
+
+export const sets = {
+  get: (id: string) => all().sets.find((set) => set.id === id) ?? null,
+  newest: () => all().sets.at(-1) ?? null,
+  add(set: PlaceSet) {
+    const again = new Set(set.places.map((place) => place.qid))
+    const shown = [
+      ...all().shown.filter((one) => !again.has(one.qid)),
+      ...set.places.map((place) => ({ qid: place.qid, at: { lat: place.location.lat, lon: place.location.lon } })),
+    ]
+    keep({ sets: [...all().sets, set].slice(-MOST_SETS), shown: shown.slice(-MOST_SHOWN) })
+  },
+  select: (id: string, qid: string) => change(id, { selected: qid }),
+  look: (id: string, view: View) => change(id, { view }),
+  /** The IDs of the places that were shown, the newest last. */
+  shown: () => all().shown.map((one) => one.qid),
+  forgetIn(section: Section | null) {
+    keep({ ...all(), shown: section ? all().shown.filter((one) => !contains(section, one.at)) : [] })
+  },
+  clear: () => keep({ sets: [], shown: [] }),
+}

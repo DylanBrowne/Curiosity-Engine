@@ -12,9 +12,46 @@ export const words = {
     kilometers: (count: string) => `${count} km`,
   },
   explore: 'Explore',
-  start: {
-    heading: 'Explore',
-    what: 'A map of places around you, with a reason to go to each.',
+  places: {
+    chosen: 'The chosen place',
+    all: 'The places',
+    new: 'New places',
+    loading: 'Loading places',
+    none: 'We have no places in this part of the map',
+    region: 'Show the whole region',
+    last: 'These are the last new ones here',
+    startedOver: 'You have seen them all here, so they start over',
+    lesser: 'Lesser known: we have no story for this one yet',
+    // Read after the name in the list, where the shape of the sign says it to the eye.
+    lesserAfterName: ', lesser known',
+    // What is read out when a set has come, with the sentence about it if there is one.
+    came: (count: number, notice?: string) => {
+      const places = count === 1 ? '1 new place' : `${count} new places`
+      return notice ? `${places}. ${notice}` : places
+    },
+    photoOf: (place: string) => `Photo of ${place}`,
+    data: 'Names, descriptions and positions from ',
+    wikidata: 'Wikidata',
+  },
+  // The words between the links of a credit. Each keeps its spaces.
+  credit: {
+    written: 'Written by AI from ',
+    from: 'From ',
+    photo: 'Photo: ',
+    unknownAuthor: 'author not named',
+    noLicense: 'no license named',
+    bySa: 'CC BY-SA 4.0',
+    comma: ', ',
+    between: '. ',
+  },
+  fold: {
+    more: 'Read more',
+    less: 'Read less',
+  },
+  trouble: {
+    notLoaded: 'This could not be loaded',
+    broken: 'Something went wrong',
+    retry: 'Try again',
   },
   nothingHere: {
     heading: 'There is nothing here',
