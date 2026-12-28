@@ -23,7 +23,8 @@ class ContentRepository {
     }
 
     /** The item itself. {@code location} is null for a topic. */
-    record Item(String qid, String kind, String label, String description, Location location, Source source) {
+    record Item(String qid, String kind, String label, String description, Location location, Source source,
+            boolean suggested) {
     }
 
     Optional<Item> item(String qid) {
@@ -34,8 +35,9 @@ class ContentRepository {
     Map<String, Item> items(Collection<String> qids) {
         return jdbc.sql("""
                         select qid, kind, label, description, license,
-                               st_y(geog::geometry) as lat, st_x(geog::geometry) as lon
-                        from curated.item
+                               st_y(geog::geometry) as lat, st_x(geog::geometry) as lon,
+                               exists (select from curated.suggestion s where s.qid = i.qid) as suggested
+                        from curated.item i
                         where qid = any(:qids)
                         """)
                 .param("qids", qids.toArray(String[]::new))
@@ -45,7 +47,8 @@ class ContentRepository {
                         rs.getString("label"),
                         rs.getString("description"),
                         location(rs),
-                        Sources.wikidata(rs.getString("qid"), rs.getString("license"))))
+                        Sources.wikidata(rs.getString("qid"), rs.getString("license")),
+                        rs.getBoolean("suggested")))
                 .list()
                 .stream()
                 .collect(Collectors.toMap(Item::qid, Function.identity()));

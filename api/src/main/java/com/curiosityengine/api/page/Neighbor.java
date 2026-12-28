@@ -11,6 +11,8 @@ import org.jspecify.annotations.Nullable;
 record Neighbor(
         @Schema(requiredMode = REQUIRED, description = "The place close by.")
         SmallItem item,
+        @Schema(requiredMode = REQUIRED, description = "Where it is.")
+        Location location,
         @Schema(requiredMode = REQUIRED, description = "The straight-line distance from the place of this page in "
                 + "meters, not the way by road.")
         int distanceMeters,

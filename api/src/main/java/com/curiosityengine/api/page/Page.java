@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * The page of a place or topic, with its fields in the order a page should show them. A part we do not have is null, a
  * list is empty. {@code source} covers all that comes from Wikidata: the names and descriptions, also of the items that
- * the page only names, the position, and the distances to the places nearby.
+ * the page only names, the positions of the item and of the places nearby, and the distances to those.
  */
 public record Page(
         @Schema(requiredMode = REQUIRED, description = "The Wikidata ID of the item, a Q and a number.")
@@ -21,6 +21,9 @@ public record Page(
         String label,
         @Schema(requiredMode = REQUIRED, description = "A short description from Wikidata. Null if it has none.")
         @Nullable String description,
+        @Schema(requiredMode = REQUIRED, description = "Whether we suggest going there. False for a topic, and for a "
+                + "place that we do not suggest, such as a school, a closed place or one that nobody may enter.")
+        boolean suggested,
         @Schema(requiredMode = REQUIRED, description = "The one or two sentences that are the reason to go. Null if "
                 + "we have none.")
         @Nullable Hook hook,
@@ -48,11 +51,14 @@ public record Page(
         @Schema(requiredMode = REQUIRED, description = "Up to 8 places worth going to within 5 km, closest first. "
                 + "They are picked anew at each request. Some of them may be lesser known; then their `hook` is null.")
         List<Neighbor> nearby,
+        @Schema(requiredMode = REQUIRED, description = "The number of all places worth going to within 5 km, also "
+                + "those that `nearby` leaves out. `GET /api/v1/items/{qid}/nearby` answers with others.")
+        int nearbyTotal,
         @Schema(requiredMode = REQUIRED, description = "Up to 5 ways of 2 or 3 links to places worth visiting, best "
                 + "first.")
         List<Trail> trails,
         @Schema(requiredMode = REQUIRED, description = "Covers all that comes from Wikidata: the names and "
-                + "descriptions of this item and of those in `connected`, `nearby` and `trails`, the location, and the "
-                + "distances in `nearby`, which are computed from locations.")
+                + "descriptions of this item and of those in `connected`, `nearby` and `trails`, the location of this "
+                + "item and of those in `nearby`, and the distances in `nearby`, which are computed from locations.")
         Source source) {
 }

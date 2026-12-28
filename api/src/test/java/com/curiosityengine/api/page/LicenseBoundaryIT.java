@@ -94,6 +94,17 @@ class LicenseBoundaryIT extends ApiTestBase {
         assertThat(page.at("/trails/0/steps/1/item/qid").asString()).isEqualTo("Q4");
     }
 
+    /** A neighbor's location is the item's, from Wikidata. The other request for neighbors has no {@code visit}. */
+    @Test
+    void neighborsHoldNoOpenStreetMapData() throws Exception {
+        assertThat(page().at("/nearby/0/location").toString()).isEqualTo("{\"lat\":47.601,\"lon\":-122.3}");
+
+        String other = mvc.perform(get("/api/v1/items/Q1/nearby"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(other).contains("\"Q3\"").doesNotContain(MARKER);
+    }
+
     @Test
     void everyPartNamesItsSource() throws Exception {
         JsonNode page = page();

@@ -23,6 +23,8 @@ class OpenApiIT extends ApiTestBase {
 
     private static final String ITEM = "/api/v1/items/{qid}";
 
+    private static final String NEARBY = "/api/v1/items/{qid}/nearby";
+
     private static final String RANDOM = "/api/v1/suggestions/random";
 
     private static final String SECTION = "/api/v1/suggestions";
@@ -38,6 +40,7 @@ class OpenApiIT extends ApiTestBase {
             Map.entry("Location", "page.Location"),
             Map.entry("Moment", "page.Moment"),
             Map.entry("Neighbor", "page.Neighbor"),
+            Map.entry("NearbyPlaces", "page.NearbyPlaces"),
             Map.entry("SmallItem", "page.SmallItem"),
             Map.entry("Source", "page.Source"),
             Map.entry("Summary", "page.Summary"),
@@ -56,8 +59,8 @@ class OpenApiIT extends ApiTestBase {
     void holdsEveryRequest() throws Exception {
         JsonNode paths = apiDocs().path("paths");
 
-        assertThat(paths.propertyNames()).containsExactlyInAnyOrder(ITEM, RANDOM, SECTION);
-        for (String path : List.of(ITEM, RANDOM, SECTION)) {
+        assertThat(paths.propertyNames()).containsExactlyInAnyOrder(ITEM, NEARBY, RANDOM, SECTION);
+        for (String path : List.of(ITEM, NEARBY, RANDOM, SECTION)) {
             // A part of the map without places is an empty list, so that request has nothing to answer 404 with.
             List<String> errors = path.equals(SECTION) ? List.of("400", "503") : List.of("400", "404", "503");
             assertThat(paths.path(path).propertyNames()).containsExactly("get");
@@ -80,6 +83,7 @@ class OpenApiIT extends ApiTestBase {
             }
         }
         assertThat(parameterNames(paths.path(ITEM))).containsExactly("qid");
+        assertThat(parameterNames(paths.path(NEARBY))).containsExactly("qid", "exclude");
         assertThat(parameterNames(paths.path(RANDOM))).containsExactly("lat", "lon", "minKm", "maxKm");
         assertThat(parameterNames(paths.path(SECTION))).containsExactly("west", "south", "east", "north",
                 "include", "exclude");

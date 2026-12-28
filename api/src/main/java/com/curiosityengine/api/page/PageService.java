@@ -34,11 +34,13 @@ public class PageService {
     public Page page(String qid) {
         ContentRepository.Item item = content.item(qid).orElseThrow(ItemNotFoundException::new);
         EdgeRepository.Connected connected = edges.connected(qid);
+        NearbyPlaces around = nearby.nearby(qid, List.of());
         return new Page(
                 item.qid(),
                 item.kind(),
                 item.label(),
                 item.description(),
+                item.suggested(),
                 content.hook(qid).orElse(null),
                 content.summary(qid).orElse(null),
                 content.image(qid).orElse(null),
@@ -48,9 +50,21 @@ public class PageService {
                 visits.visit(qid).orElse(null),
                 connected.links(),
                 connected.total(),
-                nearby.nearby(qid),
+                around.places(),
+                around.total(),
                 trails.trails(qid),
                 item.source());
+    }
+
+    /**
+     * Other places near an item than those in {@code exclude}.
+     *
+     * @throws ItemNotFoundException if the graph has no item with this ID
+     */
+    @ReadsOneGraph
+    public NearbyPlaces nearby(String qid, List<String> exclude) {
+        content.item(qid).orElseThrow(ItemNotFoundException::new);
+        return nearby.nearby(qid, exclude);
     }
 
     /** The cards of these places, in the order of the IDs. Each must be a place that the graph has. */
