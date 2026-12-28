@@ -86,14 +86,18 @@ describe('addresses', () => {
     ])
   })
 
-  // The ID of a page comes from the address bar.
-  test('an ID cannot change the address', async () => {
-    const fetch = standIn(json({}))
+  // The ID of a page comes from the address bar, and "." or ".." would ask another address.
+  test.each(['', '.', '..', 'Q', 'q1', 'Q1a', ' Q1', 'Q1/nearby?x=1'])(
+    'what is not Q and digits is not found and never asked: "%s"',
+    async (qid) => {
+      const fetch = standIn(json({}))
 
-    await getPage('Q1/nearby?x=1')
+      await expect(getPage(qid)).rejects.toEqual(failsAs('notFound'))
+      await expect(getNearby(qid, [])).rejects.toEqual(failsAs('notFound'))
 
-    expect(fetch.mock.calls[0]?.[0]).toBe('/api/v1/items/Q1%2Fnearby%3Fx%3D1')
-  })
+      expect(fetch).not.toHaveBeenCalled()
+    },
+  )
 })
 
 describe('failures', () => {

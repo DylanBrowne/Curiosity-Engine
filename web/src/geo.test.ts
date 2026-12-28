@@ -43,6 +43,13 @@ describe('outward', () => {
       east: 180,
       north: 90,
     })
+    // Each side on the far side of the world too.
+    expect(outward({ west: 181, south: 95, east: -190, north: -90.0001 })).toEqual({
+      west: 180,
+      south: 90,
+      east: -180,
+      north: -90,
+    })
   })
 })
 

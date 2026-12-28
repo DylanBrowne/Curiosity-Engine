@@ -50,11 +50,18 @@ export function getPlaces(
 }
 
 export function getPage(qid: string, signal?: AbortSignal): Promise<Page> {
-  return get<Page>(`/items/${encodeURIComponent(qid)}`, [], signal)
+  return getItem<Page>(qid, '', [], signal)
 }
 
 export function getNearby(qid: string, exclude: string[], signal?: AbortSignal): Promise<NearbyPlaces> {
-  return get<NearbyPlaces>(`/items/${encodeURIComponent(qid)}/nearby`, excluded(exclude), signal)
+  return getItem<NearbyPlaces>(qid, '/nearby', excluded(exclude), signal)
+}
+
+// The ID comes from the address bar. Anything but Q and digits names no item, and "." or ".." would
+// even ask another address.
+function getItem<T>(qid: string, part: string, query: string[], signal: AbortSignal | undefined): Promise<T> {
+  if (!/^Q\d+$/.test(qid)) return Promise.reject(new ApiError('notFound'))
+  return get<T>(`/items/${qid}${part}`, query, signal)
 }
 
 // The commas stay readable: they separate the IDs.

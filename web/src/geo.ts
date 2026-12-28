@@ -25,14 +25,15 @@ function down(degrees: number): number {
 }
 
 const up = (degrees: number) => -down(-degrees)
+const within = (degrees: number, limit: number) => Math.min(Math.max(degrees, -limit), limit)
 
 /** Sides with 3 decimals (about 100 m), never inside the given ones, so they do not tell where exactly one is. */
 export function outward(s: Section): Section {
   return {
-    west: Math.max(down(s.west), -180),
-    south: Math.max(down(s.south), -90),
-    east: Math.min(up(s.east), 180),
-    north: Math.min(up(s.north), 90),
+    west: within(down(s.west), 180),
+    south: within(down(s.south), 90),
+    east: within(up(s.east), 180),
+    north: within(up(s.north), 90),
   }
 }
 
