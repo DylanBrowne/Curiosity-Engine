@@ -496,3 +496,24 @@ test('an error inside the map leaves the rest of the screen', async () => {
   expect(screen.getByText('The map is missing. The places are in the list.', { selector: 'p' })).not.toBe(null)
   vi.restoreAllMocks()
 })
+
+test('a change of size right after a drag: the move of the reader ends first and counts', async () => {
+  const { map, live } = await openPlaces()
+  // The glide after the drag still runs. Ending it tells that the reader moved the map.
+  live.handle.stay.mockImplementation(() => live.options.onMoved!())
+  live.handle.stay.mockClear()
+
+  resize(map.size, 700, 900)
+
+  expect(live.handle.fit).not.toHaveBeenCalled()
+  expect(sets.lastShown()!.view).toMatchObject({ size: { width: 700, height: 900 }, moved: true })
+})
+
+test('a size that hardly differs ends no move', async () => {
+  const { map, live } = await openPlaces()
+  live.handle.stay.mockClear()
+
+  resize(map.size, 921, 650)
+
+  expect(live.handle.stay).not.toHaveBeenCalled()
+})

@@ -55,8 +55,16 @@ const library = vi.hoisted(() => {
     }
     getCenter = () => this.center
     getZoom = () => this.zoom
-    getContainer = () => ({ clientWidth: 800, clientHeight: 600 })
-    unproject = ([x]: [number, number]) => (x < 400 ? this.corners[0]! : this.corners[1]!)
+    // The box can have another size than the map was last told. The canvas has that one, here with two
+    // pixels for each one of the page.
+    boxHeight = 600
+    asked: [number, number][] = []
+    getContainer = () => ({ clientWidth: 800, clientHeight: this.boxHeight })
+    getCanvas = () => ({ clientWidth: 800, clientHeight: 600, width: 1600, height: 1200 })
+    unproject = ([x, y]: [number, number]) => {
+      this.asked.push([x, y])
+      return x < 400 ? this.corners[0]! : this.corners[1]!
+    }
     remove() {}
   }
   return { maps, FakeMap }
@@ -236,4 +244,14 @@ test.each([
   map.fire('error', error)
 
   expect(onFail).not.toHaveBeenCalled()
+})
+
+test('the free part is measured on the map as it is drawn, not on a box that has just changed', async () => {
+  const { handle, map } = await open()
+  handle.pad({ top: 50, bottom: 100, left: 10, right: 20 }, false)
+  map.boxHeight = 572
+
+  handle.section()
+
+  expect(map.asked).toEqual([[10, 500], [780, 50]])
 })

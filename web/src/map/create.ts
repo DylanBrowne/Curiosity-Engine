@@ -188,8 +188,10 @@ export async function createMap(
     view,
     stay: stop,
     section() {
-      const { clientWidth: width, clientHeight: height } = map.getContainer()
-      const { top, bottom, left, right } = covered()
+      // The canvas has the size the map was last told, which `unproject` counts from. The box can have
+      // another one already: a taller list makes it lower before anyone says so.
+      const { clientWidth: width, clientHeight: height } = map.getCanvas()
+      const { top, bottom, left, right } = free(padding, width, height)
       const southWest = map.unproject([left, height - bottom])
       const northEast = map.unproject([width - right, top])
       return onEarth({ west: southWest.lng, south: southWest.lat, east: northEast.lng, north: northEast.lat })

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import type { PlaceCard } from '../src/api/client.ts'
 import { card, grid, standIn, test } from './standin.ts'
 
 // A marker's name starts with its number. No name in the list does.
@@ -606,3 +607,64 @@ test('aVeryLongName: it stays inside its boxes', async ({ page }) => {
     expect(await sideways(page)).toBeLessThanOrEqual(0)
   }
 })
+
+type Sides = { west: number; south: number; east: number; north: number }
+
+/** 8 places up to the edges of what was asked. In every other answer the names take two lines. */
+function atTheEdges({ west, south, east, north }: Sides, answer: number): PlaceCard[] {
+  const spots = [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]] as const
+  return spots.map(([across, up], i) => {
+    const number = answer * 8 + i + 1
+    const long = answer % 2 ? ' and the Old Society of Friends of the Harbor Lights of the North' : ''
+    return card(number, {
+      label: `Place ${number}${long}`,
+      location: { lat: south + (north - south) * up, lon: west + (east - west) * across },
+    })
+  })
+}
+
+const storedView = (page: Page) =>
+  page.evaluate(() => {
+    const { center, zoom } = JSON.parse(sessionStorage.getItem('curiosity.sets.1')!).sets.at(-1).view
+    return { center, zoom }
+  })
+
+for (const { width, height, dense } of [
+  { width: 1280, height: 720, dense: 1 },
+  { width: 1440, height: 900, dense: 2 },
+]) {
+  test.describe(`${width}x${height}, ${dense} pixels for one`, () => {
+    test.use({ viewport: { width, height }, deviceScaleFactor: dense })
+
+    test('newPlacesNeverMoveTheMap: also when the list changes its height', async ({ page }) => {
+      // Many clicks, and a large map that a machine without a graphics card draws slowly.
+      test.slow()
+      await standIn(page)
+      let answers = 0
+      await page.route('**/api/v1/suggestions?*', (route) => {
+        const query = new URL(route.request().url()).searchParams
+        const side = (name: string) => Number(query.get(name))
+        const sides = { west: side('west'), south: side('south'), east: side('east'), north: side('north') }
+        return route.fulfill({ json: { places: atTheEdges(sides, answers++), remaining: 100, total: 200 } })
+      })
+      await page.goto('/')
+      await expect(markers(page)).toHaveCount(8, { timeout: 30_000 })
+      await rest(page)
+      const before = await storedView(page)
+      const listHeights = new Set<number>()
+      const mapHeights = new Set<number>()
+
+      for (let click = 1; click <= 12; click++) {
+        await newPlaces(page).click()
+        await expect(list(page).first()).toContainText(`Place ${click * 8 + 1}`)
+        await rest(page)
+        listHeights.add((await page.getByRole('region', { name: 'The places', exact: true }).boundingBox())!.height)
+        mapHeights.add((await page.getByRole('region', { name: 'Map of the places' }).boundingBox())!.height)
+        expect(await storedView(page), `after click ${click}`).toEqual(before)
+      }
+
+      expect(listHeights.size, 'the list changed its height').toBeGreaterThan(1)
+      expect(mapHeights.size, 'the map changed its height').toBeGreaterThan(1)
+    })
+  })
+}

@@ -140,13 +140,15 @@ export default function MapView({ set, onSelect, onView, handle, onMissing, onRe
     )
   }, [map, elements, set?.places, set?.selected])
 
-  // The map moves by itself for a new set only if it has to: see each case.
-  useEffect(() => {
+  // The map moves by itself for a new set only if it has to: see each case. A layout effect, so that
+  // it sees the map before anyone hears that the new list made its box lower.
+  useLayoutEffect(() => {
     if (!map || !set || shown.current === set.id) return
     const first = shown.current === null
     shown.current = set.id
     chosen.current = set.selected
-    // A move that still runs ends here, so that it counts for the set before.
+    // A move that still runs ends here, before `moved` is set for the new set: ending a move of the
+    // reader marks the map as moved, which must not carry over to this set. It counts for no set.
     map.stay()
     const { size } = map.view()
     sized.current = { size, lying: window.matchMedia(PHONE).matches }
@@ -196,6 +198,8 @@ export default function MapView({ set, onSelect, onView, handle, onMissing, onRe
           const now = latest.current.set
           if (!was || !now || (sameSize(was.size, size) && was.lying === lying)) return
           sized.current = { size, lying }
+          // A drag just let go may still glide. It ends first, so that it counts.
+          map.stay()
           adapt(map, now, moved.current)
           if (moved.current) keep(map.view())
         }}
