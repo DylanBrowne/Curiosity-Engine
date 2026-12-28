@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -26,13 +27,18 @@ class ContentRepository {
     }
 
     Optional<Item> item(String qid) {
+        return Optional.ofNullable(items(List.of(qid)).get(qid));
+    }
+
+    /** These items, each under its ID, in one query. An ID that the graph does not have has no entry. */
+    Map<String, Item> items(Collection<String> qids) {
         return jdbc.sql("""
                         select qid, kind, label, description, license,
                                st_y(geog::geometry) as lat, st_x(geog::geometry) as lon
                         from curated.item
-                        where qid = :qid
+                        where qid = any(:qids)
                         """)
-                .param("qid", qid)
+                .param("qids", qids.toArray(String[]::new))
                 .query((rs, row) -> new Item(
                         rs.getString("qid"),
                         rs.getString("kind"),
@@ -40,7 +46,9 @@ class ContentRepository {
                         rs.getString("description"),
                         location(rs),
                         Sources.wikidata(rs.getString("qid"), rs.getString("license"))))
-                .optional();
+                .list()
+                .stream()
+                .collect(Collectors.toMap(Item::qid, Function.identity()));
     }
 
     Optional<Hook> hook(String qid) {
@@ -70,22 +78,29 @@ class ContentRepository {
     }
 
     Optional<Image> image(String qid) {
+        return Optional.ofNullable(images(List.of(qid)).get(qid));
+    }
+
+    /** The pictures of these items, each under its item's ID, in one query. An item without one has no entry. */
+    Map<String, Image> images(Collection<String> qids) {
         return jdbc.sql("""
-                        select thumb_url, original_url, artist, credit, attribution_required,
+                        select qid, thumb_url, original_url, artist, credit, attribution_required,
                                description_url, license_name, license_url
                         from curated.item_image
-                        where qid = :qid
+                        where qid = any(:qids)
                         """)
-                .param("qid", qid)
-                .query((rs, row) -> new Image(
+                .param("qids", qids.toArray(String[]::new))
+                .query((rs, row) -> Map.entry(rs.getString("qid"), new Image(
                         rs.getString("thumb_url"),
                         rs.getString("original_url"),
                         rs.getString("artist"),
                         rs.getString("credit"),
                         rs.getBoolean("attribution_required"),
                         Sources.commons(rs.getString("description_url"), rs.getString("license_name"),
-                                rs.getString("license_url"))))
-                .optional();
+                                rs.getString("license_url")))))
+                .list()
+                .stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     /** Up to 3, best first. */

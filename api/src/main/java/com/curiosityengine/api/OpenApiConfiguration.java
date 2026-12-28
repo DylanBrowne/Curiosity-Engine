@@ -20,7 +20,7 @@ import org.springframework.http.ProblemDetail;
 class OpenApiConfiguration {
 
     private static final String TEXT = """
-            Reasons to go outside: the page of a place or topic, and a random place worth a visit.
+            Reasons to go outside: the page of a place or topic, and random places worth a visit.
 
             Distances are straight lines, not ways by road.
 

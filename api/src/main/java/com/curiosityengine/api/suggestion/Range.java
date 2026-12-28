@@ -1,5 +1,8 @@
 package com.curiosityengine.api.suggestion;
 
+import static com.curiosityengine.api.suggestion.Numbers.requireFinite;
+import static com.curiosityengine.api.suggestion.Numbers.requireWithin;
+
 import com.curiosityengine.api.error.InvalidRangeException;
 
 /**
@@ -42,19 +45,6 @@ record Range(Double lat, Double lon, Double minKm, Double maxKm) {
 
     boolean hasEnds() {
         return minKm != null || maxKm != null;
-    }
-
-    private static void requireFinite(String name, Double value) {
-        if (value != null && !Double.isFinite(value)) {
-            throw new InvalidRangeException("The parameter '" + name + "' must be a finite number.");
-        }
-    }
-
-    private static void requireWithin(String name, Double value, int limit) {
-        if (value != null && Math.abs(value) > limit) {
-            throw new InvalidRangeException(
-                    "The parameter '" + name + "' must be between -" + limit + " and " + limit + ".");
-        }
     }
 
     private static void requireNotNegative(String name, Double value) {

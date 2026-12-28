@@ -8,18 +8,22 @@ import com.curiosityengine.api.page.PageService;
 import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.stereotype.Service;
 
-/** Picks a place and puts its page next to it. Both come from the same build of the graph. */
+/** Picks places and puts their pages or cards next to them. Both come from the same build of the graph. */
 @Service
 class SuggestionService {
 
     private final SuggestionRepository suggestions;
 
+    private final SectionRepository sections;
+
     private final PageService pages;
 
     private final DiscoveryProperties discovery;
 
-    SuggestionService(SuggestionRepository suggestions, PageService pages, DiscoveryProperties discovery) {
+    SuggestionService(SuggestionRepository suggestions, SectionRepository sections, PageService pages,
+            DiscoveryProperties discovery) {
         this.suggestions = suggestions;
+        this.sections = sections;
         this.pages = pages;
         this.discovery = discovery;
     }
@@ -36,6 +40,20 @@ class SuggestionService {
         SuggestionRepository.Pick pick = suggestions.random(range, littleKnown).orElseThrow(() -> nothingFor(range));
         Double km = pick.km() == null ? null : Math.round(pick.km() * 10) / 10.0;
         return new Suggestion(km, pages.page(pick.qid()));
+    }
+
+    /**
+     * Places in the section, spread over it. A section without places is an empty list.
+     *
+     * @throws NoSuggestionsException if there is no place to suggest at all
+     */
+    @ReadsOneGraph
+    Places inSection(Section section) {
+        SectionRepository.Picks picks = sections.pick(section);
+        if (!picks.anySuggested()) {
+            throw new NoSuggestionsException();
+        }
+        return new Places(pages.cards(picks.qids()), picks.total(), picks.open() - picks.qids().size());
     }
 
     /** Why nothing was picked. Without ends every place counts, so then there is none. */

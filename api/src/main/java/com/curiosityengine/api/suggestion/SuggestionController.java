@@ -1,5 +1,6 @@
 package com.curiosityengine.api.suggestion;
 
+import com.curiosityengine.api.error.NotFoundAnswer;
 import com.curiosityengine.api.error.ProblemAnswers;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -28,6 +29,7 @@ class SuggestionController {
                     + "may change. The same place can come again.")
     @ApiResponse(responseCode = "200", description = "The place, and how far it is.")
     @ProblemAnswers
+    @NotFoundAnswer
     @GetMapping("/api/v1/suggestions/random")
     ResponseEntity<Suggestion> random(
             @Parameter(description = "Your latitude, -90 to 90. Only together with `lon`.", example = "47.608")
@@ -42,5 +44,30 @@ class SuggestionController {
             @RequestParam(required = false) Double maxKm) {
         Range range = new Range(lat, lon, minKm, maxKm);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(suggestions.random(range));
+    }
+
+    /**
+     * The section is checked before the database is asked. The answer is not to be kept: the next one differs, and the
+     * section says roughly where the reader is.
+     */
+    @Operation(summary = "Places worth suggesting in a part of the map",
+            description = "Up to 8 of the suggested places in a part of the map, or of all without its sides. How they "
+                    + "are picked may change.")
+    @ApiResponse(responseCode = "200", description = "The places, and how many there are.")
+    @ProblemAnswers
+    @GetMapping("/api/v1/suggestions")
+    ResponseEntity<Places> inSection(
+            @Parameter(description = "The western side, a longitude from -180 to 180, less than `east`. Give all four "
+                    + "sides or none.", example = "-122.4")
+            @RequestParam(required = false) Double west,
+            @Parameter(description = "The southern side, a latitude from -90 to 90, less than `north`.",
+                    example = "47.5")
+            @RequestParam(required = false) Double south,
+            @Parameter(description = "The eastern side, a longitude from -180 to 180.", example = "-122.2")
+            @RequestParam(required = false) Double east,
+            @Parameter(description = "The northern side, a latitude from -90 to 90.", example = "47.7")
+            @RequestParam(required = false) Double north) {
+        Section section = new Section(west, south, east, north);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(suggestions.inSection(section));
     }
 }

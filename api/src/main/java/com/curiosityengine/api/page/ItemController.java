@@ -1,5 +1,6 @@
 package com.curiosityengine.api.page;
 
+import com.curiosityengine.api.error.NotFoundAnswer;
 import com.curiosityengine.api.error.ProblemAnswers;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -29,6 +30,7 @@ class ItemController {
             description = "The places in `nearby` are picked anew at each request.")
     @ApiResponse(responseCode = "200", description = "The page.")
     @ProblemAnswers
+    @NotFoundAnswer
     @GetMapping("/api/v1/items/{qid}")
     ResponseEntity<Page> item(@Parameter(description = "The Wikidata ID of the item: a Q and a number.", example = "Q5317")
             @PathVariable String qid) {
