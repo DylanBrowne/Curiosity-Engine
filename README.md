@@ -972,6 +972,9 @@ Live run of the hooks from full articles (2026-12-27, same extract):
 - **`nearby`:** every entry is a suggested place within 5 km. 1,297 of the 1,737 pages have a full list of 8, and 39 have none within 5 km.
 - **Trails:** 955 of the 1,737 places have one (55%).
 - **Visit info:** on 1,341 pages.
+- **Corrected on the same day:** four older hooks also told only the past of a museum, restaurant or hotel. Their full articles gave one new hook.
+  Two places stay without one, and a hotel that was put up for sale is `unknown`. Since then 1,736 places are suggested, 1,358 with a hook and 378
+  without. All pages were requested again, every answer a 200.
 
 Inspect the results as the pipeline's user, so that no query runs with an administrator's rights. Inside the container it
 needs no password either:
@@ -1154,7 +1157,7 @@ refetch, delete that title's latest row in `raw.wikipedia_page`, or in `raw.wiki
   tried again, up to 3 times in all. If the run fails with a server error, start `enrich` again: it goes on where it stopped. If it
   stops at the same title twice, that place blocks the run. Then answer `no` for it in `written-hooks.tsv` until Wikipedia delivers
   the article again.
-- **About one in five suggested places has no main hook** (376 of 1,737), because what was read about them gives no reason to go. These are
+- **About one in five suggested places has no main hook** (378 of 1,736), because what was read about them gives no reason to go. These are
   the lesser-known places: one in five random suggestions, and 2 of 8 places nearby.
 - **A closed venue can still be suggested** if its Wikipedia article has not noticed. The rules know only what the texts say.
 - **A place nobody has read is not suggested,** unless it has a music moment. After an `ingest`, the check `written_hooks` counts the new ones.
