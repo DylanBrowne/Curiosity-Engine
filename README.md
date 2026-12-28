@@ -23,7 +23,7 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
   place, it also stores the full article, for whoever writes the hooks.
 - An `enrich-music` job adds up to three music moments to a place from MusicBrainz, such as a session or
   a release recorded there. `build-graph` links the place to their artists.
-- `build-graph` also decides which places are worth suggesting (`curated.suggestion`) and gives two thirds of them
+- `build-graph` also decides which places are worth suggesting (`curated.suggestion`) and gives about four in five of them
   one or two sentences to show first, their main hook. Most hooks were written by AI from the place's Wikipedia article.
 - An `enrich-books` job adds a few books from Open Library: books about a town or county, and books by the
   people that places link to.
@@ -954,6 +954,25 @@ M4 live run, part F, `pick-stories` removed (2026-12-27, same extract): `build-g
 8th neighbor (`nearby` edge) of a few places, where several places share one spot. On a copy of that database all 8,789 pages
 answered.
 
+Live run of the hooks from full articles (2026-12-27, same extract):
+
+| Run | Result |
+|---|---|
+| `enrich` | 28 min, with migration V38 applied before it. 1,528 full articles stored. |
+| `build-graph` | 8 s. All blocking checks passed, without `--accept-drop`. |
+| All 8,789 pages, four at a time | 29 s, every answer a 200. Half within 12 ms, 95 of 100 within 20 ms. |
+| 5,000 random places | 20.5% of them lesser known. The share is set to 20% since this run. |
+
+- **Suggestions:** 1,737, so 153 more: 1,361 with a hook (1,345 written, 16 about music) and 376 lesser-known ones. Left out: 687 unknown, 19
+  closed for now and 293 that are no destination. All 227 exceptions match an item, and no place is waiting to be read.
+- **The reading:** AI read the full articles of 1,153 places, 617 of them `unknown`. 164 of those are suggested now, 154 with a hook. 283 places
+  that were suggested before got their first hook. No older hook changed.
+- **The checking:** a second reader compared every answer with its article and changed 96. Dylan read 10 random results and found 9 good. The other
+  one sent people to a pub and told only the past of its building. Nine more like it were corrected before the run.
+- **`nearby`:** every entry is a suggested place within 5 km. 1,297 of the 1,737 pages have a full list of 8, and 39 have none within 5 km.
+- **Trails:** 955 of the 1,737 places have one (55%).
+- **Visit info:** on 1,341 pages.
+
 Inspect the results as the pipeline's user, so that no query runs with an administrator's rights. Inside the container it
 needs no password either:
 
@@ -1135,7 +1154,7 @@ refetch, delete that title's latest row in `raw.wikipedia_page`, or in `raw.wiki
   tried again, up to 3 times in all. If the run fails with a server error, start `enrich` again: it goes on where it stopped. If it
   stops at the same title twice, that place blocks the run. Then answer `no` for it in `written-hooks.tsv` until Wikipedia delivers
   the article again.
-- **Two in five suggested places have no main hook** (658 of 1,584), because what was read about them gives no reason to go. They are
+- **About one in five suggested places has no main hook** (376 of 1,737), because what was read about them gives no reason to go. These are
   the lesser-known places: one in five random suggestions, and 2 of 8 places nearby.
 - **A closed venue can still be suggested** if its Wikipedia article has not noticed. The rules know only what the texts say.
 - **A place nobody has read is not suggested,** unless it has a music moment. After an `ingest`, the check `written_hooks` counts the new ones.

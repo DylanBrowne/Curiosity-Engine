@@ -1,6 +1,6 @@
 # ADR 0013: Places whose introduction says too little are read with their full article
 
-- Status: Proposed, 2026-12-27. Dylan chose approach A and approved the design. Accepted once the hooks are live.
+- Status: Accepted, 2026-12-27. Dylan chose approach A, approved the design, read 10 random results and published the hooks.
 - Date: 2026-12-27
 - Changes: [ADR 0011](0011-written-hooks.md) (what a hook may rest on) and [ADR 0012](0012-nearby-and-little-known-places.md)
   (what the readers read)
@@ -68,3 +68,21 @@ number of the hook that is not in the quoted words must still stay in the introd
 - **If fewer places are without a hook, each of them comes up more often,** because their share of the random suggestions is fixed
   (ADR 0012). With the real numbers known, Dylan lowered it from 25% to 20% on 2026-12-27.
 - **Raw text grows by about 5 million characters,** and by each edited article after that.
+
+## Result
+
+Live since 2026-12-27. The full articles of 1,153 places were read: 617 `unknown` ones and 536 that had an answer but no hook.
+
+| | Before | After |
+|---|---|---|
+| Suggested places | 1,584 | 1,737 |
+| with a hook | 926 | 1,361 |
+| without a hook | 658 | 376 |
+| Left out as `unknown` | 846 | 687 |
+
+- **A full article seldom tells whether one can visit.** 164 of the 617 `unknown` places became a `yes`, 154 of them with a hook
+  (25%), and 4 became a `no`. In the sample a hook was possible for 3 of 16.
+- **It often gives a hook where one can.** 283 places that were suggested already got their first one.
+- **372 more places have no text beyond their introduction.** Nothing was read again there.
+- **Dylan found 9 of 10 random results good.** The limit was 8. The bad one told only the past of a building and nothing about the pub in it. Nine
+  more like it were found and corrected, and the rule for the readers now names the case.

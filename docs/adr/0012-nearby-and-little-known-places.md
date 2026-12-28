@@ -109,7 +109,7 @@ So the file has four answers. The first sorting on the same day had only asked w
   places nobody has read yet. It does not name those with a music hook: nothing is missing on their page.
 - **Distances are straight lines.** A place across the water can look close.
 - **1,584 places are suggested,** 926 with a hook and 658 without (live since 2026-12-27). There were 1,698 before this
-  decision and 1,062 after the first sorting.
+  decision and 1,062 after the first sorting. Since [ADR 0013](0013-full-articles.md) there are 1,737, 1,361 with a hook and 376 without.
 - **The list `never` has 224 entries.** It holds what a trail must not lead through. Should it grow much further, a fifth answer in the file
   would be the better place for it.
 - **Fewer pages have a trail** than before this decision: 862 of the 1,584 (54%), against 60%.

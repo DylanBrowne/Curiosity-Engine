@@ -120,4 +120,5 @@ exception is a place that is closed for now: it keeps its hook in the file, and 
 
 ## Result of the trial
 
-Dylan read 20 hooks of random new places on 2026-12-24 and found 19 good. The gate was 16.
+Dylan read 20 hooks of random new places on 2026-12-24 and found 19 good. The gate was 16. Of 10 random results from the full articles
+they found 9 good on 2026-12-27. The gate was 8.
