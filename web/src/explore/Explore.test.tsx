@@ -5,12 +5,17 @@ import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { routes } from '../routes.tsx'
-import { answer, card, cards, standIn } from '../test-standin.ts'
+import { answer, card, cards, page as itemPage, standIn } from '../test-standin.ts'
+import { pages } from '../item/pages.ts'
+import { around } from '../geo.ts'
 import { sets } from './sets.ts'
 
 // Loaded before, so that it does not arrive in the middle of a test.
 beforeAll(() => import('../map/MapView.tsx'))
-beforeEach(() => sets.clear())
+beforeEach(() => {
+  sets.clear()
+  pages.clear()
+})
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -588,4 +593,191 @@ test('a new set that came by a click is only said to have come', async () => {
   await click('New places')
 
   expect(said()).toBe('8 new places')
+})
+
+// "Show on the map" on the page of a place, and the step it leads to.
+const AWAY = { lat: 47.7, lon: -122.2 }
+const WANTED = card(42, { location: AWAY })
+const wantedPage = itemPage(42, { location: AWAY })
+const withWanted = () => [WANTED, ...cards(101, 7)]
+const step = { show: { qid: 'Q42', at: AWAY } }
+const asked = (url: URL) => ({ include: url.searchParams.get('include'), sides: sides(url) })
+const sides = (url: URL) => ['west', 'south', 'east', 'north'].map((side) => Number(url.searchParams.get(side)))
+const aroundWanted = () => {
+  const { west, south, east, north } = around(AWAY)
+  return { include: 'Q42', sides: [west, south, east, north] }
+}
+const places = (calls: ReturnType<typeof standIn>) => calls.filter((call) => call.url.pathname === '/api/v1/suggestions')
+
+/** Explore with a set, then the page of a place, then its "Show on the map". */
+async function showOnTheMap(reply: (n: number) => ReturnType<typeof answer> | number | undefined) {
+  let n = 0
+  const calls = standIn((url) => (url.pathname === '/api/v1/suggestions' ? reply(n++) : wantedPage))
+  const { router, unmount } = await open()
+  await act(() => router.navigate('/items/Q42'))
+  await settle()
+  await userEvent.click(screen.getByRole('link', { name: 'Show on the map' }))
+  await settle()
+  return { calls, router, unmount }
+}
+
+test('showOnTheMap: asks for the place and 10 km around it, chooses it and is one step', async () => {
+  const { calls, router } = await showOnTheMap((n) => answer(n === 0 ? cards(1, 8) : withWanted()))
+
+  expect(places(calls)).toHaveLength(2)
+  expect(asked(places(calls)[1]!.url)).toEqual(aroundWanted())
+  expect(places(calls)[1]!.url.searchParams.get('exclude')).toContain('Q1,')
+  expect(heading()).toBe('Place 42')
+  expect(chosen().textContent).toContain('Place 42')
+  expect(listed()).toHaveLength(8)
+  expect(router.state.location.state).toEqual({ set: sets.lastShown()!.id })
+
+  await act(() => router.navigate(-1))
+  expect(router.state.location.pathname).toBe('/items/Q42')
+  expect(heading()).toBe('Place 42')
+  await act(() => router.navigate(1))
+  expect(router.state.location.pathname).toBe('/')
+  expect(chosen().textContent).toContain('Place 42')
+  // The set of before lies behind the page.
+  await act(() => router.navigate(-2))
+  expect(heading()).toBe('Place 1')
+  expect(calls).toHaveLength(3)
+})
+
+test('showOnTheMap: a place that the answer does not hold leaves the usual one chosen', async () => {
+  await showOnTheMap(() => answer(cards(1, 8)))
+
+  expect(heading()).toBe('Place 1')
+  expect(chosen().textContent).toContain('Place 1')
+})
+
+test('showOnTheMap: while the answer is on its way, the last set is not shown as if it were it', async () => {
+  const { calls } = await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : undefined))
+
+  expect(heading()).toBe('Explore')
+  expect(screen.queryByRole('list')).toBe(null)
+  expect(page()).not.toContain('Reason 1.')
+  expect(screen.queryByRole('button', { name: 'New places' })).toBe(null)
+
+  places(calls)[1]!.answer(answer(withWanted()))
+  await settle()
+  expect(heading()).toBe('Place 42')
+})
+
+test('showOnTheMap: the focus goes to the heading once it has the name, so the place is heard once', async () => {
+  const heard: (string | null)[] = []
+  const listen = (event: FocusEvent) => {
+    if (event.target instanceof HTMLHeadingElement) heard.push(event.target.textContent)
+  }
+  const { calls } = await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : undefined))
+  document.addEventListener('focusin', listen)
+
+  places(calls)[1]!.answer(answer(withWanted()))
+  await settle()
+  document.removeEventListener('focusin', listen)
+
+  expect(document.activeElement).toBe(title())
+  expect(heard).toEqual(['Place 42'])
+  expect(said()).toBe('8 new places')
+})
+
+test('showOnTheMap: the focus stays where the reader put it while the answer was on its way', async () => {
+  const { calls } = await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : undefined))
+  const menu = screen.getByRole('link', { name: 'Explore' })
+  act(() => menu.focus())
+
+  places(calls)[1]!.answer(answer(withWanted()))
+  await settle()
+
+  expect(document.activeElement).toBe(menu)
+})
+
+test('showOnTheMap: if the API is away, "Try again" asks for the same place again, and back leads to the page', async () => {
+  const { calls, router } = await showOnTheMap((n) => [answer(cards(1, 8)), 503, 503, answer(withWanted())][n])
+
+  expect(page()).toContain('This could not be loaded')
+  expect(heading()).toBe('Explore')
+  expect(document.activeElement).toBe(title())
+
+  await click('Try again')
+  await click('Try again')
+
+  expect(places(calls).slice(1).map((call) => asked(call.url))).toEqual([aroundWanted(), aroundWanted(), aroundWanted()])
+  expect(heading()).toBe('Place 42')
+  await act(() => router.navigate(-1))
+  expect(router.state.location.pathname).toBe('/items/Q42')
+})
+
+test('showOnTheMap: after a failure, back still leads to the page', async () => {
+  const { router } = await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : 503))
+
+  await act(() => router.navigate(-1))
+
+  expect(router.state.location.pathname).toBe('/items/Q42')
+  expect(heading()).toBe('Place 42')
+})
+
+test('showOnTheMap: leaving while the answer is on its way gives the request up and adds no set', async () => {
+  const { calls, router } = await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : undefined))
+  const before = sets.lastShown()!.id
+
+  await act(() => router.navigate(-1))
+  await settle()
+
+  expect(places(calls)[1]!.signal.aborted).toBe(true)
+  expect(sets.lastShown()!.id).toBe(before)
+  expect(sets.shown()).not.toContain('Q42')
+})
+
+test('showOnTheMap: a reload before the answer asks again, after it shows the set', async () => {
+  const calls = standIn((_, n) => (n === 0 ? undefined : answer(withWanted())))
+  const at = async () => {
+    const router = createMemoryRouter(routes, { initialEntries: [{ pathname: '/', state: step }] })
+    const view = render(
+      <StrictMode>
+        <RouterProvider router={router} />
+      </StrictMode>,
+    )
+    await settle()
+    return { router, unmount: view.unmount }
+  }
+  const first = await at()
+  // Strict mode asks once.
+  expect(calls).toHaveLength(1)
+  first.unmount()
+  await settle()
+
+  const second = await at()
+  expect(calls).toHaveLength(2)
+  expect(asked(calls[1]!.url)).toEqual(aroundWanted())
+  const kept = second.router.state.location.state
+  second.unmount()
+
+  const router = createMemoryRouter(routes, { initialEntries: [{ pathname: '/', state: kept }] })
+  render(<RouterProvider router={router} />)
+  await settle()
+  expect(heading()).toBe('Place 42')
+  expect(calls).toHaveLength(2)
+})
+
+test.each([
+  ['nothing', { show: null }],
+  ['no ID', { show: { at: AWAY } }],
+  ['an ID that is none', { show: { qid: 'Q1,Q2', at: AWAY } }],
+  ['no position', { show: { qid: 'Q42' } }],
+  ['half a position', { show: { qid: 'Q42', at: { lat: 47.7 } } }],
+  ['a position that is text', { show: { qid: 'Q42', at: { lat: '47.7', lon: -122.2 } } }],
+  ['a position that is not on the earth', { show: { qid: 'Q42', at: { lat: 470, lon: -122.2 } } }],
+  ['the older form', { show: 'Q42' }],
+])('showOnTheMap: a step with %s counts as a step with nothing', async (_, state) => {
+  const calls = standIn(() => answer(cards(1, 8)))
+  const { router } = await open()
+
+  await act(() => router.navigate('/', { state }))
+  await settle()
+
+  expect(heading()).toBe('Place 1')
+  expect(page()).not.toContain('This could not be loaded')
+  expect(calls).toHaveLength(1)
+  expect(router.state.location.state).toEqual({ set: sets.lastShown()!.id })
 })

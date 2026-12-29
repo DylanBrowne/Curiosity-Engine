@@ -174,6 +174,19 @@ test('trailsContinueALink: a trail of one step shows nothing', async () => {
 })
 
 test.each([
+  ['genre', 'in', 'for example'],
+  ['genre', 'out', 'of the genre'],
+  ['architectural_style', 'out', 'in the style'],
+  ['main_subject', 'in', 'the subject of'],
+])('afterACommaBothWays: a third step of %s %s reads on as a sentence', async (relation, direction, said) => {
+  const first = link('recorded_here', 'out', 2)
+
+  await show({ connected: [first], trails: [trail(first, link('part_of', 'out', 3), link(relation, direction, 4))] })
+
+  expect(read()[0]![1]).toEqual([['Item 2', `Part of Item 3, ${said} Item 4`]])
+})
+
+test.each([
   ['genre', 'in', 'Other examples Item 3'],
   ['architectural_style', 'out', 'Also in the style Item 3'],
   ['main_subject', 'in', 'Also the subject of Item 3'],
@@ -185,11 +198,13 @@ test.each([
   expect(read()[0]![1]).toEqual([['Item 2', line]])
 })
 
-test('repeatedEnd: the step is said once and stays credited', async () => {
+test('repeatedEnd: the step is said once, and the one whose line was left out stays credited', async () => {
   const first = link('named_after', 'in', 2)
-  const second = link('part_of', 'out', 3, musicBrainz(3))
+  // The same step twice, from two sources: only the trail that gets no line of its own has MusicBrainz.
+  const leftOut = link('part_of', 'out', 3, musicBrainz(3))
+  const longer = trail(first, link('part_of', 'out', 3), link('part_of', 'in', 4))
 
-  await show({ connected: [first], trails: [trail(first, second), trail(first, second, link('part_of', 'in', 4))] })
+  await show({ connected: [first], trails: [trail(first, leftOut), longer] })
 
   expect(read()).toEqual([['Gave its name to', [['Item 2', 'Part of Item 3, includes Item 4']]]])
   expect(credits()).toEqual(['From MusicBrainz: Item 3'])

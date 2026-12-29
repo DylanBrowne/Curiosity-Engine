@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { Trail } from '../api/client.ts'
 import { link, trail } from '../test-standin.ts'
 import { words } from '../words.ts'
-import { alsoWord, connections, relationWord } from './relations.ts'
+import { alsoWord, connections, laterWord, relationWord } from './relations.ts'
 
 test.each([
   ['recorded_here', 'Recorded here', 'Recorded at'],
@@ -57,6 +57,37 @@ test.each([
   ['architect', 'sideways'],
 ])('alsoBothWays: %s %s is unknown', (relation, direction) => {
   expect(alsoWord(relation, direction)).toBe('Connected with')
+})
+
+// A further step after a comma: in lower case, and four of them in other words to make a sentence.
+const later = [
+  ['recorded_here', 'recorded here', 'recorded at'],
+  ['architect', 'designed by', 'designed'],
+  ['creator', 'made by', 'made'],
+  ['named_after', 'named after', 'gave its name to'],
+  ['commemorates', 'remembers', 'remembered by'],
+  ['main_subject', 'about', 'the subject of'],
+  ['genre', 'of the genre', 'for example'],
+  ['architectural_style', 'in the style', 'built in this style'],
+  ['part_of', 'part of', 'includes'],
+  ['nearby', 'close to', 'close to'],
+] as const
+
+test.each(later)('afterACommaBothWays: %s', (relation, out, into) => {
+  expect(laterWord(relation, 'out')).toBe(out)
+  expect(laterWord(relation, 'in')).toBe(into)
+})
+
+test('afterACommaBothWays: every relation that has a word is in this list', () => {
+  expect(later.map(([relation]) => relation).sort()).toEqual(Object.keys(words.relations).sort())
+})
+
+test.each([
+  ['painted_by', 'out'],
+  ['toString', 'in'],
+  ['architect', 'sideways'],
+])('afterACommaBothWays: %s %s is unknown', (relation, direction) => {
+  expect(laterWord(relation, direction)).toBe('connected with')
 })
 
 /** The lines below the only link of a page, each as the numbers of its steps after the first. */

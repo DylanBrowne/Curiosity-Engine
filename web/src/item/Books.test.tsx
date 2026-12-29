@@ -46,6 +46,37 @@ test('books: Open Library is credited, with a link', async () => {
   expect(within(credit).getByRole('link', { name: 'Open Library' }).getAttribute('href')).toBe('https://openlibrary.org')
 })
 
+/** A source of another name and address, as the API could name one later. */
+const other = (number: number) => ({ name: 'Another Library', url: `https://library.test/works/${number}`, license: 'CC0-1.0', licenseUrl: null })
+
+const credit = () => books()!.querySelector<HTMLElement>('.credit')!
+const credited = () => within(credit()).queryAllByRole('link').map((one) => [one.textContent, one.getAttribute('href')])
+
+test('books: the credit takes its name and address from the source of the books', async () => {
+  await show([book(1, { source: other(1) })])
+
+  expect(credit().textContent).toBe('From Another Library')
+  expect(credited()).toEqual([['Another Library', 'https://library.test']])
+})
+
+test('books: each source is named once', async () => {
+  await show([book(1), book(2, { source: other(2) }), book(3), book(4, { source: other(4) })])
+
+  expect(credit().textContent).toBe('From Open Library, Another Library')
+  expect(credited()).toEqual([
+    ['Open Library', 'https://openlibrary.org'],
+    ['Another Library', 'https://library.test'],
+  ])
+  expect(mixed(books()!)).toEqual([])
+})
+
+test.each(['javascript:alert(1)', 'http://['])('books: a source at %s is named without a link', async (url) => {
+  await show([book(1, { source: { ...other(1), url } })])
+
+  expect(credit().textContent).toBe('From Another Library')
+  expect(credited()).toEqual([])
+})
+
 test('books: no part without books', async () => {
   await show([])
 

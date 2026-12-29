@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import { around } from '../geo.ts'
 import { createMap } from '../map/create.ts'
 import { routes } from '../routes.tsx'
 import { mapStandIn } from '../test-standin-map.ts'
@@ -544,4 +545,21 @@ test('Open while the app glides keeps the view that was stored', async () => {
 
   expect(live.handle.remove).toHaveBeenCalled()
   expect(sets.get(id)!.view).toEqual(before)
+})
+
+test('a map that opens to show a place starts around it and does not travel there from downtown', async () => {
+  const map = mapStandIn()
+  const at = { lat: 47.7, lon: -122.2 }
+  const calls = standIn()
+  const router = createMemoryRouter(routes, { initialEntries: [{ pathname: '/', state: { show: { qid: 'Q1', at } } }] })
+  render(<RouterProvider router={router} />)
+  await settle()
+  await settle()
+
+  expect(map.live().options.section).toEqual(around(at))
+
+  calls[0]!.answer(answer([card(1, { location: at })]))
+  await settle()
+  // The same part again, with which the map has nowhere to go.
+  expect(map.live().handle.fit.mock.calls).toEqual([[around(at)]])
 })

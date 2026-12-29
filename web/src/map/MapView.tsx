@@ -1,7 +1,7 @@
 // The map of a set: its markers, buttons and credit. It decides when the map moves by itself.
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
-import { around, contains, DOWNTOWN, outward, type Point } from '../geo.ts'
+import { contains, outward, type Point, type Section } from '../geo.ts'
 import type { PlaceSet, Size, View } from '../explore/sets.ts'
 import { Plate } from '../parts/Plate.tsx'
 import { words } from '../words.ts'
@@ -38,6 +38,8 @@ function adapt(map: MapHandle, set: PlaceSet, moved: boolean) {
 
 export type MapViewProps = {
   set: PlaceSet | null
+  /** Where the map opens if there is no set yet. */
+  opening: Section
   onSelect: (qid: string) => void
   onView: (view: View) => void
   handle: Ref<MapHandle | null>
@@ -48,7 +50,7 @@ export type MapViewProps = {
   creditPlace: HTMLElement | null
 }
 
-export default function MapView({ set, onSelect, onView, handle, onMissing, onReady, creditPlace }: MapViewProps) {
+export default function MapView({ set, opening, onSelect, onView, handle, onMissing, onReady, creditPlace }: MapViewProps) {
   const [map, setMap] = useState<MapHandle | null>(null)
   const [lying, setLying] = useState(() => window.matchMedia(PHONE).matches)
   const box = useRef<HTMLDivElement>(null)
@@ -60,10 +62,10 @@ export default function MapView({ set, onSelect, onView, handle, onMissing, onRe
   // The screen the view was made for, and whether the reader has moved the map since the set came.
   const sized = useRef<{ size: Size; lying: boolean } | null>(null)
   const moved = useRef(false)
-  const latest = useRef({ set, onView, onMissing, onReady })
+  const latest = useRef({ set, opening, onView, onMissing, onReady })
 
   useLayoutEffect(() => {
-    latest.current = { set, onView, onMissing, onReady }
+    latest.current = { set, opening, onView, onMissing, onReady }
   })
 
   const keep = (view: View) => latest.current.onView({ ...view, moved: moved.current })
@@ -86,7 +88,7 @@ export default function MapView({ set, onSelect, onView, handle, onMissing, onRe
     made.current = first?.id ?? null
     shown.current = null
     void createMap(own, {
-      section: first ? (first.section ?? boundsOf(first.places.map((place) => place.location))) : around(DOWNTOWN),
+      section: first ? (first.section ?? boundsOf(first.places.map((place) => place.location))) : latest.current.opening,
       view: first?.view ?? null,
       label: words.map.label,
       cooperative: window.matchMedia(PHONE).matches,

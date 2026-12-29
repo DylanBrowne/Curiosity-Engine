@@ -5,7 +5,7 @@ import { words } from '../words.ts'
 type Ways = { out: string; in: string }
 
 // Both come from outside, so only a table's own entries count.
-const entry = (table: Record<string, Ways>, relation: string, direction: string) =>
+const entry = (table: Record<string, Partial<Ways>>, relation: string, direction: string) =>
   Object.hasOwn(table, relation) && (direction === 'out' || direction === 'in') ? table[relation]?.[direction] : undefined
 
 /** A relation the app does not know says "Connected with", so that a new one in the API breaks nothing. */
@@ -15,6 +15,10 @@ export const relationWord = (relation: string, direction: string): string =>
 /** What a step says that leads the same way back. */
 export const alsoWord = (relation: string, direction: string): string =>
   entry(words.trail.also, relation, direction) ?? relationWord(relation, direction)
+
+/** What a further step says, after a comma. */
+export const laterWord = (relation: string, direction: string): string =>
+  entry(words.trail.later, relation, direction) ?? relationWord(relation, direction).toLowerCase()
 
 const wordOf = (link: Link) => relationWord(link.relation, link.direction)
 

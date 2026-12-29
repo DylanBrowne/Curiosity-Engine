@@ -14,6 +14,7 @@ import { words } from '../words.ts'
 import { nextSet } from './next.ts'
 import { Panel } from './Panel.tsx'
 import { PlaceList } from './PlaceList.tsx'
+import { placeToShow } from './show.ts'
 import { sets } from './sets.ts'
 import './Explore.css'
 
@@ -22,7 +23,7 @@ const MapView = lazyMap<MapViewProps>(() => import('../map/MapView.tsx'))
 // What became of the last request made from a step in the history.
 // `by` is the button that was clicked, null if the screen asked by itself. `trouble` is what went wrong. It stays, with its button, while the next request is on its way.
 type Button = 'new' | 'retry' | 'region'
-type Status = { entry: string; section: Section | null; asking: boolean; by: Button | null; trouble: 'failed' | 'empty' | null }
+type Status = { entry: string; section: Section | null; include: string | undefined; asking: boolean; by: Button | null; trouble: 'failed' | 'empty' | null }
 
 /** The ID of the set that a step in the history shows, which a reload keeps. */
 function setIn(state: unknown): string | null {
@@ -33,7 +34,6 @@ function setIn(state: unknown): string | null {
 export function Explore() {
   const location = useLocation()
   const navigate = useNavigate()
-  const heading = useHeading(words.name)
   const [, redraw] = useReducer((count: number) => count + 1, 0)
   const [status, setStatus] = useState<Status | null>(null)
   const pending = useRef<{ entry: string; stop: AbortController } | null>(null)
@@ -54,9 +54,13 @@ export function Explore() {
 
   const id = setIn(location.state)
   const own = id === null ? null : sets.get(id)
-  const set = own ?? sets.lastShown()
+  // A step that asks to show a place has no set yet, and another one must not pose as its answer.
+  const toShow = placeToShow(location.state)
+  const set = own ?? (toShow ? null : sets.lastShown())
   const place = set ? (set.places.find((one) => one.qid === set.selected) ?? null) : null
   const now = status?.entry === location.key ? status : null
+  // Until then the heading has not got the place's name, which a screen reader should hear only once.
+  const heading = useHeading(words.name, !toShow || now?.trouble != null)
 
   // Stable, as the stand-in for a map that did not load asks for.
   const [noMap] = useState(() => () => {
@@ -72,11 +76,11 @@ export function Explore() {
     redraw()
   }
 
-  function ask(section: Section | null, by: Button | null) {
+  function ask(section: Section | null, by: Button | null, include?: string) {
     if (pending.current) return
     const mine = { entry: location.key, stop: new AbortController() }
     pending.current = mine
-    const request = { entry: mine.entry, section }
+    const request = { entry: mine.entry, section, include }
     setStatus({ ...request, asking: true, by, trouble: now?.trouble ?? null })
 
     const answered = () => {
@@ -87,7 +91,7 @@ export function Explore() {
       setStatus({ ...request, asking: false, by: null, trouble })
       announce(trouble === 'failed' ? words.trouble.notLoaded : words.places.none)
     }
-    nextSet({ section }, mine.stop.signal).then(
+    nextSet({ section, include }, mine.stop.signal).then(
       (next) => {
         if (pending.current !== mine) return
         answered()
@@ -144,6 +148,7 @@ export function Explore() {
       setStatus(null)
     }
     if (own) return sets.see(own.id)
+    if (toShow) return ask(around(toShow.at), null, toShow.qid)
     const last = sets.lastShown()
     if (last) void navigate('/', { state: { set: last.id }, replace: true, preventScrollReset: true })
     else ask(around(DOWNTOWN), null)
@@ -181,6 +186,7 @@ export function Explore() {
             <Suspense fallback={null}>
               <MapView
                 set={set}
+                opening={around(toShow?.at ?? DOWNTOWN)}
                 handle={map}
                 onSelect={select}
                 onView={(view) => {
@@ -211,7 +217,7 @@ export function Explore() {
             </button>
           )}
           {now?.asking && <Wait what={words.places.loading} />}
-          {now?.trouble === 'failed' && <Trouble busy={now.by === 'retry'} onRetry={() => ask(now.section, 'retry')} />}
+          {now?.trouble === 'failed' && <Trouble busy={now.by === 'retry'} onRetry={() => ask(now.section, 'retry', now.include)} />}
           {now?.trouble === 'empty' && (
             <div className="trouble">
               <p>{words.places.none}</p>

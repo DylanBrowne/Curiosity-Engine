@@ -67,6 +67,18 @@ test('an artist with a page is a link, which leads there', async () => {
   expect(calls[1]!.url.pathname).toBe('/api/v1/items/Q101')
 })
 
+test.each([
+  ['starts', 'Band 1 recorded here in 1992.'],
+  ['ends', 'The first to record here was Band 1'],
+])('a sentence that %s with the artist leaves no empty element beside the link', async (_, text) => {
+  await show([moment(1, { text, title: null })])
+
+  expect(rows()).toEqual([text])
+  const parts = [...within(music()!).getByRole('listitem').children]
+  expect(parts.map((part) => part.textContent)).not.toContain('')
+  expect(mixed(music()!)).toEqual([])
+})
+
 test('an artist without a page is no link', async () => {
   await show([moment(1, { artistQid: null })])
 

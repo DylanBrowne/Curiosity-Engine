@@ -34,6 +34,13 @@ const also = {
   part_of: { out: 'Also part of', in: 'Also includes' },
 } satisfies Record<Exclude<keyof typeof relations, 'nearby'>, { out: string; in: string }>
 
+// Further steps of a trail follow a comma, in lower case. These four would not make a sentence that way.
+const later: Partial<Record<keyof typeof relations, { out?: string; in?: string }>> = {
+  genre: { out: 'of the genre', in: 'for example' },
+  architectural_style: { out: 'in the style' },
+  main_subject: { in: 'the subject of' },
+}
+
 export const words = {
   name,
   title: (screen: string) => `${screen}, ${name}`,
@@ -77,6 +84,7 @@ export const words = {
     back: 'Map',
     loading: 'Loading the page',
     unknown: 'We have no page for this',
+    showOnMap: 'Show on the map',
     notSuggested: "We don't suggest a visit here. It may be private or closed, or we know too little about it.",
     // Before the link to Wikidata. It names what the page shows.
     data: (positions: boolean, distances: boolean, connections: boolean) => {
@@ -111,8 +119,9 @@ export const words = {
   // A trail, told from the link it starts with: "Also designed", then each further step after a comma.
   trail: {
     also,
+    later,
     start: (word: string) => `${word} `,
-    next: (word: string) => `, ${word.toLowerCase()} `,
+    next: (word: string) => `, ${word} `,
   },
   directions: {
     open: 'Directions',
@@ -151,7 +160,6 @@ export const words = {
     writtenList: 'Written by AI from Wikipedia: ',
     musicBrainz: 'From MusicBrainz: ',
     listFrom: (source: string) => `From ${source}: `,
-    openLibrary: 'Open Library',
     osm: '\u00a9 OpenStreetMap contributors',
     photo: 'Photo: ',
     unknownAuthor: 'author not named',

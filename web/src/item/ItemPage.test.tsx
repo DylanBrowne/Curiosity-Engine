@@ -160,6 +160,9 @@ test('threeKindsOfPlace: with a hook', async () => {
   expect(text()).not.toContain(LESSER)
   expect(text()).not.toContain(NOT_SUGGESTED)
   expect(screen.getByRole('button', { name: 'Directions' })).not.toBe(null)
+  // Next to it, a real link, so that it can be opened and read like any other.
+  expect(link('Show on the map')!.getAttribute('href')).toBe('/')
+  expect(link('Show on the map')!.parentElement).toBe(screen.getByRole('button', { name: 'Directions' }).parentElement)
   expect(photo()!.getAttribute('alt')).toBe('Photo of Place 1')
   expect(document.querySelector('.credit')!.textContent).toBe(
     'Written by AI from Wikipedia, CC BY-SA 4.0. Photo: Painter 1, CC BY 4.0, Wikimedia Commons',

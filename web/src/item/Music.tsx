@@ -49,11 +49,13 @@ function Sentence({ moment: { text, title, artistName, artistQid } }: { moment: 
       </>
     )
   }
+  const before = text.slice(0, at)
+  const after = text.slice(at + artistName.length)
   return (
     <>
-      <span>{text.slice(0, at)}</span>
+      {before && <span>{before}</span>}
       {link}
-      <span>{text.slice(at + artistName.length)}</span>
+      {after && <span>{after}</span>}
     </>
   )
 }

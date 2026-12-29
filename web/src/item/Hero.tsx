@@ -1,9 +1,11 @@
 import type { Ref } from 'react'
+import { Link } from 'react-router'
 import type { Page } from '../api/client.ts'
 import { Credits } from '../parts/Credits.tsx'
 import { Picture } from '../parts/Picture.tsx'
 import { sentence } from '../parts/sentence.ts'
 import { useShownImage } from '../parts/useShownImage.ts'
+import { showState } from '../explore/show.ts'
 import { words } from '../words.ts'
 import { Directions } from './Directions.tsx'
 import { shownHook } from './shownHook.ts'
@@ -30,6 +32,9 @@ export function Hero({ page, heading }: { page: Page; heading: Ref<HTMLHeadingEl
         {page.suggested && page.location && (
           <div className="actions">
             <Directions point={page.location} />
+            <Link className="button" to="/" state={showState(page.qid, page.location)}>
+              {words.item.showOnMap}
+            </Link>
           </div>
         )}
         <Credits hook={hook} image={image} />

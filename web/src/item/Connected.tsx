@@ -4,7 +4,7 @@ import type { Link as Step, Page } from '../api/client.ts'
 import { AndList } from '../parts/AndList.tsx'
 import { ExternalLink } from '../parts/ExternalLink.tsx'
 import { words } from '../words.ts'
-import { alsoWord, otherSources, relationWord, type Line, type Term } from './relations.ts'
+import { alsoWord, laterWord, otherSources, relationWord, type Line, type Term } from './relations.ts'
 import { Section } from './Section.tsx'
 import './Connected.css'
 
@@ -43,11 +43,11 @@ function Beyond({ line: { also, way, ends } }: { line: Line }) {
   return (
     <p>
       {[...way, end].map((step, index) => {
-        const word = index === 0 && also ? alsoWord : relationWord
-        const said = word(step.relation, step.direction)
+        const { relation, direction } = step
+        const word = also ? alsoWord : relationWord
         return (
           <Fragment key={index}>
-            <span>{index === 0 ? words.trail.start(said) : words.trail.next(said)}</span>
+            <span>{index === 0 ? words.trail.start(word(relation, direction)) : words.trail.next(laterWord(relation, direction))}</span>
             {index < way.length ? (
               <ToItem step={step} />
             ) : (

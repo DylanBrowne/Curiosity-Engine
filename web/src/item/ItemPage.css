@@ -12,6 +12,7 @@
 .hero .what { margin-top: 1rem; font-size: 1.1875rem; color: var(--quiet); }
 .hero .hook { max-width: min(32ch, 100%); margin-top: 2rem; font-size: 1.8125rem; line-height: 1.38; text-wrap: pretty; }
 .hero .actions { display: flex; flex-wrap: wrap; gap: .875rem; margin-top: 2.25rem; }
+.hero .actions a { text-decoration: none; }
 .hero .credit { margin-top: auto; padding-top: 2rem; }
 .well { position: relative; overflow: hidden; background: var(--s0); box-shadow: var(--lie-far); margin-right: calc(-1 * var(--edge)); }
 .hero .well { height: 32.5rem; }
