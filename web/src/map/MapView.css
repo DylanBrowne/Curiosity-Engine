@@ -1,39 +1,6 @@
-/* The colors of what lies on the map come from style.ts. */
-.map-ground, .map-ground .map { position: absolute; inset: 0; }
-.map-ground { background: var(--map-water); }
-/* Clip, so that the focus on a marker out of sight cannot scroll the map's box. */
-.map-ground .maplibregl-map { overflow: clip; font: inherit; }
-/* Inside the box, or the edge of the paper would cut it off. */
-.map-ground .maplibregl-canvas:focus-visible { outline: 3px solid var(--map-focus); outline-offset: -3px; }
-
-/* A marker is a button with the sign of the list. */
-.mark { display: grid; place-items: center; width: 2.25rem; height: 2.5rem; }
-.mark .plate { width: 1.5625rem; height: 1.8125rem; transition: scale .14s ease-out; }
-.mark .plate.lesser { width: 1.8125rem; }
-.mark .plate::before { background: var(--mark); box-shadow: 0 0 0 2px var(--mark-edge), -1px 3px 5px 2px var(--mark-shadow); }
-.mark:hover .plate { scale: 1.1; }
-.mark[aria-pressed='true'] .plate { scale: 1.3; }
-.mark[aria-pressed='true'] .plate::before { background: var(--mark-chosen); box-shadow: 0 0 0 2px var(--map-ink), -1px 4px 7px 2px var(--mark-shadow-chosen); }
-.mark:focus-visible { outline: 3px solid var(--map-focus); outline-offset: 2px; }
-.tag { position: absolute; left: 50%; bottom: calc(100% + .5rem); translate: -50% 0; width: max-content; max-width: 14.375rem; overflow-wrap: anywhere; padding: .3125rem .6875rem .375rem; border-radius: 2px; background: var(--piece); color: var(--ink); font-size: .875rem; font-weight: 520; line-height: 1.3; text-align: center; box-shadow: var(--lie); opacity: 0; pointer-events: none; transition: opacity .12s; }
-.mark:hover .tag, .mark:focus-visible .tag, .mark[aria-pressed='true'] .tag { opacity: 1; }
-.maplibregl-marker:hover { z-index: 5 !important; }
-
-.zoom { position: absolute; right: 1.25rem; top: 1.25rem; z-index: 5; display: flex; flex-direction: column; border-radius: 3px; overflow: hidden; background: url(./assets/paper-calm.webp) 0 0 / 38.75rem, var(--piece); background-blend-mode: hard-light; box-shadow: var(--lie); }
-.zoom button { display: grid; place-items: center; width: 2.625rem; height: 2.625rem; }
-.zoom button + button { border-top: 1px solid var(--line); }
-.zoom button:hover { background: var(--line); }
-.zoom button:focus-visible { outline-offset: -3px; }
-.zoom svg { width: 1rem; }
-
-/* Always there, in the corner. */
-.map-credit { position: absolute; right: 0; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: .25em; max-width: 100%; padding: 0 .75rem .0625rem .625rem; font-size: .75rem; line-height: 1.4; color: var(--map-focus); background: var(--map-credit-ground); }
-.map-credit a { display: inline-flex; align-items: center; min-height: 1.5rem; }
-.map-credit :focus-visible { outline-color: var(--map-focus); outline-offset: 0; }
-
+/* Explore only: on a phone its shore is at the foot, so the credit goes to the top. */
 @media (max-width: 47.4375em) {
-  /* The shore is at the foot, so the credit goes to the top. */
-  .map-credit { top: 0; bottom: auto; padding: 0 .5rem; font-size: .6875rem; }
-  .zoom { right: .75rem; top: 2.125rem; }
-  .tag { display: none; }
+  .explore .map-credit { top: 0; bottom: auto; padding: 0 .5rem; font-size: .6875rem; }
+  .explore .zoom { right: .75rem; top: 2.125rem; }
+  .explore .tag { display: none; }
 }

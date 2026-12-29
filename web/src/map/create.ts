@@ -146,14 +146,16 @@ export async function createMap(
   // that view must not be stored: the set shown by now is the one the map is about to go to. A move of
   // the reader that is cut short still counts as theirs.
   let ending = false
+  // A drag that is let go beside the map ends only once the mouse is over the map again, and stop()
+  // ends it without a moveend. So its moves are what tells of it.
+  let unreported = false
   const stop = () => {
     ending = true
     map.stop()
     ending = false
+    // A drag that was still held ended just now without a word, and there is nothing left to tell.
+    unreported = false
   }
-  // A drag that is let go beside the map ends only once the mouse is over the map again, and stop()
-  // ends it without a moveend. So its moves are what tells of it.
-  let unreported = false
   map.on('move', (event) => {
     if (!('app' in event) && !('sized' in event)) unreported = true
   })

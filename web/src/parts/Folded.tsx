@@ -3,10 +3,17 @@ import { words } from '../words.ts'
 import './Folded.css'
 
 /** A text cut after some lines, with a button to read the rest. The button is only there if something is cut. */
-export function Folded({ lines, children }: { lines: number; children: ReactNode }) {
+export function Folded({ lines, startOpen = false, onToggle, children }: {
+  lines: number
+  /** For a text that the reader had unfolded before. */
+  startOpen?: boolean
+  onToggle?: (open: boolean) => void
+  children: ReactNode
+}) {
   const body = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useState(false)
-  const [cut, setCut] = useState(false)
+  const [open, setOpen] = useState(startOpen)
+  // Unfolded once, it was cut, and the button has to be there.
+  const [cut, setCut] = useState(startOpen)
 
   useLayoutEffect(() => {
     const text = body.current
@@ -30,13 +37,19 @@ export function Folded({ lines, children }: { lines: number; children: ReactNode
           const box = event.currentTarget
           // Browsers scroll the box to the link, so that a scrolled box means the same as a link below it.
           const hidden = box.scrollTop > 0 || event.target.getBoundingClientRect().bottom > box.getBoundingClientRect().bottom + 1
-          if (cut && hidden) setOpen(true)
+          if (cut && hidden) {
+            setOpen(true)
+            onToggle?.(true)
+          }
         }}
       >
         {children}
       </div>
       {cut && (
-        <button type="button" className="text-button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button type="button" className="text-button" aria-expanded={open} onClick={() => {
+          setOpen(!open)
+          onToggle?.(!open)
+        }}>
           {open ? words.fold.less : words.fold.more}
         </button>
       )}

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState, type ComponentType } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { announce } from '../frame/announce.ts'
 import { Trouble } from '../frame/Trouble.tsx'
@@ -6,35 +6,18 @@ import { useHeading } from '../frame/useHeading.ts'
 import { Wait } from '../frame/Wait.tsx'
 import { around, DOWNTOWN, type Section } from '../geo.ts'
 import type { MapHandle } from '../map/create.ts'
+import { lazyMap } from '../map/lazyMap.ts'
+import { MapBoundary } from '../map/MapBoundary.tsx'
 import type { MapViewProps } from '../map/MapView.tsx'
 import { ExternalLink } from '../parts/ExternalLink.tsx'
 import { words } from '../words.ts'
-import { MapBoundary } from './MapBoundary.tsx'
 import { nextSet } from './next.ts'
 import { Panel } from './Panel.tsx'
 import { PlaceList } from './PlaceList.tsx'
 import { sets } from './sets.ts'
 import './Explore.css'
 
-// How long the script of the map may take.
-const SCRIPT_MS = 30_000
-
-function NoMapView({ onMissing }: MapViewProps) {
-  useEffect(onMissing, [onMissing])
-  return null
-}
-
-// The map is large and comes after the first screen. If its script cannot be loaded, or not in time,
-// the map is missing, and nothing else is.
-const MapView = lazy<ComponentType<MapViewProps>>(() => {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<never>((_, giveUp) => {
-    timer = setTimeout(giveUp, SCRIPT_MS)
-  })
-  return Promise.race([import('../map/MapView.tsx'), late])
-    .catch(() => ({ default: NoMapView }))
-    .finally(() => clearTimeout(timer))
-})
+const MapView = lazyMap<MapViewProps>(() => import('../map/MapView.tsx'))
 
 // What became of the last request made from a step in the history.
 // `by` is the button that was clicked, null if the screen asked by itself. `trouble` is what went wrong. It stays, with its button, while the next request is on its way.

@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from 'vitest'
-import { page } from '../test-standin.ts'
-import { pages } from './pages.ts'
+import type { Page } from '../api/client.ts'
+import { page, standIn } from '../test-standin.ts'
+import { loadItem, pages, type Answer } from './pages.ts'
 
 beforeEach(() => pages.clear())
 
@@ -33,4 +34,21 @@ test('other places nearby take the place of the old ones, and nothing else', () 
 
   expect(pages.get('Q1')).toEqual(page(1, { nearby: [near] }))
   expect(pages.get('Q2')).toBe(null)
+})
+
+const load = (qid: string) =>
+  loadItem({ params: { qid }, request: new Request('http://app.test/') } as unknown as Parameters<typeof loadItem>[0])
+    .found as Promise<Answer>
+
+test('an answer that comes late does not replace the page that is held', async () => {
+  const calls = standIn()
+  const first = load('Q1')
+  const second = load('Q1')
+
+  calls[1]!.answer(page(1, { label: 'Newer' }))
+  await second
+  calls[0]!.answer(page(1, { label: 'Older' }))
+
+  expect(((await first) as Page).label).toBe('Newer')
+  expect(pages.get('Q1')!.label).toBe('Newer')
 })

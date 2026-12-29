@@ -1,14 +1,18 @@
 // The screen of a place or topic: the way back at once, and the page when its answer is there.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react'
 import { Link, useLoaderData, useRevalidator } from 'react-router'
+import type { Page } from '../api/client.ts'
 import { announce } from '../frame/announce.ts'
-import { Trouble } from '../frame/Trouble.tsx'
 import { useHeading } from '../frame/useHeading.ts'
 import { Wait } from '../frame/Wait.tsx'
 import { SourceLink } from '../parts/ExternalLink.tsx'
 import { words } from '../words.ts'
+import { About } from './About.tsx'
+import { GoingThere } from './GoingThere.tsx'
 import { Hero } from './Hero.tsx'
-import type { Answer, loadItem } from './pages.ts'
+import { Music } from './Music.tsx'
+import { Nearby } from './Nearby.tsx'
+import { pages, type Answer, type loadItem } from './pages.ts'
 import './ItemPage.css'
 
 export function ItemPage() {
@@ -35,7 +39,6 @@ function Item({ found }: { found: ReturnType<typeof loadItem>['found'] }) {
     void waiting?.then((answer) => {
       if (!wanted) return
       setCame({ from: waiting, answer })
-      if (answer === 'failed') announce(words.trouble.notLoaded)
     })
     return () => {
       wanted = false
@@ -48,6 +51,13 @@ function Item({ found }: { found: ReturnType<typeof loadItem>['found'] }) {
   const heading = useHeading(titleOf(answer))
   const revalidator = useRevalidator()
   const retried = useRef(false)
+
+  // Each failure is said, unless its heading has just got the focus and is read out for that. This
+  // effect comes after the one of useHeading, which moves the focus.
+  useEffect(() => {
+    if (came?.answer !== 'failed') return
+    if (document.activeElement !== heading.current) announce(words.trouble.notLoaded)
+  }, [came, heading])
 
   function retry() {
     if (busy) return
@@ -73,7 +83,12 @@ function Item({ found }: { found: ReturnType<typeof loadItem>['found'] }) {
       {answer === null && <Wait what={words.item.loading} />}
       {answer === 'failed' && (
         <div className="went-wrong">
-          <Trouble busy={busy} onRetry={retry} />
+          <h1 ref={heading} tabIndex={-1}>
+            {words.trouble.notLoaded}
+          </h1>
+          <button type="button" className="button" aria-busy={busy} onClick={retry}>
+            {words.trouble.retry}
+          </button>
           {busy && <Wait what={words.item.loading} />}
         </div>
       )}
@@ -87,15 +102,30 @@ function Item({ found }: { found: ReturnType<typeof loadItem>['found'] }) {
           </p>
         </div>
       )}
-      {typeof answer === 'object' && answer !== null && (
-        <>
-          <Hero page={answer} heading={heading} />
-          <p className="credit data">
-            <span>{answer.location ? words.places.data : words.item.data}</span>
-            <SourceLink source={answer.source} />
-          </p>
-        </>
-      )}
+      {typeof answer === 'object' && answer !== null && <Body loaded={answer} heading={heading} />}
     </article>
+  )
+}
+
+function Body({ loaded, heading }: { loaded: Page; heading: Ref<HTMLHeadingElement> }) {
+  // Other places nearby change the held page while it is on the screen.
+  const held = useSyncExternalStore(pages.subscribe, () => pages.entry(loaded.qid))
+  const page = held?.page ?? loaded
+  const location = page.suggested ? page.location : null
+
+  return (
+    <>
+      <Hero page={page} heading={heading} />
+      <Music page={page} />
+      {page.summary && (
+        <About summary={page.summary} unfolded={held?.unfolded ?? false} onUnfold={(open) => pages.unfold(page.qid, open)} />
+      )}
+      {location && <GoingThere page={page} location={location} />}
+      <Nearby page={page} held={held} />
+      <p className="credit data">
+        <span>{words.item.data(location !== null, page.nearby.length > 0)}</span>
+        <SourceLink source={page.source} />
+      </p>
+    </>
   )
 }

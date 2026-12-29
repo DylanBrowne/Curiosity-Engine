@@ -1,8 +1,13 @@
 // The API as the tests see it: no network, and each answer comes when the test says so.
+import { act, render } from '@testing-library/react'
+import { createElement, StrictMode } from 'react'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { vi } from 'vitest'
-import type { Page, PlaceCard, Places } from './api/client.ts'
+import type { NearbyPlaces, Neighbor, Page, PlaceCard, Places } from './api/client.ts'
+import { routes } from './routes.tsx'
 
-type Reply = Places | Page | number
+type Reply = Places | Page | NearbyPlaces | number
 
 export type Call = { url: URL; signal: AbortSignal; answer(reply: Reply): void }
 
@@ -70,4 +75,28 @@ export function page(number: number, change: Partial<Page> = {}): Page {
     trails: [],
     ...change,
   }
+}
+
+/** A place nearby, `number` hundred meters away. */
+export function neighbor(number: number, change: Partial<Neighbor> = {}): Neighbor {
+  const { qid, label, description, location, hook } = card(number)
+  return { item: { qid, label, description, kind: 'place', hasContent: true }, location, hook, distanceMeters: number * 100, ...change }
+}
+
+export const neighbors = (from: number, count: number) => Array.from({ length: count }, (_, i) => neighbor(from + i))
+
+/** Lets answers arrive and the screen take them in. */
+export const settle = () => act(async () => {})
+
+/** The app, opened at an address, as `main.tsx` shows it. */
+export async function openApp(address = '/items/Q1') {
+  const router = createMemoryRouter(routes, { initialEntries: [address] })
+  render(createElement(StrictMode, null, createElement(RouterProvider, { router })))
+  await settle()
+  return router
+}
+
+export async function go(router: Awaited<ReturnType<typeof openApp>>, to: string | number) {
+  await act(() => (typeof to === 'number' ? router.navigate(to) : router.navigate(to)))
+  await settle()
 }

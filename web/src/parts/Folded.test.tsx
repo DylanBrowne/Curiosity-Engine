@@ -67,6 +67,19 @@ function places(link: number, box: number) {
   })
 }
 
+test('who keeps what was unfolded hears of a click and of a link that unfolds', async () => {
+  full = 80
+  measures()
+  places(80, shown)
+  const told = vi.fn()
+  render(<Folded lines={2} onToggle={told}><a href="https://example.org">license</a></Folded>)
+
+  act(() => screen.getByRole('link').focus())
+  await userEvent.click(button()!)
+
+  expect(told.mock.calls).toEqual([[true], [false]])
+})
+
 test.each([
   // The browser brings the link into view by scrolling the box, before or after it says so.
   ['the box was scrolled to it', 30, 26, true],

@@ -6,14 +6,14 @@ import { sentence } from '../parts/sentence.ts'
 import { useShownImage } from '../parts/useShownImage.ts'
 import { words } from '../words.ts'
 import { Directions } from './Directions.tsx'
+import { shownHook } from './shownHook.ts'
 
 /** The top of a page: the name, the reason to go or what stands for it, the way there and the picture. */
 export function Hero({ page, heading }: { page: Page; heading: Ref<HTMLHeadingElement> }) {
   const [image, onFail] = useShownImage(page.image)
   const place = page.kind === 'place'
-  // Nobody is sent to a place that is not suggested, so no reason to go is given for it.
   const unsuggested = place && !page.suggested
-  const hook = unsuggested ? null : page.hook
+  const hook = shownHook(page)
   // Without a story the description takes the large place, as on Explore.
   const lesser = place && page.suggested && !page.hook
 

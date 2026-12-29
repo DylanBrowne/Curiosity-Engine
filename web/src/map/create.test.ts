@@ -2,7 +2,7 @@
 // resize() ends with moveend, and a new move first ends the one that runs.
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { View } from '../explore/sets.ts'
-import { createMap } from './create.ts'
+import { createMap, type MapHandle } from './create.ts'
 
 vi.unmock('./create.ts')
 
@@ -286,4 +286,17 @@ test('a new size in the middle of a drag does not end it', async () => {
   handle.pad({ top: 1, bottom: 1, left: 1, right: 1 }, false)
 
   expect(handle.unreported()).toBe(true)
+})
+
+test.each([
+  ['a kept view', (handle: MapHandle) => handle.show(at(47.1), false)],
+  ['a fit', (handle: MapHandle) => handle.fit({ west: -122.4, south: 47.5, east: -122.2, north: 47.7 })],
+  ['being told to stay', (handle: MapHandle) => handle.stay()],
+])('a held drag that %s ends is no longer waiting to be told', async (_, end) => {
+  const { handle, map } = await open()
+  map.fire('move', { originalEvent: {} })
+
+  end(handle)
+
+  expect(handle.unreported()).toBe(false)
 })

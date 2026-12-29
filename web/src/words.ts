@@ -1,5 +1,7 @@
 // Every word of the interface is here, so that a language can be added without touching the screens.
 const name = 'Curiosity Engine'
+// A day as the API writes it in its sentences, such as "31 October 1991".
+const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 export const words = {
   name,
@@ -41,8 +43,28 @@ export const words = {
     loading: 'Loading the page',
     unknown: 'We have no page for this',
     notSuggested: "We don't suggest a visit here. It may be private or closed, or we know too little about it.",
-    // Before the link to Wikidata, on a page without a position.
-    data: 'Names and descriptions from ',
+    // Before the link to Wikidata. It names what the page shows.
+    data: (positions: boolean, distances: boolean) => {
+      if (positions) return distances ? 'Names, descriptions, positions and distances from ' : 'Names, descriptions and positions from '
+      return distances ? 'Names, descriptions and distances from ' : 'Names and descriptions from '
+    },
+    music: 'Music',
+    about: 'About',
+    goingThere: 'Going there',
+    nearby: 'Nearby',
+    otherNearby: 'Other places nearby',
+    straightLines: 'Distances are straight lines',
+    website: 'Website',
+    wheelchair: {
+      yes: 'Wheelchair accessible',
+      limited: 'Limited wheelchair access',
+      no: 'Not wheelchair accessible',
+      designated: 'Made for wheelchair users',
+    },
+    // A unit that is only a number or a letter gets the sign that says what it is.
+    unit: (unit: string) => (/^(\d|.$)/.test(unit) ? `#${unit}` : unit),
+    entry: 'the entry',
+    snapshot: (time: number) => `Data of ${day.format(time)}`,
   },
   directions: {
     open: 'Directions',
@@ -55,6 +77,7 @@ export const words = {
   },
   map: {
     label: 'Map of the places',
+    nearbyLabel: (place: string) => `Map of ${place} and places nearby`,
     loading: 'Loading the map',
     missing: 'The map is missing.',
     missingWithList: 'The map is missing. The places are in the list.',
@@ -77,6 +100,9 @@ export const words = {
   credit: {
     written: 'Written by AI from ',
     from: 'From ',
+    writtenList: 'Written by AI from Wikipedia: ',
+    musicBrainz: 'From MusicBrainz: ',
+    osm: '\u00a9 OpenStreetMap contributors',
     photo: 'Photo: ',
     unknownAuthor: 'author not named',
     noLicense: 'no license named',

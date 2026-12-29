@@ -6,7 +6,7 @@ import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { sets } from '../explore/sets.ts'
 import { routes } from '../routes.tsx'
-import { page, standIn } from '../test-standin.ts'
+import { neighbor, page, standIn } from '../test-standin.ts'
 import { pages } from './pages.ts'
 
 beforeEach(() => {
@@ -294,4 +294,59 @@ test('apiAway: a second failure is said again', async () => {
   expect(screen.getByRole('status').lastElementChild).not.toBe(before)
   expect(button.getAttribute('aria-busy')).toBe('false')
   expect(document.activeElement).toBe(button)
+})
+
+test('a page that could not be loaded has a heading, which gets the focus and is not said as well', async () => {
+  const calls = standIn()
+  const router = await open('/nothing')
+  await go(router, '/items/Q1')
+  const before = screen.getByRole('status').lastElementChild
+
+  calls[0]!.answer(503)
+  await settle()
+
+  expect(heading()!.textContent).toBe('This could not be loaded')
+  expect(document.activeElement).toBe(heading())
+  expect(screen.getByRole('status').lastElementChild).toBe(before)
+  expect(text()!.split('This could not be loaded')).toHaveLength(2)
+  expect(screen.getByRole('button', { name: 'Try again' })).not.toBe(null)
+})
+
+test('a page that was opened with the app and failed has the heading too, and says it', async () => {
+  const calls = standIn()
+  await open()
+  const before = [...screen.getByRole('status').children]
+
+  calls[0]!.answer(503)
+  await settle()
+
+  expect(heading()!.textContent).toBe('This could not be loaded')
+  const added = [...screen.getByRole('status').children].filter((one) => !before.includes(one))
+  expect(added.map((one) => one.textContent)).toEqual(['This could not be loaded'])
+})
+
+test.each([
+  ['a place with places nearby', {}, 'Names, descriptions, positions and distances from Wikidata'],
+  ['a place that is not suggested, with places nearby', { suggested: false }, 'Names, descriptions and distances from Wikidata'],
+  ['a place that is not suggested, without', { suggested: false, nearby: [] }, 'Names and descriptions from Wikidata'],
+  ['a suggested place without places nearby', { nearby: [] }, 'Names, descriptions and positions from Wikidata'],
+])('the credit of Wikidata names what the page shows: %s', async (_, change, credit) => {
+  standIn(() => page(1, { nearby: [neighbor(2)], ...change }))
+
+  await open()
+
+  expect(document.querySelector('.data')!.textContent).toBe(credit)
+})
+
+test('the parts come in their order, and one without content is not there', async () => {
+  const source = { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/1', license: 'CC-BY-SA-4.0', licenseUrl: null }
+  const moment = { kind: 'event', text: 'A show.', title: 'A show', artistName: null, artistQid: null, on: null, source: { ...source, name: 'MusicBrainz', url: 'https://musicbrainz.org/event/1' } }
+  standIn((url) => (url.pathname.endsWith('Q1') ? page(1, { music: [moment], summary: { text: 'Long ago.', source }, nearby: [neighbor(2)] }) : page(2)))
+  const router = await open()
+  const parts = () => screen.queryAllByRole('heading', { level: 2 }).map((one) => one.textContent)
+
+  expect(parts()).toEqual(['Music', 'About', 'Going there', 'Nearby'])
+
+  await go(router, '/items/Q2')
+  expect(parts()).toEqual(['Going there'])
 })
