@@ -6,7 +6,7 @@ import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { sets } from '../explore/sets.ts'
 import { routes } from '../routes.tsx'
-import { neighbor, page, standIn } from '../test-standin.ts'
+import { link as step, musicBrainz, neighbor, page, standIn, trail } from '../test-standin.ts'
 import { pages } from './pages.ts'
 
 beforeEach(() => {
@@ -349,4 +349,20 @@ test('the parts come in their order, and one without content is not there', asyn
 
   await go(router, '/items/Q2')
   expect(parts()).toEqual(['Going there'])
+})
+
+const recorded = (number: number) => step('recorded_here', 'in', number, musicBrainz(number))
+
+test.each([
+  ['only MusicBrainz', { connected: [recorded(2)], trails: [trail(recorded(2), recorded(3))] }, false],
+  ['a mixture', { connected: [recorded(2), step('genre', 'out', 3)] }, true],
+  ['Wikidata only in a trail', { connected: [recorded(2)], trails: [trail(recorded(2), step('architect', 'out', 3))] }, true],
+  ['Wikidata only in a trail that is not shown', { connected: [recorded(2)], trails: [trail(step('architect', 'out', 3))] }, false],
+])('the line of Wikidata names connections if it gave one: %s', async (_, change, named) => {
+  standIn(() => page(1, change))
+  await open()
+
+  expect(document.querySelector('.page > .data')!.textContent).toBe(
+    named ? 'Names, descriptions, positions and connections from Wikidata' : 'Names, descriptions and positions from Wikidata',
+  )
 })

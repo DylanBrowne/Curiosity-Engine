@@ -5,6 +5,35 @@ const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', ye
 // "A, B and C".
 const list = new Intl.ListFormat('en-GB')
 
+// What a link says: first as the item of the page states it, then as the other item does.
+const relations = {
+  recorded_here: { out: 'Recorded here', in: 'Recorded at' },
+  architect: { out: 'Designed by', in: 'Designed' },
+  creator: { out: 'Made by', in: 'Made' },
+  named_after: { out: 'Named after', in: 'Gave its name to' },
+  commemorates: { out: 'Remembers', in: 'Remembered by' },
+  main_subject: { out: 'About', in: 'Is the subject of' },
+  genre: { out: 'Genre', in: 'Examples' },
+  architectural_style: { out: 'Style', in: 'Built in this style' },
+  part_of: { out: 'Part of', in: 'Includes' },
+  nearby: { out: 'Close to', in: 'Close to' },
+} as const
+
+// The same for a step that leads the same way back: "Designed by", and who "Also designed". Whole
+// words, because "Also" before them does not always make a sentence. A trail never turns back with
+// "nearby".
+const also = {
+  recorded_here: { out: 'Also recorded here', in: 'Also recorded at' },
+  architect: { out: 'Also designed by', in: 'Also designed' },
+  creator: { out: 'Also made by', in: 'Also made' },
+  named_after: { out: 'Also named after', in: 'Also gave its name to' },
+  commemorates: { out: 'Also remembers', in: 'Also remembered by' },
+  main_subject: { out: 'Also about', in: 'Also the subject of' },
+  genre: { out: 'Also of the genre', in: 'Other examples' },
+  architectural_style: { out: 'Also in the style', in: 'Also built in this style' },
+  part_of: { out: 'Also part of', in: 'Also includes' },
+} satisfies Record<Exclude<keyof typeof relations, 'nearby'>, { out: string; in: string }>
+
 export const words = {
   name,
   title: (screen: string) => `${screen}, ${name}`,
@@ -77,23 +106,12 @@ export const words = {
     entry: 'the entry',
     snapshot: (time: number) => `Data of ${day.format(time)}`,
   },
-  // What a link says: first as the item of the page states it, then as the other item does.
-  relations: {
-    recorded_here: { out: 'Recorded here', in: 'Recorded at' },
-    architect: { out: 'Designed by', in: 'Designed' },
-    creator: { out: 'Made by', in: 'Made' },
-    named_after: { out: 'Named after', in: 'Gave its name to' },
-    commemorates: { out: 'Remembers', in: 'Remembered by' },
-    main_subject: { out: 'About', in: 'Is the subject of' },
-    genre: { out: 'Genre', in: 'Examples' },
-    architectural_style: { out: 'Style', in: 'Built in this style' },
-    part_of: { out: 'Part of', in: 'Includes' },
-    nearby: { out: 'Close to', in: 'Close to' },
-  },
+  relations,
   unknownRelation: 'Connected with',
   // A trail, told from the link it starts with: "Also designed", then each further step after a comma.
   trail: {
-    start: (word: string, also: boolean) => (also ? `Also ${word.toLowerCase()} ` : `${word} `),
+    also,
+    start: (word: string) => `${word} `,
     next: (word: string) => `, ${word.toLowerCase()} `,
   },
   directions: {

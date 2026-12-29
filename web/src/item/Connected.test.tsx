@@ -173,6 +173,28 @@ test('trailsContinueALink: a trail of one step shows nothing', async () => {
   expect(data()).toBe('Names, descriptions and positions from Wikidata')
 })
 
+test.each([
+  ['genre', 'in', 'Other examples Item 3'],
+  ['architectural_style', 'out', 'Also in the style Item 3'],
+  ['main_subject', 'in', 'Also the subject of Item 3'],
+])('alsoBothWays: the line for %s %s is a sentence', async (relation, direction, line) => {
+  const first = link(relation, direction === 'in' ? 'out' : 'in', 2)
+
+  await show({ connected: [first], trails: [trail(first, link(relation, direction, 3))] })
+
+  expect(read()[0]![1]).toEqual([['Item 2', line]])
+})
+
+test('repeatedEnd: the step is said once and stays credited', async () => {
+  const first = link('named_after', 'in', 2)
+  const second = link('part_of', 'out', 3, musicBrainz(3))
+
+  await show({ connected: [first], trails: [trail(first, second), trail(first, second, link('part_of', 'in', 4))] })
+
+  expect(read()).toEqual([['Gave its name to', [['Item 2', 'Part of Item 3, includes Item 4']]]])
+  expect(credits()).toEqual(['From MusicBrainz: Item 3'])
+})
+
 test('aLinkNamesAnotherSource: one line with each source and each address once', async () => {
   const other = { name: 'Elsewhere', url: 'https://elsewhere.test/9', license: 'CC0-1.0', licenseUrl: null }
   const first = link('recorded_here', 'out', 2, musicBrainz(1))

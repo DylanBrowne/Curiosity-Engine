@@ -12,8 +12,9 @@ export function Folded({ lines, startOpen = false, onToggle, children }: {
 }) {
   const body = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(startOpen)
-  // Unfolded once, it was cut, and the button has to be there.
-  const [cut, setCut] = useState(startOpen)
+  // Taken to be cut until it is measured, which is before the browser paints. Going back scrolls in
+  // that same moment, and a page that is for a moment too short would cut the position off.
+  const [cut, setCut] = useState(true)
 
   useLayoutEffect(() => {
     const text = body.current

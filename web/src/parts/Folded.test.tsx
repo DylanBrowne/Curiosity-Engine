@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useLayoutEffect } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { Folded } from './Folded.tsx'
 
@@ -23,6 +24,24 @@ test('a text that fits has no button', () => {
   render(<Folded lines={2}><span>short</span></Folded>)
 
   expect(button()).toBe(null)
+})
+
+/** What a layout effect of a part after it sees, as the one that restores the scroll position does. */
+function After({ see }: { see: (button: string | null) => void }) {
+  useLayoutEffect(() => {
+    see(button()?.textContent ?? null)
+  })
+  return null
+}
+
+test('a text that is cut has its button in the first commit, so that the page is at its height at once', () => {
+  full = 80
+  measures()
+  const seen: (string | null)[] = []
+
+  render(<><Folded lines={2}><span>long</span></Folded><After see={(one) => seen.push(one)} /></>)
+
+  expect(seen[0]).toBe('Read more')
 })
 
 test('a text that is cut off unfolds and folds again', async () => {

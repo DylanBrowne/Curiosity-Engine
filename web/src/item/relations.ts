@@ -2,12 +2,19 @@
 import type { Link, Source, Trail } from '../api/client.ts'
 import { words } from '../words.ts'
 
+type Ways = { out: string; in: string }
+
+// Both come from outside, so only a table's own entries count.
+const entry = (table: Record<string, Ways>, relation: string, direction: string) =>
+  Object.hasOwn(table, relation) && (direction === 'out' || direction === 'in') ? table[relation]?.[direction] : undefined
+
 /** A relation the app does not know says "Connected with", so that a new one in the API breaks nothing. */
-export function relationWord(relation: string, direction: string): string {
-  const { relations, unknownRelation } = words
-  if (!Object.hasOwn(relations, relation) || (direction !== 'out' && direction !== 'in')) return unknownRelation
-  return relations[relation as keyof typeof relations][direction]
-}
+export const relationWord = (relation: string, direction: string): string =>
+  entry(words.relations, relation, direction) ?? words.unknownRelation
+
+/** What a step says that leads the same way back. */
+export const alsoWord = (relation: string, direction: string): string =>
+  entry(words.trail.also, relation, direction) ?? relationWord(relation, direction)
 
 const wordOf = (link: Link) => relationWord(link.relation, link.direction)
 
@@ -25,6 +32,19 @@ export type Line = {
 export type Row = { first: Link; lines: Line[] }
 
 export type Term = { word: string; rows: Row[] }
+
+const same = (one: Link, other: Link) =>
+  one.relation === other.relation && one.direction === other.direction && one.item.qid === other.item.qid
+
+/** A line of two steps says nothing new with an end that a longer line passes through, so that end goes. */
+function unrepeated(lines: Line[]): Line[] {
+  const passed = lines.flatMap((line) => line.way[0] ?? [])
+  return lines.flatMap((line) => {
+    if (line.way.length > 0) return [line]
+    const [end, ...ends] = line.ends.filter((end) => !passed.some((step) => same(step, end)))
+    return end ? [{ ...line, ends: [end, ...ends] }] : []
+  })
+}
 
 const turned = (first: Link, second: Link) =>
   first.relation === second.relation &&
@@ -52,28 +72,32 @@ export function connections(links: Link[], trails: Trail[]): Term[] {
     if (!first || !second || !last) continue
     const way = rest.slice(0, -1)
     const also = turned(first, second)
-    const same = JSON.stringify([also, way.map((step) => [step.relation, step.direction, step.item.qid]), wordOf(last)])
+    const key = JSON.stringify([also, way.map((step) => [step.relation, step.direction, step.item.qid]), wordOf(last)])
     const { lines } = rowOf(first)
-    const line = lines.get(same)
-    if (!line) lines.set(same, { also, way, ends: [last] })
+    const line = lines.get(key)
+    if (!line) lines.set(key, { also, way, ends: [last] })
     else if (!line.ends.some((end) => end.item.qid === last.item.qid)) line.ends.push(last)
   }
 
   return [...terms].map(([word, rows]) => ({
     word,
-    rows: [...rows.values()].map(({ first, lines }) => ({ first, lines: [...lines.values()] })),
+    rows: [...rows.values()].map(({ first, lines }) => ({ first, lines: unrepeated([...lines.values()]) })),
   }))
 }
+
+/** The links of the page and the steps of the trails that it shows, which are those of two steps or more. */
+const shownSteps = (links: Link[], trails: Trail[]) => [...links, ...trails.flatMap((trail) => (trail.steps.length < 2 ? [] : trail.steps))]
+
+export const fromWikidata = (links: Link[], trails: Trail[]) => shownSteps(links, trails).some((step) => step.source.name === 'Wikidata')
 
 /**
  * The links and trail steps that are not from Wikidata, by the name of their source and each address
  * once. Wikidata has its own line at the end of the page.
  */
 export function otherSources(links: Link[], trails: Trail[]): [string, { label: string; source: Source }[]][] {
-  const steps = trails.flatMap((trail) => (trail.steps.length < 2 ? [] : trail.steps))
   const seen = new Set<string>()
   const sources = new Map<string, { label: string; source: Source }[]>()
-  for (const { item, source } of [...links, ...steps]) {
+  for (const { item, source } of shownSteps(links, trails)) {
     if (source.name === 'Wikidata' || seen.has(source.url)) continue
     seen.add(source.url)
     const entries = sources.get(source.name) ?? []

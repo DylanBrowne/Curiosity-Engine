@@ -15,7 +15,7 @@ import { Hero } from './Hero.tsx'
 import { Music } from './Music.tsx'
 import { Nearby } from './Nearby.tsx'
 import { pages, type Answer, type loadItem } from './pages.ts'
-import { connections } from './relations.ts'
+import { connections, fromWikidata } from './relations.ts'
 import './ItemPage.css'
 
 export function ItemPage() {
@@ -129,7 +129,7 @@ function Body({ loaded, heading }: { loaded: Page; heading: Ref<HTMLHeadingEleme
       <Connected page={page} terms={terms} />
       <Books books={page.books} />
       <p className="credit data">
-        <span>{words.item.data(location !== null, page.nearby.length > 0, terms.length > 0)}</span>
+        <span>{words.item.data(location !== null, page.nearby.length > 0, fromWikidata(page.connected, page.trails))}</span>
         <SourceLink source={page.source} />
       </p>
     </>
