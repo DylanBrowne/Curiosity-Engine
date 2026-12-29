@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { settings } from '../settings/settings.ts'
 import { locationStandIn } from '../test-standin-location.ts'
-import { forgetPosition, locate, mayAskSilently, useMayAskSilently, usePosition } from './locate.ts'
+import { forgetPosition, locate, mayAskSilently, usePermission, usePosition } from './locate.ts'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -149,14 +149,23 @@ test.each([
   expect(browser.asked).toHaveLength(0)
 })
 
-test('what may be asked silently follows the permission', async () => {
-  const browser = locationStandIn('prompt')
-  const { result } = renderHook(() => useMayAskSilently())
+test.each(['prompt', 'granted', 'denied', 'unknown'] as const)('a screen is told that the permission is %s', async (permission) => {
+  locationStandIn(permission)
+  const { result } = renderHook(() => usePermission())
   expect(result.current).toBe(null)
+
   await settle()
-  expect(result.current).toBe(false)
 
-  await browser.change('granted')
+  expect(result.current).toBe(permission)
+})
 
-  expect(result.current).toBe(true)
+test('what a screen is told follows the permission', async () => {
+  const browser = locationStandIn('prompt')
+  const { result } = renderHook(() => usePermission())
+  await settle()
+
+  for (const next of ['granted', 'denied', 'prompt'] as const) {
+    await browser.change(next)
+    expect(result.current).toBe(next)
+  }
 })

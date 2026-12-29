@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { forgetPosition, useMayAskSilently } from '../explore/locate.ts'
+import { forgetPosition, usePermission } from '../explore/locate.ts'
 import { sets } from '../explore/sets.ts'
 import { announce } from '../frame/announce.ts'
 import { useHeading } from '../frame/useHeading.ts'
@@ -15,9 +15,12 @@ const say = words.settings
 export function SettingsPage() {
   const heading = useHeading(say.heading)
   const chosen = useSettings()
-  const may = useMayAskSilently()
-  // "Always" would then do nothing and say nothing.
-  const notYet = chosen.location === 'always' && may === false
+  const permission = usePermission()
+  // What "Always" still waits for. Without a word it would seem to work.
+  const missing =
+    permission === null || permission === 'granted'
+      ? undefined
+      : permission === 'denied' ? words.places.denied : say.location.notAllowedYet
 
   return (
     <article className="settings">
@@ -65,9 +68,9 @@ export function SettingsPage() {
             chosen={chosen.location}
             onChoose={(location) => {
               settings.set({ location })
-              if (location === 'always' && may === false) announce(say.location.notAllowedYet)
+              if (location === 'always' && missing) announce(missing)
             }}
-            then={notYet ? say.location.notAllowedYet : undefined}
+            then={chosen.location === 'always' ? missing : undefined}
           />
           <Choice
             title={say.directions.title}

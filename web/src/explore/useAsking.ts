@@ -7,7 +7,7 @@ import { settings } from '../settings/settings.ts'
 import { words } from '../words.ts'
 import { locate, mayAskSilently } from './locate.ts'
 import { nextSet } from './next.ts'
-import type { Notice, PlaceSet } from './sets.ts'
+import { sets, type Notice, type PlaceSet } from './sets.ts'
 
 export type Request = { section: Section | null; include?: string; notice?: Notice; around?: boolean }
 // The button that was clicked, null if the screen asked by itself.
@@ -19,6 +19,8 @@ export type Trouble =
 // What became of the last request made from a step in the history.
 type Status = { entry: string; asking: boolean; looking: boolean; by: Button | null; trouble: Trouble | null }
 const never = () => settings.get().location === 'never'
+// A request around the reader, whose sides must not be used or sent once they chose "Never".
+const refused = (request: Request) => request.around === true && never()
 // What runs: a search for the reader with the request around them, or the request of an area.
 type Running = { entry: string; kind: 'area' | 'around'; stop: AbortController }
 
@@ -48,6 +50,10 @@ export function useAsking({ entry, opensAt, answered, came }: {
   const now = status?.entry === entry ? status : null
   // Nor is what became of the requests of another step kept: one can come back to it.
   if (status && !now) setStatus(null)
+  // Another try would send what "Never" forbids. Without places it asks for downtown instead.
+  if (now?.trouble?.what === 'failed' && refused(now.trouble.request) && sets.lastShown()) {
+    setStatus({ ...now, trouble: null })
+  }
 
   /** Null if the same is on its way: a second click does not ask twice. Anything else gives way. */
   function start(kind: Running['kind']): Running | null {
@@ -75,34 +81,55 @@ export function useAsking({ entry, opensAt, answered, came }: {
     announce(said[trouble.what])
   }
 
-  /** Asks for the places and shows them. True if the part has none, which is left to the caller. */
-  async function load(mine: Running, request: Request): Promise<boolean> {
-    // The first yes: who never chose this setting is taken to want it from now on.
-    const firstYes = request.around === true && !settings.chose('location')
+  /**
+   * Asks for the places and shows them. That the part has none, or that the answer is no longer
+   * wanted, is left to the caller.
+   */
+  async function load(mine: Running, request: Request): Promise<'done' | 'empty' | 'dropped'> {
+    // The first yes: who never chose this setting is taken to want it from now on. Asked when the
+    // answer is there, since another tab may have chosen meanwhile.
+    const firstYes = () => request.around === true && !settings.chose('location')
     let next
     try {
-      next = await nextSet(firstYes ? { ...request, notice: 'opensHere' } : request, mine.stop.signal)
+      next = await nextSet(
+        { ...request, notice: () => (firstYes() ? 'opensHere' : request.notice), unwanted: () => refused(request) },
+        mine.stop.signal,
+      )
     } catch {
-      if (running.current === mine) wentWrong(mine, { what: 'failed', request })
-      return false
+      if (running.current !== mine) return 'done'
+      if (refused(request)) return 'dropped'
+      wentWrong(mine, { what: 'failed', request })
+      return 'done'
     }
-    if (running.current !== mine) return false
-    if (next === 'empty') return true
+    if (running.current !== mine) return 'done'
+    if (next === 'empty' || next === 'dropped') return next
     done()
     // Only now that there are places around the reader: the sentence promises them.
-    if (firstYes) settings.set({ location: 'always' })
+    if (next.notice === 'opensHere') settings.set({ location: 'always' })
     // The status stays until the new step is there: a button that left before it would hand the
     // focus to a heading that does not have the place's name yet.
     announce(words.places.came(next.places.length, next.notice ? words.places[next.notice] : undefined))
     came(next)
-    return false
+    return 'done'
+  }
+
+  /** "Never" was chosen under a search: what is on the screen stays, and without places it is downtown. */
+  async function withoutReader(mine: Running) {
+    if (sets.lastShown()) {
+      done()
+      return setStatus(null)
+    }
+    if ((await load(mine, { section: around(DOWNTOWN) })) === 'empty') wentWrong(mine, { what: 'empty' })
   }
 
   async function ask(request: Request, by: Button | null) {
     const mine = start('area')
     if (!mine) return
     show(mine, by, false)
-    if (await load(mine, request)) wentWrong(mine, { what: request.around ? 'emptyAround' : 'empty' })
+    if (refused(request)) return withoutReader(mine)
+    const got = await load(mine, request)
+    if (got === 'dropped') await withoutReader(mine)
+    if (got === 'empty') wentWrong(mine, { what: request.around ? 'emptyAround' : 'empty' })
   }
 
   /** The places around the reader, asked with a click. This is when the browser may ask them. */
@@ -113,13 +140,12 @@ export function useAsking({ entry, opensAt, answered, came }: {
     const found = await locate(10_000, mine.stop.signal)
     if (running.current !== mine) return
     // "Never", chosen meanwhile in another tab.
-    if (never()) {
-      done()
-      return setStatus(null)
-    }
+    if (never()) return withoutReader(mine)
     if (typeof found === 'string') return wentWrong(mine, { what: found })
     show(mine, 'around', false)
-    if (await load(mine, { section: around(found), around: true })) wentWrong(mine, { what: 'emptyAround' })
+    const got = await load(mine, { section: around(found), around: true })
+    if (got === 'dropped') await withoutReader(mine)
+    if (got === 'empty') wentWrong(mine, { what: 'emptyAround' })
   }
 
   /**
@@ -142,9 +168,11 @@ export function useAsking({ entry, opensAt, answered, came }: {
     if (running.current !== mine) return
     setOpeningAt(request.section)
     show(mine, null, false)
-    if (!(await load(mine, request))) return
+    const got = await load(mine, request)
+    if (got === 'dropped') await withoutReader(mine)
+    if (got !== 'empty') return
     // Nothing around the reader: downtown, which has places, with a second request.
-    if (!request.around || (await load(mine, { section: downtown, notice: 'nothingAround' }))) {
+    if (!request.around || (await load(mine, { section: downtown, notice: 'nothingAround' })) === 'empty') {
       wentWrong(mine, { what: 'empty' })
     }
   }

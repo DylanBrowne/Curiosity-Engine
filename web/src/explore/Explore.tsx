@@ -12,7 +12,7 @@ import { ExternalLink } from '../parts/ExternalLink.tsx'
 import { useMediaQuery } from '../parts/useMediaQuery.ts'
 import { settings, useSettings } from '../settings/settings.ts'
 import { words } from '../words.ts'
-import { useMayAskSilently, usePosition } from './locate.ts'
+import { usePermission, usePosition } from './locate.ts'
 import { Messages } from './Messages.tsx'
 import { Panel } from './Panel.tsx'
 import { PlaceList } from './PlaceList.tsx'
@@ -74,13 +74,18 @@ export function Explore() {
 
   const chosenSettings = useSettings()
   const position = usePosition()
-  const may = useMayAskSilently()
+  const permission = usePermission()
   const narrow = useMediaQuery(PHONE)
   // On a phone with the map, no sentence stands on the map.
   const below = narrow && !missing
   const offered = chosenSettings.location !== 'never'
-  // Until the reader has given their location once, to the app or for good to the browser.
-  const note = set && offered && !position && may === false && <p className="offer-note">{words.places.offer}</p>
+  // Until the reader has given their location once, to the app or for good to the browser. Not where
+  // the browser will not ask, because it was refused.
+  const asks = permission === 'prompt' || permission === 'unknown'
+  const note = set && offered && !position && asks && <p className="offer-note">{words.places.offer}</p>
+  // The promise to open here holds only while the setting says so.
+  const broken = set?.notice === 'opensHere' && chosenSettings.location !== 'always'
+  const notice = broken ? null : (set?.notice ?? null)
   // With the map still held back, its sign of loading says that the reader is looked for.
   const messages = openingAt ? <Messages now={now} ask={ask} /> : null
   // Until then the heading has not got the place's name, which a screen reader should hear only once.
@@ -148,7 +153,7 @@ export function Explore() {
         lastFocus.current = event.target
       }}
     >
-      <Panel heading={heading} place={place} notice={set?.notice ?? null} position={position} />
+      <Panel heading={heading} place={place} notice={notice} position={position} />
 
       <div className="stage">
         {missing ? (

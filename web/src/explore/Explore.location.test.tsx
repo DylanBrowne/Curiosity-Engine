@@ -402,3 +402,203 @@ test('"Never", chosen in another tab while the app opens, opens downtown', async
 
   expect(asked(calls, 0)).toEqual(sidesOf(DOWNTOWN))
 })
+
+/** As another tab of this browser does: the storage changes, and this one is told. */
+const otherTab = (location: 'always' | 'ask' | 'never') =>
+  act(() => {
+    localStorage.setItem('curiosity.settings.1', JSON.stringify({ location }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'curiosity.settings.1' }))
+  })
+
+/** Answers only the requests named, so that the test can hold the others back. */
+const holding = (...held: number[]) => standIn((_, n) => (held.includes(n) ? undefined : answer(cards(n * 8 + 1, 8))))
+
+const reply = async (calls: ReturnType<typeof standIn>, number: number, with_: Parameters<ReturnType<typeof standIn>[number]['answer']>[0]) => {
+  await act(async () => calls[number]!.answer(with_))
+  await settle()
+}
+
+const loading = () => has('Looking for your location') || has('Loading places')
+const failed = () => has('This could not be loaded')
+const retry = () => screen.queryByRole('button', { name: 'Try again' })
+
+/** A click on "See what's around you" and a position: the request around the reader is on its way. */
+async function searching(calls: ReturnType<typeof standIn>) {
+  const browser = locationStandIn('prompt')
+  await openApp('/')
+  await click(see())
+  await browser.come(HERE.lat, HERE.lon)
+  await settle()
+  expect(asked(calls, 1)).toEqual(sidesOf(HERE))
+}
+
+/** A tab that opens at the reader's location, up to the request around them. */
+async function openingThere() {
+  settings.set({ location: 'always' })
+  const browser = locationStandIn('granted')
+  await openApp('/')
+  await browser.come(HERE.lat, HERE.lon)
+  await settle()
+}
+
+test.each([
+  ['with places', answer(cards(9, 8))],
+  ['with none', answer([], 0, 0)],
+  ['with a failure', 503],
+])('"Never" while the request after a click is on its way, answered %s: the answer is dropped', async (_, late) => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const calls = holding(1)
+  await searching(calls)
+  await act(() => vi.advanceTimersByTimeAsync(300))
+  expect(loading()).toBe(true)
+
+  otherTab('never')
+  await reply(calls, 1, late)
+
+  expect(settings.get().location).toBe('never')
+  expect(heading()).toBe('Place 1')
+  expect(sets.lastShown()!.places[0]!.label).toBe('Place 1')
+  expect(sets.shown()).toHaveLength(8)
+  expect(loading()).toBe(false)
+  expect(failed()).toBe(false)
+  expect(has('We have nothing around you yet')).toBe(false)
+  expect(has(OPENS_HERE)).toBe(false)
+  expect(calls).toHaveLength(2)
+})
+
+test('"When I ask" while the request after a click is on its way: the places come, without the sentence', async () => {
+  const calls = holding(1)
+  await searching(calls)
+
+  otherTab('ask')
+  await reply(calls, 1, answer(cards(9, 8)))
+
+  expect(heading()).toBe('Place 9')
+  expect(settings.get().location).toBe('ask')
+  expect(sets.lastShown()!.notice).toBe(null)
+  expect(screen.getByRole('status').textContent).not.toContain('From now on')
+})
+
+test.each([
+  ['with places', answer(cards(1, 8))],
+  ['with a failure', 503],
+])('"Never" while the app opens around the reader, answered %s: downtown, without a sentence', async (_, late) => {
+  const calls = standIn()
+  await openingThere()
+
+  otherTab('never')
+  await reply(calls, 0, late)
+
+  expect(calls).toHaveLength(2)
+  expect(asked(calls, 1)).toEqual(sidesOf(DOWNTOWN))
+  await reply(calls, 1, answer(cards(9, 8)))
+  expect(heading()).toBe('Place 9')
+  expect(sets.lastShown()!.notice).toBe(null)
+  expect(sets.lastShown()!.around).toBeUndefined()
+  expect(sets.shown()).toHaveLength(8)
+  expect(settings.get().location).toBe('never')
+  expect(failed()).toBe(false)
+})
+
+test('"When I ask" while the app opens around the reader: the places come, and the choice stays', async () => {
+  const calls = standIn()
+  await openingThere()
+
+  otherTab('ask')
+  await reply(calls, 0, answer(cards(9, 8)))
+
+  expect(calls).toHaveLength(1)
+  expect(heading()).toBe('Place 9')
+  expect(sets.lastShown()!.around).toBe(true)
+  expect(sets.lastShown()!.notice).toBe(null)
+  expect(settings.get().location).toBe('ask')
+})
+
+test('"Never" after a failed request around the reader: "Try again" asks for downtown', async () => {
+  const calls = standIn()
+  await openingThere()
+  await reply(calls, 0, 503)
+
+  otherTab('never')
+  await click(retry()!)
+
+  expect(calls).toHaveLength(2)
+  expect(asked(calls, 1)).toEqual(sidesOf(DOWNTOWN))
+  await reply(calls, 1, answer(cards(9, 8)))
+  expect(heading()).toBe('Place 9')
+  expect(sets.lastShown()!.notice).toBe(null)
+  expect(retry()).toBe(null)
+})
+
+test('"Never" after a failed request around the reader, with places: the failure and its button go', async () => {
+  const calls = holding(1)
+  await searching(calls)
+  await reply(calls, 1, 503)
+  expect(retry()).not.toBe(null)
+
+  otherTab('never')
+
+  expect(failed()).toBe(false)
+  expect(retry()).toBe(null)
+  // Not back with another choice either.
+  otherTab('ask')
+  expect(retry()).toBe(null)
+  expect(calls).toHaveLength(2)
+})
+
+test.each([
+  ['ask', false],
+  ['never', false],
+  ['always', true],
+] as const)('the sentence about opening here, after "%s" was chosen: shown %s', async (chosen, shown) => {
+  const browser = locationStandIn('prompt')
+  world()
+  const router = await openApp('/')
+  await click(see())
+  await browser.come(HERE.lat, HERE.lon)
+  await settle()
+  expect(has(OPENS_HERE)).toBe(true)
+
+  await go(router, '/settings')
+  act(() => settings.set({ location: chosen }))
+  await go(router, '/')
+
+  expect(heading()).toBe('Place 9')
+  expect(has(OPENS_HERE)).toBe(shown)
+})
+
+test('the other sentences of a set stay, whatever is chosen', async () => {
+  locationStandIn('prompt')
+  standIn(() => answer(cards(1, 8), 0))
+  await openApp('/')
+
+  otherTab('never')
+
+  expect(has('These are the last new ones here')).toBe(true)
+})
+
+test.each([
+  ['prompt', true],
+  ['unknown', true],
+  ['granted', false],
+  ['denied', false],
+] as const)('with a permission that is %s the offer says "Your browser asks first": %s', async (permission, offered) => {
+  locationStandIn(permission)
+  world()
+
+  await openApp('/')
+
+  expect(has(OFFER)).toBe(offered)
+  expect(see()).toBeTruthy()
+})
+
+test('the offer follows the permission', async () => {
+  const browser = locationStandIn('prompt')
+  world()
+  await openApp('/')
+
+  await browser.change('denied')
+  expect(has(OFFER)).toBe(false)
+  await browser.change('prompt')
+  expect(has(OFFER)).toBe(true)
+})

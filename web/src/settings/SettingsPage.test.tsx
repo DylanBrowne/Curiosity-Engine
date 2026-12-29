@@ -250,3 +250,35 @@ test('a reset forgets the position', async () => {
 
   expect(position.current).toBeNull()
 })
+
+const denied = 'This app may not use your location. You can allow it in your browser’s settings for this site'
+const sentence = (text: string) => screen.queryByText(text, { selector: 'p' })
+
+test.each([
+  ['prompt', notYet],
+  ['unknown', notYet],
+  ['denied', denied],
+  ['granted', null],
+] as const)('"Always" with a permission that is %s says what is true', async (permission, says) => {
+  locationStandIn(permission)
+  await openApp('/settings')
+
+  await userEvent.click(radio(location, 'Always'))
+
+  for (const text of [notYet, denied]) expect(sentence(text) !== null).toBe(text === says)
+  if (says) expect(said()).toContain(says)
+})
+
+test('the sentence below "Always" follows the permission', async () => {
+  const browser = locationStandIn('prompt')
+  settings.set({ location: 'always' })
+  await openApp('/settings')
+  expect(sentence(notYet)).not.toBeNull()
+
+  await browser.change('denied')
+  expect(sentence(denied)).not.toBeNull()
+  expect(sentence(notYet)).toBeNull()
+  await browser.change('granted')
+  expect(sentence(denied)).toBeNull()
+  expect(sentence(notYet)).toBeNull()
+})

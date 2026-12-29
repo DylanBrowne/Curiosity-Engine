@@ -55,13 +55,16 @@ export async function mayAskSilently(): Promise<boolean> {
   return (await permission())?.state === 'granted'
 }
 
-/** The same for a screen, and it follows the permission. Null until the browser has said. */
-export function useMayAskSilently(): boolean | null {
-  const [may, setMay] = useState<boolean | null>(null)
+/**
+ * The permission as the browser has it, for a screen, which follows it: 'unknown' if the browser
+ * cannot say, null until it has said.
+ */
+export function usePermission(): PermissionState | 'unknown' | null {
+  const [state, setState] = useState<PermissionState | 'unknown' | null>(null)
   useEffect(() => {
     let wanted = true
     let status: PermissionStatus | null = null
-    const tell = () => setMay(status?.state === 'granted')
+    const tell = () => setState(status?.state ?? 'unknown')
     void permission().then((found) => {
       if (!wanted) return
       status = found
@@ -73,7 +76,7 @@ export function useMayAskSilently(): boolean | null {
       status?.removeEventListener('change', tell)
     }
   }, [])
-  return may
+  return state
 }
 
 /**
