@@ -26,6 +26,8 @@
 /* The sentence that the map is missing. */
 .stage > p { margin-top: 2.25rem; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .875rem 1.5rem; margin-top: 2.25rem; }
+.offers { display: flex; flex-wrap: wrap; align-items: center; gap: .875rem; }
+.offer-note { max-width: 23rem; font-size: .8125rem; line-height: 1.35; color: var(--quiet); }
 
 .set { margin-top: 1.5rem; }
 .set > .credit { margin-top: 1.25rem; }
@@ -49,7 +51,8 @@
 
 /* On the map. Only what is in it takes the pointer, so that the map can be dragged beside it. */
 .mapped .controls { position: absolute; left: calc(var(--shore, 0px) + 1.25rem); right: 1.25rem; bottom: 1.25rem; z-index: 5; align-items: flex-end; gap: .625rem; margin: 0; pointer-events: none; }
-.mapped .controls > *, .mapped .controls .trouble > * { pointer-events: auto; }
+.mapped .controls > *, .mapped .controls .offers > *, .mapped .controls .trouble > * { pointer-events: auto; }
+.mapped .controls .offers { gap: .625rem; align-items: flex-end; pointer-events: none; }
 .mapped .controls .trouble { gap: .625rem; align-items: flex-end; pointer-events: none; }
 .credit-place { display: contents; }
 /* In the place of the map until it is there. */
@@ -59,6 +62,7 @@
 .mapped .controls .button:focus-visible { outline: 2px solid var(--ring-dark); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ring-light), var(--lie); }
 /* Words on the map lie on a piece of paper. */
 .mapped .controls p { padding: .625rem .875rem; border-radius: 3px; background: var(--piece); color: var(--ink); box-shadow: var(--lie); }
+.mapped .controls .offer-note { padding: .3125rem .625rem .375rem; }
 
 @media (max-width: 89.375em) {
   .mapped .controls { bottom: 2.875rem; }
@@ -80,4 +84,7 @@
   .mapped .set { min-height: 0; margin-top: 2.25rem; }
   .mapped .controls { left: .875rem; right: .875rem; bottom: calc(var(--shore-low, 0px) + .75rem); }
   .mapped .controls .button { padding-inline: .8125rem; font-size: .9375rem; }
+  /* Right below the map, which is above everything else. */
+  .below { order: -1; display: flex; flex-direction: column; align-items: flex-start; gap: .625rem; padding-top: .75rem; }
+  .below:empty { display: none; }
 }

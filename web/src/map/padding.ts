@@ -53,9 +53,10 @@ type Box = { left: number; top: number; right: number; bottom: number; width: nu
 
 /**
  * How far things on a map reach into it. `beside` stand at its right side. `across` lie at its top or
- * its foot, whichever they are nearer to, and take that whole side.
+ * its foot, whichever they are nearer to, and take that whole side. `atFoot` belong to the foot,
+ * however high something under them has lifted them.
  */
-export function reaches(map: Box, beside: Box[], across: Box[]): Covers {
+export function reaches(map: Box, beside: Box[], across: Box[], atFoot: Box[] = []): Covers {
   const there = (one: Box) => one.width > 0 && one.height > 0
   const covers = { ...NOTHING }
   for (const one of beside.filter(there)) covers.right = Math.max(covers.right, map.right - one.left)
@@ -63,6 +64,7 @@ export function reaches(map: Box, beside: Box[], across: Box[]): Covers {
     if (one.top + one.height / 2 < map.top + map.height / 2) covers.top = Math.max(covers.top, one.bottom - map.top)
     else covers.bottom = Math.max(covers.bottom, map.bottom - one.top)
   }
+  for (const one of atFoot.filter(there)) covers.bottom = Math.max(covers.bottom, map.bottom - one.top)
   return covers
 }
 

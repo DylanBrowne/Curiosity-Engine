@@ -123,14 +123,14 @@ test('a marker reached by keyboard comes into sight', async () => {
   expect(heading()).toBe('Place 1')
 })
 
-test('New places asks for the free part of the map and leaves the map where it is', async () => {
+test('Search this area asks for the free part of the map and leaves the map where it is', async () => {
   const map = mapStandIn({ west: -122.3999, south: 47.5501, east: -122.3001, north: 47.6499 })
   const calls = standIn((_, n) => answer(cards(n * 8 + 1, 8)))
   await open()
   const { handle } = map.live()
   handle.fit.mockClear()
 
-  await press('New places')
+  await press('Search this area')
 
   expect(sides(calls[1]!.url)).toEqual([-122.4, 47.55, -122.3, 47.65])
   expect(heading()).toBe('Place 9')
@@ -156,7 +156,7 @@ test('the view is kept for the set that is shown, and going back takes it', asyn
   expect(sets.get(first)!.view).toEqual(moved)
   // Moving the map is no step and changes no place.
   expect(router.state.location.key).toBe(entry)
-  await press('New places')
+  await press('Search this area')
   act(() => live.options.onView!({ center: { lat: 47.5, lon: -122.4 }, zoom: 9 }))
   expect(sets.get(first)!.view).toEqual(moved)
 
@@ -307,7 +307,7 @@ test.each([
   const { router } = await open()
   const live = map.live()
   act(() => live.options.onView!(view(moved)))
-  await press('New places')
+  await press('Search this area')
   live.handle.fit.mockClear()
   map.size.width = 700
 
@@ -331,7 +331,7 @@ test('a view that was stored without a size is shown as it is', async () => {
   const live = map.live()
   const old = { center: { lat: 47.7, lon: -122.2 }, zoom: 13 }
   sets.look(sets.lastShown()!.id, old)
-  await press('New places')
+  await press('Search this area')
   map.size.width = 400
 
   await act(() => router.navigate(-1))
@@ -340,10 +340,10 @@ test('a view that was stored without a size is shown as it is', async () => {
   expect(live.handle.show).toHaveBeenLastCalledWith(old, false)
 })
 
-test('New places comes before the credit for the keyboard', async () => {
+test('Search this area comes before the credit for the keyboard', async () => {
   await openPlaces()
 
-  const button = screen.getByRole('button', { name: 'New places' })
+  const button = screen.getByRole('button', { name: 'Search this area' })
   const credit = screen.getByRole('link', { name: 'OpenFreeMap' })
 
   expect(button.compareDocumentPosition(credit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -371,7 +371,7 @@ test('a set that comes shows all its places: the map fits what was asked if one 
   await open()
   const { handle } = map.live()
   handle.fit.mockClear()
-  await press('New places')
+  await press('Search this area')
   const asked = map.live().handle.section.mock.results.at(-1)!.value
 
   // The reader moves on while the answer is on its way.
@@ -388,7 +388,7 @@ test('a set that was asked for before the reader moved on, after a failure', asy
   await open()
   const { handle } = map.live()
   handle.fit.mockClear()
-  await press('New places')
+  await press('Search this area')
   const asked = handle.section.mock.results.at(-1)!.value
 
   map.see(AWAY)
@@ -405,7 +405,7 @@ test('what the API got by rounding counts as in sight', async () => {
   const { handle } = map.live()
   handle.fit.mockClear()
 
-  await press('New places')
+  await press('Search this area')
 
   expect(handle.fit).not.toHaveBeenCalled()
 })
@@ -423,8 +423,8 @@ test('a step without a set shows the set last shown', async () => {
   mapStandIn()
   standIn((_, n) => answer(cards(n * 8 + 1, 8)))
   const { router } = await open()
-  await press('New places')
-  await press('New places')
+  await press('Search this area')
+  await press('Search this area')
   await act(() => router.navigate(-1))
   await settle()
   expect(heading()).toBe('Place 9')

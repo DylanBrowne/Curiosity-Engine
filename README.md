@@ -35,7 +35,7 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
   suggesting in a part of the map, and a random one, within a distance if asked. It runs on this computer only, there is
   no hosting yet.
 - A web app in `web/`: a map with up to 8 places and the reason to go to the chosen one, a page for every place and
-  topic, and settings. Your location and About are not built yet. It runs on this computer only, see
+  topic, your location if you want it, and settings. About is not built yet. It runs on this computer only, see
   [The web app](#the-web-app).
 - It is tested against real PostGIS with Testcontainers and a local fake server for Wikidata,
   Wikipedia, Commons, MusicBrainz, Open Library and the OpenStreetMap download.
@@ -798,8 +798,11 @@ and headers gets a plain 400 page from the web server.
 **Your position is private.** The API neither stores nor logs it. The same is true for the sides of a part of the map, because
 whoever asks may be in the middle of it. That holds for the log levels as they are set. **Set
 no logger to `debug` or `trace` where others use the API,** also not with `debug: true`: whole addresses or the values
-of a query then go to the log, position or sides included. The web app will never send the position itself. But it will send
+of a query then go to the log, position or sides included. The web app never sends the position itself. But it sends
 the sides of the part of the map around it, so that part does leave the browser.
+
+**For the decision about hosting:** whatever serves the app in public may write the address of a request, with its four
+sides, to its log, and must be told not to. Vite's server here does so while the API is down.
 
 **When to restart it.** Not after an ordinary `build-graph`: that replaces rows in one transaction, and the next request
 reads the new graph. A migration that changes a column the API reads does not require one either, but a restart avoids
@@ -832,7 +835,9 @@ Open <http://127.0.0.1:5173>. The app sends its requests to `/api` there, and th
 
 **What you can do:**
 
-- On the map: choose one of the places, ask for "New places", and go back to earlier ones.
+- On the map: choose one of the places, move the map anywhere and ask for "Search this area", and go back to earlier ones.
+- "See what's around you" shows places near you and how far each is, after your browser has asked you. From your first
+  yes on the app opens there; "Settings" can change that. The exact position stays in your browser.
 - "Open" leads to the page of the chosen place: why to go, music that happened there, the introduction from Wikipedia, a
   small map with address, website and wheelchair access, places nearby, connections to follow, and books. A part is only
   there if there is something for it, and each names its source.

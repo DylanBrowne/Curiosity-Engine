@@ -1,29 +1,29 @@
 import { Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { announce } from '../frame/announce.ts'
-import { Trouble } from '../frame/Trouble.tsx'
 import { useHeading } from '../frame/useHeading.ts'
 import { Wait } from '../frame/Wait.tsx'
-import { around, DOWNTOWN, type Section } from '../geo.ts'
+import { around, DOWNTOWN } from '../geo.ts'
 import type { MapHandle } from '../map/create.ts'
 import { lazyMap } from '../map/lazyMap.ts'
 import { MapBoundary } from '../map/MapBoundary.tsx'
 import type { MapViewProps } from '../map/MapView.tsx'
 import { ExternalLink } from '../parts/ExternalLink.tsx'
+import { useMediaQuery } from '../parts/useMediaQuery.ts'
+import { settings, useSettings } from '../settings/settings.ts'
 import { words } from '../words.ts'
-import { nextSet } from './next.ts'
+import { useMayAskSilently, usePosition } from './locate.ts'
+import { Messages } from './Messages.tsx'
 import { Panel } from './Panel.tsx'
 import { PlaceList } from './PlaceList.tsx'
 import { placeToShow } from './show.ts'
 import { sets } from './sets.ts'
+import { useAsking } from './useAsking.ts'
 import './Explore.css'
 
 const MapView = lazyMap<MapViewProps>(() => import('../map/MapView.tsx'))
 
-// What became of the last request made from a step in the history.
-// `by` is the button that was clicked, null if the screen asked by itself. `trouble` is what went wrong. It stays, with its button, while the next request is on its way.
-type Button = 'new' | 'retry' | 'region'
-type Status = { entry: string; section: Section | null; include: string | undefined; asking: boolean; by: Button | null; trouble: 'failed' | 'empty' | null }
+const PHONE = '(max-width: 47.4375em)'
 
 /** The ID of the set that a step in the history shows, which a reload keeps. */
 function setIn(state: unknown): string | null {
@@ -35,9 +35,6 @@ export function Explore() {
   const location = useLocation()
   const navigate = useNavigate()
   const [, redraw] = useReducer((count: number) => count + 1, 0)
-  const [status, setStatus] = useState<Status | null>(null)
-  const pending = useRef<{ entry: string; stop: AbortController } | null>(null)
-  const mounted = useRef(false)
   // What had the focus when an answer came, and whether a place was chosen: both matter only
   // once the screen shows the result.
   const focused = useRef<Element | null>(null)
@@ -60,9 +57,32 @@ export function Explore() {
   const toShow = placeToShow(location.state)
   const set = own ?? (toShow ? null : sets.lastShown())
   const place = set ? (set.places.find((one) => one.qid === set.selected) ?? null) : null
-  const now = status?.entry === location.key ? status : null
-  // Nor is what became of the requests of another step kept: one can come back to it.
-  if (status && !now) setStatus(null)
+
+  const { now, openingAt, ask, seeAround, open, leave } = useAsking({
+    entry: location.key,
+    // Where the reader may be, the map waits until that is known, so that it does not travel there.
+    opensAt: () => (!set && !toShow && settings.get().location === 'always' ? null : around(toShow?.at ?? DOWNTOWN)),
+    answered: () => {
+      focused.current = document.activeElement
+    },
+    came: (next) => {
+      brought.current = next.id
+      // A step of its own, unless this one showed no places yet. The button stays where it is.
+      void navigate('/', { state: { set: next.id }, replace: !own, preventScrollReset: true })
+    },
+  })
+
+  const chosenSettings = useSettings()
+  const position = usePosition()
+  const may = useMayAskSilently()
+  const narrow = useMediaQuery(PHONE)
+  // On a phone with the map, no sentence stands on the map.
+  const below = narrow && !missing
+  const offered = chosenSettings.location !== 'never'
+  // Until the reader has given their location once, to the app or for good to the browser.
+  const note = set && offered && !position && may === false && <p className="offer-note">{words.places.offer}</p>
+  // With the map still held back, its sign of loading says that the reader is looked for.
+  const messages = openingAt ? <Messages now={now} ask={ask} /> : null
   // Until then the heading has not got the place's name, which a screen reader should hear only once.
   const heading = useHeading(words.name, !toShow || now?.trouble != null)
 
@@ -78,41 +98,6 @@ export function Explore() {
     sets.select(set.id, qid)
     chosen.current = true
     redraw()
-  }
-
-  function ask(section: Section | null, by: Button | null, include?: string) {
-    if (pending.current) return
-    const mine = { entry: location.key, stop: new AbortController() }
-    pending.current = mine
-    const request = { entry: mine.entry, section, include }
-    setStatus({ ...request, asking: true, by, trouble: now?.trouble ?? null })
-
-    const answered = () => {
-      pending.current = null
-      focused.current = document.activeElement
-    }
-    const wentWrong = (trouble: 'failed' | 'empty') => {
-      setStatus({ ...request, asking: false, by: null, trouble })
-      announce(trouble === 'failed' ? words.trouble.notLoaded : words.places.none)
-    }
-    nextSet({ section, include }, mine.stop.signal).then(
-      (next) => {
-        if (pending.current !== mine) return
-        answered()
-        if (next === 'empty') return wentWrong('empty')
-        // The status stays until the new step is there: a button that left before it would hand the
-        // focus to a heading that does not have the place's name yet.
-        announce(words.places.came(next.places.length, next.notice ? words.places[next.notice] : undefined))
-        brought.current = next.id
-        // A step of its own, unless this one showed no places yet. The button stays where it is.
-        void navigate('/', { state: { set: next.id }, replace: !own, preventScrollReset: true })
-      },
-      () => {
-        if (pending.current !== mine) return
-        answered()
-        wentWrong('failed')
-      },
-    )
   }
 
   useLayoutEffect(() => {
@@ -147,32 +132,14 @@ export function Explore() {
 
   useEffect(() => {
     toldWhatChanged()
-    // An answer for another step in the history is no longer wanted.
-    if (pending.current && pending.current.entry !== location.key) {
-      pending.current.stop.abort()
-      pending.current = null
-    }
+    leave()
     if (own) return sets.see(own.id)
-    if (toShow) return ask(around(toShow.at), null, toShow.qid)
+    if (toShow) return void ask({ section: around(toShow.at), include: toShow.qid }, null)
     const last = sets.lastShown()
     if (last) void navigate('/', { state: { set: last.id }, replace: true, preventScrollReset: true })
-    else ask(around(DOWNTOWN), null)
+    else void open()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Only a step in the history starts something.
   }, [location.key])
-
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-      // Strict mode takes the screen away and puts it back at once. Only if it stays away is the
-      // request given up, so that opening sends one request and not two.
-      queueMicrotask(() => {
-        if (mounted.current) return
-        pending.current?.stop.abort()
-        pending.current = null
-      })
-    }
-  }, [])
 
   return (
     <div
@@ -181,7 +148,7 @@ export function Explore() {
         lastFocus.current = event.target
       }}
     >
-      <Panel heading={heading} place={place} notice={set?.notice ?? null} />
+      <Panel heading={heading} place={place} notice={set?.notice ?? null} position={position} />
 
       <div className="stage">
         {missing ? (
@@ -189,9 +156,9 @@ export function Explore() {
         ) : (
           <MapBoundary onBroken={noMap}>
             <Suspense fallback={null}>
-              <MapView
+              {openingAt && <MapView
                 set={set}
-                opening={around(toShow?.at ?? DOWNTOWN)}
+                opening={openingAt}
                 handle={map}
                 onSelect={select}
                 onView={(view) => {
@@ -200,40 +167,46 @@ export function Explore() {
                 onReady={onReady}
                 onMissing={noMap}
                 creditPlace={creditPlace}
-              />
+              />}
             </Suspense>
           </MapBoundary>
         )}
-        {!missing && !mapReady && (
+        {!missing && !mapReady && (openingAt || now?.looking) && (
           <div className="map-wait">
-            <Wait what={words.map.loading} />
+            {openingAt ? <Wait key="map" what={words.map.loading} /> : <Wait key="reader" what={words.places.looking} />}
           </div>
         )}
         <div className="controls">
-          {set && (
-            <button
-              type="button"
-              className="button"
-              aria-busy={now?.by === 'new'}
-              // With a map: what is in sight of it. Without one: the last part that was asked for.
-              onClick={() => ask(map.current?.section() ?? set.section, 'new')}
-            >
-              {words.places.new}
-            </button>
-          )}
-          {now?.asking && <Wait what={words.places.loading} />}
-          {now?.trouble === 'failed' && <Trouble busy={now.by === 'retry'} onRetry={() => ask(now.section, 'retry', now.include)} />}
-          {now?.trouble === 'empty' && (
-            <div className="trouble">
-              <p>{words.places.none}</p>
-              <button type="button" className="button" aria-busy={now.by === 'region'} onClick={() => ask(null, 'region')}>
-                {words.places.region}
+          {/* What always lies on the map, which therefore keeps room for it. */}
+          <div className="offers">
+            {set && (
+              <button
+                type="button"
+                className="button"
+                aria-busy={now?.by === 'new'}
+                // With a map: what is in sight of it. Without one: the last part that was asked for.
+                onClick={() => void ask({ section: map.current?.section() ?? set.section }, 'new')}
+              >
+                {missing ? words.places.newWithoutMap : words.places.new}
               </button>
-            </div>
-          )}
+            )}
+            {set && offered && (
+              <button type="button" className="button" aria-busy={now?.by === 'around'} onClick={() => void seeAround()}>
+                {words.places.around}
+              </button>
+            )}
+            {!below && note}
+          </div>
+          {!below && messages}
         </div>
         {!missing && <div className="credit-place" ref={setCreditPlace} />}
       </div>
+      {below && (
+        <div className="below">
+          {note}
+          {messages}
+        </div>
+      )}
 
       {/* Its room is kept while there is no set yet, so that the map does not change its height. */}
       {!set && <div className="set" />}

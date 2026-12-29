@@ -7,7 +7,9 @@ import { read, write } from '../storage.ts'
 export type Size = { width: number; height: number }
 // `size` is that of the map's box when it was stored, `moved` whether the reader moved the map.
 export type View = { center: Point; zoom: number; size?: Size; moved?: boolean }
-export type Notice = 'last' | 'startedOver' | null
+// The sentence that came with a set: about its places, or about where it is.
+const NOTICES = ['last', 'startedOver', 'opensHere', 'notLocated', 'notAllowed', 'nothingAround'] as const
+export type Notice = (typeof NOTICES)[number] | null
 export type PlaceSet = {
   id: string
   places: PlaceCard[]
@@ -15,6 +17,8 @@ export type PlaceSet = {
   section: Section | null
   view: View | null
   notice: Notice
+  /** The set around the reader: the map goes to it. */
+  around?: boolean
 }
 
 const KEY = 'curiosity.sets.1'
@@ -67,7 +71,8 @@ const placeSet = shape({
       moved: orMissing((value) => typeof value === 'boolean'),
     }),
   ),
-  notice: orNull((value) => value === 'last' || value === 'startedOver'),
+  notice: orNull((value) => NOTICES.some((notice) => notice === value)),
+  around: orMissing((value) => typeof value === 'boolean'),
 })
 const stored = shape({ sets: listOf(placeSet), shown: listOf(shape({ qid: text, at: point })), last: orMissing(text) })
 const isStored = (value: unknown): value is Stored => stored(value)

@@ -2,6 +2,8 @@
 .option { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.75rem; min-height: 7rem; padding: .875rem 0; font-size: 1.3125rem; border-top: 1px solid var(--fold); box-shadow: inset 0 1px 0 var(--fold-lit); overflow-wrap: anywhere; }
 .option .about { flex: 1 1 12.5rem; line-height: 1.35; }
 .option .about .small { margin-top: .25rem; font-size: 1rem; line-height: 1.4; text-wrap: balance; }
+/* A line of its own, below the row. */
+.option .then { flex-basis: 100%; font-size: 1rem; line-height: 1.4; }
 
 /* Words in a row, of which the chosen one is pressed into the page. */
 .choices-row { display: flex; flex-wrap: wrap; max-width: 100%; margin-right: -.125rem; }

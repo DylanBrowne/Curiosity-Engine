@@ -220,7 +220,7 @@ export const markers = (page: Page) => page.getByRole('button', { name: /^\d+ / 
 export const chosen = (page: Page) => page.getByRole('region', { name: 'The chosen place' })
 export const heading = (page: Page) => page.getByRole('heading', { level: 1 })
 export const list = (page: Page) => page.getByRole('region', { name: 'The places' }).getByRole('listitem')
-export const newPlaces = (page: Page) => page.getByRole('button', { name: 'New places' })
+export const newPlaces = (page: Page) => page.getByRole('button', { name: 'Search this area' })
 export const inList = (page: Page, place: string) =>
   page.getByRole('region', { name: 'The places' }).getByRole('button', { name: new RegExp(`^${place}( ?,|$)`) })
 export const onMap = (page: Page, place: string) => page.getByRole('button', { name: new RegExp(`^\\d+ ${place}(,|$)`) })
@@ -355,3 +355,70 @@ export const cutOff = (page: Page) =>
     }
     return out
   })
+
+type Spot = { lat: number; lon: number }
+
+declare global {
+  interface Window {
+    /** The reader's location, as a test scripts it. */
+    whereabouts: {
+      asked: number
+      come(spot: Spot): void
+      refuse(code: number): void
+    }
+  }
+}
+
+/**
+ * A location that the test scripts: whether the browser still has to ask, and when a position or a
+ * refusal comes. Playwright's own cannot leave the question open. A yes is kept over a reload, as a
+ * browser does. Call it before the page is opened.
+ */
+export async function scriptedLocation(page: Page, permission: PermissionState = 'prompt'): Promise<void> {
+  await page.addInitScript((first) => {
+    const kept = () => (sessionStorage.getItem('permission') as PermissionState | null) ?? first
+    const status = Object.assign(new EventTarget(), { state: kept() })
+    const answer = (state: PermissionState) => {
+      sessionStorage.setItem('permission', state)
+      if (status.state === state) return
+      status.state = state
+      status.dispatchEvent(new Event('change'))
+    }
+    let latest: { success: PositionCallback; failure: PositionErrorCallback } | undefined
+    window.whereabouts = {
+      asked: 0,
+      come({ lat, lon }) {
+        answer('granted')
+        latest!.success({ coords: { latitude: lat, longitude: lon } } as GeolocationPosition)
+      },
+      refuse(code) {
+        if (code === 1) answer('denied')
+        latest!.failure({ code } as GeolocationPositionError)
+      },
+    }
+    Object.defineProperty(navigator.permissions, 'query', { value: () => Promise.resolve(status) })
+    Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
+      value: (success: PositionCallback, failure: PositionErrorCallback) => {
+        window.whereabouts.asked += 1
+        latest = { success, failure }
+      },
+    })
+  }, permission)
+}
+
+/** How often the app has looked for the location since the page was loaded. */
+export const looked = (page: Page) => page.evaluate(() => window.whereabouts.asked)
+
+/** The browser gives the position that was asked for. Waits until it was asked for. */
+export async function comes(page: Page, spot: Spot, times = 1): Promise<void> {
+  await expect.poll(() => looked(page)).toBe(times)
+  await page.evaluate((at) => window.whereabouts.come(at), spot)
+}
+
+export async function refuses(page: Page, code: 1 | 2, times = 1): Promise<void> {
+  await expect.poll(() => looked(page)).toBe(times)
+  await page.evaluate((error) => window.whereabouts.refuse(error), code)
+}
+
+export const around = (page: Page) => page.getByRole('button', { name: 'See what’s around you' })
+export const map = (page: Page) => page.getByRole('region', { name: 'Map of the places' })

@@ -123,3 +123,16 @@ test('a change to nothing is the first value', async () => {
 
   expect(settings.get()).toEqual(first)
 })
+
+test('the store knows what the reader has chosen, also if it equals the first value', async () => {
+  const { settings } = await load()
+  expect(settings.chose('location')).toBe(false)
+
+  settings.set({ location: 'ask' })
+  expect(settings.chose('location')).toBe(true)
+  vi.resetModules()
+  expect((await load()).settings.chose('location')).toBe(true)
+
+  settings.reset()
+  expect(settings.chose('location')).toBe(false)
+})

@@ -1,9 +1,11 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { locate, usePosition } from '../explore/locate.ts'
 import { sets } from '../explore/sets.ts'
 import { pages } from '../item/pages.ts'
-import { answer, cards, go, mixed, openApp, page, standIn } from '../test-standin.ts'
+import { locationStandIn } from '../test-standin-location.ts'
+import { answer, cards, go, mixed, openApp, page, settle, standIn } from '../test-standin.ts'
 import { settings } from './settings.ts'
 
 beforeEach(() => {
@@ -30,6 +32,7 @@ const rows = [
   ['Less motion', 'The map jumps to a place instead of gliding there.', ['On', 'Off', 'Same as device']],
   ['Open directions in', 'Ask me shows the choice each time.', ['Ask me', 'Google', 'Apple', 'Waze']],
   ['Distances', 'As the crow flies, not by road.', ['Miles', 'Kilometers']],
+  ['Open at my location', 'Your exact position stays in this browser. The map service sees which part of the map is loaded.', ['Always', 'When I ask', 'Never']],
 ] as const
 
 test('each setting is a named group of choices with a line that explains it', async () => {
@@ -197,4 +200,53 @@ test('after a yes, going back to a page that was held asks for it again', async 
 
   expect(calls).toHaveLength(2)
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Place 1')
+})
+
+const location = 'Open at my location'
+const notYet = 'This works once your browser allows it. It asks after a click on “See what’s around you” on the map.'
+
+test('"Open at my location" is the first row of "Going places" and asks the browser nothing', async () => {
+  const browser = locationStandIn('prompt')
+  await openApp('/settings')
+
+  expect(names(location)).toEqual(['Always', 'When I ask', 'Never'])
+  expect(description(location)).toBe('Your exact position stays in this browser. The map service sees which part of the map is loaded.')
+  const going = screen.getByRole('heading', { name: 'Going places' }).parentElement!
+  expect(within(going).getAllByRole('radiogroup')[0]).toBe(group(location))
+  expect(radio(location, 'When I ask').checked).toBe(true)
+  expect(screen.queryByText(notYet, { selector: 'p' })).toBeNull()
+
+  await userEvent.click(radio(location, 'Always'))
+
+  expect(settings.get().location).toBe('always')
+  expect(screen.getByText(notYet, { selector: 'p' })).toBeTruthy()
+  expect(said()).toContain(notYet)
+  expect(browser.asked).toHaveLength(0)
+  await userEvent.click(radio(location, 'Never'))
+  expect(screen.queryByText(notYet, { selector: 'p' })).toBeNull()
+  expect(mixed(document.body)).toEqual([])
+})
+
+test('with a granted permission "Always" needs no further word', async () => {
+  locationStandIn('granted')
+  settings.set({ location: 'always' })
+
+  await openApp('/settings')
+
+  expect(screen.queryByText(notYet, { selector: 'p' })).toBeNull()
+})
+
+test('a reset forgets the position', async () => {
+  const browser = locationStandIn('granted')
+  void locate(10_000)
+  await settle()
+  await browser.come(47.65, -122.35)
+  const position = renderHook(() => usePosition()).result
+  expect(position.current).not.toBeNull()
+  await openApp('/settings')
+
+  await userEvent.click(reset())
+  await userEvent.click(inDialog('Reset all settings'))
+
+  expect(position.current).toBeNull()
 })

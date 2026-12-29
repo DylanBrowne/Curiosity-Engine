@@ -119,7 +119,7 @@ then nothing hints at them.
 │ hook credit               │     •          •               │
 │ [Open]                    │                    ◇           │
 │ ───────────────────────── │                                │
-│ Also on the map           │  [New places]  [My location]   │
+│ Also on the map           │ [Search this area] [Around you]│
 │ • Freeway Park            │                                │
 │ ◇ Soul Pole               │                    map credit  │
 └───────────────────────────┴────────────────────────────────┘
@@ -137,8 +137,9 @@ then nothing hints at them.
 
 - **The app opens at the person's location if they have given it, otherwise on downtown Seattle** (Dylan, 2026-12-27), each with about 10 km
   around it. Half of all suggested places are in the section around downtown.
-- **"New places"** fetches 8 from the visible part of the map. Moving the map never changes the places by itself, so nobody loses the
-  hook they are reading (my call).
+- **"Search this area"** fetches 8 from the visible part of the map (it was called "New places" until Dylan, 2026-12-29,
+  renamed it: the name says that one can move the map anywhere and search there; without a map it is still "New places").
+  Moving the map never changes the places by itself, so nobody loses the hook they are reading (my call).
 - They are spread over the visible part, see section 5.
 - They do not repeat until all in that part have been shown. The last set may have fewer than 8, and then the panel says "These are the
   last new ones here". The next click starts over and says so. The app remembers the last 400 places it has shown, which is 50 sets.
@@ -150,8 +151,8 @@ then nothing hints at them.
 
 **Your location:**
 
-- **The first time** the app opens on downtown Seattle and offers "See what's around you" at the top of the panel. A click on it, or on "My
-  location", makes the browser ask for permission. The app never asks without a click (my call): people refuse a question that comes before
+- **The first time** the app opens on downtown Seattle and offers "See what's around you", a button on the map next to "Search this
+  area". A click on it makes the browser ask for permission. The app never asks without a click (my call): people refuse a question that comes before
   they know what it is for, and a browser remembers the no.
 - **After a yes the app opens there from then on.** It says so once, and the setting turns it off. If the location does not come within 3
   seconds, or there are no places around it, the app opens on downtown Seattle and says why. Going back or loading the page again keeps the
@@ -333,7 +334,7 @@ and what is loaded: the pictures, and the part of the map, which after "My locat
 | Loading | The frame of the page at once, and a sign of loading after 300 ms |
 | The API does not answer, or 503 | What failed in a sentence, and "Try again". The places that are there stay |
 | Unknown item (404) | "We have no page for this", with a link to Explore |
-| No WebGL2, or the map does not load | The panel and the list take the whole width, with one line that the map is missing. "New places" then uses the last part of the map, or the opening one |
+| No WebGL2, or the map does not load | The panel and the list take the whole width, with one line that the map is missing. The button for new places, here called "New places" and not "Search this area" (Dylan, 2026-12-29: there is no area to see), then uses the last part of the map, or the opening one |
 | A picture does not load | The card without a picture |
 | Location denied or not found | A sentence, and everything else works |
 

@@ -59,7 +59,21 @@ export const words = {
   places: {
     chosen: 'The chosen place',
     all: 'The places',
-    new: 'New places',
+    new: 'Search this area',
+    // Without a map there is no area to see.
+    newWithoutMap: 'New places',
+    around: 'See what\u2019s around you',
+    offer: 'Your browser asks first. Our server gets the area around you, never the exact spot.',
+    looking: 'Looking for your location',
+    denied: 'This app may not use your location. You can allow it in your browser\u2019s settings for this site',
+    notFound: 'Your location could not be found',
+    noneAround: 'We have nothing around you yet',
+    // What came with a set.
+    opensHere: 'From now on the app opens at your location. You can change this in Settings',
+    notLocated: 'Your location could not be found, so this is downtown Seattle',
+    notAllowed: 'This app may not use your location, so this is downtown Seattle. You can allow it in your browser\u2019s settings for this site',
+    nothingAround: 'We have nothing around you yet, so this is downtown Seattle',
+    fromYou: (distance: string) => `${distance} from you`,
     loading: 'Loading places',
     none: 'We have no places in this part of the map',
     region: 'Show the whole region',
@@ -137,6 +151,14 @@ export const words = {
     motion: { title: 'Less motion', note: 'The map jumps to a place instead of gliding there.' },
     directions: { title: 'Open directions in', note: 'Ask me shows the choice each time.', ask: 'Ask me', google: 'Google', apple: 'Apple', waze: 'Waze' },
     distances: { title: 'Distances', note: 'As the crow flies, not by road.', mi: 'Miles', km: 'Kilometers' },
+    location: {
+      title: 'Open at my location',
+      note: 'Your exact position stays in this browser. The map service sees which part of the map is loaded.',
+      always: 'Always',
+      ask: 'When I ask',
+      never: 'Never',
+      notAllowedYet: 'This works once your browser allows it. It asks after a click on \u201cSee what\u2019s around you\u201d on the map.',
+    },
     reset: {
       title: 'Start over',
       note: 'Puts every setting back to how it was.',

@@ -5,12 +5,14 @@ import './Choice.css'
  * A setting with its choices, of which one is chosen. Real radio buttons: they bring the arrow keys,
  * the one stop for Tab and the right words for a screen reader by themselves.
  */
-export function Choice<Value extends string>({ title, note, choices, chosen, onChoose }: {
+export function Choice<Value extends string>({ title, note, choices, chosen, onChoose, then }: {
   title: string
   note: string
   choices: readonly (readonly [Value, string])[]
   chosen: Value
   onChoose: (value: Value) => void
+  /** A sentence below the row, about what was chosen. */
+  then?: string
 }) {
   const id = useId()
   return (
@@ -27,6 +29,7 @@ export function Choice<Value extends string>({ title, note, choices, chosen, onC
           </label>
         ))}
       </div>
+      {then && <p className="small then">{then}</p>}
     </div>
   )
 }

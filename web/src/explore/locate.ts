@@ -1,0 +1,115 @@
+// Where the reader is. The position stays in memory: it is never stored and never sent, only used
+// for the sides of a part of the map (rounded, see geo.ts) and for distances.
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import type { Point } from '../geo.ts'
+import { settings } from '../settings/settings.ts'
+
+export type Found = Point | 'denied' | 'notFound'
+
+// A position this old is as good as a new one for what is around someone.
+const OLDEST = 5 * 60_000
+// Only against a browser that never answers: in some its limit counts while its question is open.
+const STUCK = 5 * 60_000
+// The code of a GeolocationPositionError.
+const PERMISSION_DENIED = 1
+
+let held: Point | null = null
+// Raised by forgetting, so that a position that is on its way then is not held.
+let forgotten = 0
+const listeners = new Set<() => void>()
+
+function hold(position: Point | null): void {
+  held = position
+  listeners.forEach((listener) => listener())
+}
+
+export function forgetPosition(): void {
+  forgotten += 1
+  hold(null)
+}
+
+// "Never" forgets what is known, also if it was chosen in another tab.
+settings.subscribe(() => {
+  if (settings.get().location === 'never') forgetPosition()
+})
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+export const usePosition = (): Point | null => useSyncExternalStore(subscribe, () => held)
+
+/** What the browser says about the permission, or null if it cannot say. */
+async function permission(): Promise<PermissionStatus | null> {
+  if (!('permissions' in navigator)) return null
+  try {
+    return await navigator.permissions.query({ name: 'geolocation' })
+  } catch {
+    return null
+  }
+}
+
+/** Whether looking for the location asks the reader nothing. */
+export async function mayAskSilently(): Promise<boolean> {
+  return (await permission())?.state === 'granted'
+}
+
+/** The same for a screen, and it follows the permission. Null until the browser has said. */
+export function useMayAskSilently(): boolean | null {
+  const [may, setMay] = useState<boolean | null>(null)
+  useEffect(() => {
+    let wanted = true
+    let status: PermissionStatus | null = null
+    const tell = () => setMay(status?.state === 'granted')
+    void permission().then((found) => {
+      if (!wanted) return
+      status = found
+      status?.addEventListener('change', tell)
+      tell()
+    })
+    return () => {
+      wanted = false
+      status?.removeEventListener('change', tell)
+    }
+  }, [])
+  return may
+}
+
+/**
+ * Looks for the reader, which makes the browser ask if it has to. `patience` counts from the moment
+ * the browser may look, not while its question is open. `signal` gives the search up: a position
+ * that comes then is not held.
+ */
+export async function locate(patience: 3_000 | 10_000, signal?: AbortSignal): Promise<Found> {
+  if (!('geolocation' in navigator)) return 'notFound'
+  const status = await permission()
+  if (signal?.aborted) return 'notFound'
+  const asked = forgotten
+
+  return new Promise((resolve) => {
+    let clock: ReturnType<typeof setTimeout> | undefined
+    let over = false
+    const done = (found: Found) => {
+      if (over) return
+      over = true
+      clearTimeout(clock)
+      status?.removeEventListener('change', startClock)
+      signal?.removeEventListener('abort', giveUp)
+      if (typeof found === 'object' && asked === forgotten) hold(found)
+      resolve(found)
+    }
+    const giveUp = () => done('notFound')
+    const startClock = () => {
+      if (status?.state === 'granted') clock ??= setTimeout(giveUp, patience)
+    }
+    signal?.addEventListener('abort', giveUp)
+    status?.addEventListener('change', startClock)
+    startClock()
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => done({ lat: coords.latitude, lon: coords.longitude }),
+      (error) => done(error.code === PERMISSION_DENIED ? 'denied' : 'notFound'),
+      { enableHighAccuracy: false, maximumAge: OLDEST, timeout: status ? STUCK : patience },
+    )
+  })
+}

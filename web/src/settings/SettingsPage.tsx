@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { forgetPosition, useMayAskSilently } from '../explore/locate.ts'
 import { sets } from '../explore/sets.ts'
 import { announce } from '../frame/announce.ts'
 import { useHeading } from '../frame/useHeading.ts'
@@ -14,6 +15,9 @@ const say = words.settings
 export function SettingsPage() {
   const heading = useHeading(say.heading)
   const chosen = useSettings()
+  const may = useMayAskSilently()
+  // "Always" would then do nothing and say nothing.
+  const notYet = chosen.location === 'always' && may === false
 
   return (
     <article className="settings">
@@ -55,6 +59,17 @@ export function SettingsPage() {
         <section className="part">
           <h2>{say.goingPlaces}</h2>
           <Choice
+            title={say.location.title}
+            note={say.location.note}
+            choices={[['always', say.location.always], ['ask', say.location.ask], ['never', say.location.never]]}
+            chosen={chosen.location}
+            onChoose={(location) => {
+              settings.set({ location })
+              if (location === 'always' && may === false) announce(say.location.notAllowedYet)
+            }}
+            then={notYet ? say.location.notAllowedYet : undefined}
+          />
+          <Choice
             title={say.directions.title}
             note={say.directions.note}
             choices={[['ask', say.directions.ask], ['google', say.directions.google], ['apple', say.directions.apple], ['waze', say.directions.waze]]}
@@ -92,6 +107,7 @@ function StartOver() {
     settings.reset()
     sets.clear()
     pages.clear()
+    forgetPosition()
   }
 
   return (

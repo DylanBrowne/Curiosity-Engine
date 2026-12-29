@@ -182,17 +182,17 @@ test('by keyboard alone: one stop for each group, arrows, and the question', asy
   })
 
   const stops: (string | null | undefined)[] = []
-  for (let press = 0; press < 10; press++) {
+  for (let press = 0; press < 11; press++) {
     await page.keyboard.press('Tab')
     stops.push(await focused())
   }
   expect(stops).toEqual([
     'Curiosity Engine', 'Explore', 'Settings', 'Appearance: Same as device', 'Text size: Normal', 'High contrast: Same as device',
-    'Less motion: Same as device', 'Open directions in: Ask me', 'Distances: Miles', 'Reset all settings',
+    'Less motion: Same as device', 'Open at my location: When I ask', 'Open directions in: Ask me', 'Distances: Miles', 'Reset all settings',
   ])
 
   // Back to the text size, and one to the right of it.
-  for (let press = 0; press < 5; press++) await page.keyboard.press('Shift+Tab')
+  for (let press = 0; press < 6; press++) await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('ArrowRight')
   await expect(radio(page, 'Text size', 'Large')).toBeChecked()
   await expect(radio(page, 'Text size', 'Large')).toBeFocused()
@@ -223,7 +223,7 @@ test('every choice is a target of at least 24 by 24 px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 })
   await page.goto('/settings')
   const all = page.getByRole('radio')
-  await expect(all).toHaveCount(18)
+  await expect(all).toHaveCount(21)
   for (const one of await all.all()) {
     const box = (await one.boundingBox())!
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24)
@@ -272,7 +272,7 @@ for (const [what, prepare] of [
     }
 
     await page.goto('/settings')
-    await expect(page.getByRole('radio')).toHaveCount(18)
+    await expect(page.getByRole('radio')).toHaveCount(21)
     await fits()
     await button(page, 'Reset all settings').click()
     await expect(dialog(page)).toBeVisible()

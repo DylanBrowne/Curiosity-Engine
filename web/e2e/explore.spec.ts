@@ -88,7 +88,7 @@ test('a place can be chosen on the map and in the list, and the other follows', 
   await expect(onMap(page, second!)).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('"New places" shows eight that were not shown yet', async ({ page }) => {
+test('"Search this area" shows eight that were not shown yet', async ({ page }) => {
   const { asked } = await standIn(page)
   await open(page)
   const before = await names(page)
@@ -189,7 +189,8 @@ test('without the map, the list does everything', async ({ page }) => {
   await expect(markers(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Zoom in' })).toHaveCount(0)
 
-  await newPlaces(page).click()
+  // There is no area to see, so the button keeps its older name.
+  await page.getByRole('button', { name: 'New places' }).click()
   await after(page, before)
   // With no map to look at, the same part is asked for again.
   expect(asked[1]!.startsWith(`${asked[0]}&exclude=`)).toBe(true)
@@ -234,7 +235,7 @@ test('at 360 px nothing scrolls sideways', async ({ page }) => {
 })
 
 for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]] as const) {
-  test(`no marker lies below a button after "New places", ${width}x${height}`, async ({ page }) => {
+  test(`no marker lies below a button after "Search this area", ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await standIn(page)
     await open(page)

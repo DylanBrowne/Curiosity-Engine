@@ -73,12 +73,12 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
 
   const keep = (view: View) => latest.current.onView({ ...view, moved: moved.current })
 
-  /** Measures anew what covers the map. True if it has to keep other room free than before. */
-  function makeRoom(): boolean {
+  /** Measures anew what covers the map: whether the room it keeps free is another, or larger on a side. */
+  function makeRoom(): { other: boolean; more: boolean } {
     const ground = box.current
     // The shore's parent holds the map and all that lies on it.
     const stage = ground?.closest('.map-paper')?.parentElement
-    if (!ground || !stage || !reach.current) return false
+    if (!ground || !stage || !reach.current) return { other: false, more: false }
     const { covers, rem } = measure(ground, stage)
     // On a phone the credit is at the top, and the zoom buttons start below it.
     stage.style.setProperty('--covered-top', `${covers.top}px`)
@@ -86,18 +86,20 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
     const before = padding.current
     const next = covered(atFoot, width, window.innerWidth, shore, covers, rem)
     padding.current = next
-    return (['top', 'bottom', 'left', 'right'] as const).some((side) => next[side] !== before[side])
+    const sides = ['top', 'bottom', 'left', 'right'] as const
+    return { other: sides.some((side) => next[side] !== before[side]), more: sides.some((side) => (next[side] ?? 0) > (before[side] ?? 0)) }
   }
 
   /** For another size of the screen, or another room that what lies on the map takes. */
   function follow(map: MapHandle) {
-    const otherRoom = makeRoom()
+    // Less room to keep free hides nothing, so nothing moves for it, as when the offer of the location goes.
+    const { more } = makeRoom()
     map.pad(padding.current, reach.current?.lying ?? false)
     const { size } = map.view()
     const was = sized.current
     const now = latest.current.set
     const atFoot = reach.current?.lying ?? false
-    if (!was || !now || (!otherRoom && sameSize(was.size, size) && was.lying === atFoot)) return
+    if (!was || !now || (!more && sameSize(was.size, size) && was.lying === atFoot)) return
     sized.current = { size, lying: atFoot }
     // A drag just let go may still glide. It ends first, so that it counts.
     map.stay()
@@ -194,8 +196,8 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
     const first = shown.current === null
     shown.current = set.id
     chosen.current = set.selected
-    // What lies on the map may be there only now, such as the button for new places.
-    const otherRoom = makeRoom()
+    // What lies on the map may be there only now, such as the buttons for places.
+    const { other: otherRoom } = makeRoom()
     // Only then: this also takes the box's new size, which the comparison below must not see yet.
     if (otherRoom) map.pad(padding.current, window.matchMedia(PHONE).matches)
     // A move that still runs ends here, before `moved` is set for the new set: ending a move of the
@@ -221,8 +223,10 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
     } else if (kept) adapt(map, set, false)
     else if (first) map.fit(set.section ?? boundsOf(set.places.map((place) => place.location)))
     else if (!set.section) map.fit(boundsOf(set.places.map((place) => place.location)))
+    // The reader asked to see what is around them: the map goes there.
+    else if (set.around) map.fit(set.section)
     else {
-      // "New places" asked for what was in sight then. The map stays if that still shows every place,
+      // "Search this area" asked for what was in sight then. The map stays if that still shows every place,
       // compared as the API got it, rounded outward. Kept for going back.
       const seen = outward(map.section())
       if (set.places.every((place) => contains(seen, place.location))) keep(map.view())

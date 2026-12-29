@@ -2,14 +2,15 @@
 // place was asked for, which comes with others around it.
 import { getPlaces, type PlaceCard } from '../api/client.ts'
 import type { Section } from '../geo.ts'
-import { sets, type PlaceSet } from './sets.ts'
+import { sets, type Notice, type PlaceSet } from './sets.ts'
 
 // As many as the API gives at once.
 const FULL = 8
 
 /** Asks for the next places and stores them. 'empty' if the section has none. */
 export async function nextSet(
-  { section, include }: { section: Section | null; include?: string },
+  // `notice` is said with the set, before anything about its places. `around`: it is around the reader.
+  { section, include, notice, around }: { section: Section | null; include?: string; notice?: Notice; around?: boolean },
   signal?: AbortSignal,
 ): Promise<PlaceSet | 'empty'> {
   const ask = async (exclude: string[]) => {
@@ -36,7 +37,8 @@ export async function nextSet(
     selected: first.qid,
     section,
     view: null,
-    notice: startsOver ? 'startedOver' : !tooFew && answer.remaining === 0 ? 'last' : null,
+    notice: notice ?? (startsOver ? 'startedOver' : !tooFew && answer.remaining === 0 ? 'last' : null),
+    ...(around && { around }),
   }
   sets.add(set)
   return set

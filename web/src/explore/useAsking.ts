@@ -1,0 +1,174 @@
+// What Explore asks for and what becomes of it: the places of a part of the map, and the places
+// around the reader, after a click or when the app opens. One request at a time.
+import { useEffect, useRef, useState } from 'react'
+import { announce } from '../frame/announce.ts'
+import { around, DOWNTOWN, type Section } from '../geo.ts'
+import { settings } from '../settings/settings.ts'
+import { words } from '../words.ts'
+import { locate, mayAskSilently } from './locate.ts'
+import { nextSet } from './next.ts'
+import type { Notice, PlaceSet } from './sets.ts'
+
+export type Request = { section: Section | null; include?: string; notice?: Notice; around?: boolean }
+// The button that was clicked, null if the screen asked by itself.
+type Button = 'new' | 'retry' | 'region' | 'around'
+export type Trouble =
+  // With what was asked, for another try.
+  | { what: 'failed'; request: Request }
+  | { what: 'empty' | 'emptyAround' | 'denied' | 'notFound' }
+// What became of the last request made from a step in the history.
+type Status = { entry: string; asking: boolean; looking: boolean; by: Button | null; trouble: Trouble | null }
+const never = () => settings.get().location === 'never'
+// What runs: a search for the reader with the request around them, or the request of an area.
+type Running = { entry: string; kind: 'area' | 'around'; stop: AbortController }
+
+const said = {
+  failed: words.trouble.notLoaded,
+  empty: words.places.none,
+  emptyAround: words.places.noneAround,
+  denied: words.places.denied,
+  notFound: words.places.notFound,
+}
+
+/**
+ * `entry` is the step in the history. `opensAt` is where the map opens if there is no set yet, null
+ * while that is not known. `answered` is called when an answer came, `came` when it is a set.
+ */
+export function useAsking({ entry, opensAt, answered, came }: {
+  entry: string
+  opensAt: () => Section | null
+  answered: () => void
+  came: (set: PlaceSet) => void
+}) {
+  const [status, setStatus] = useState<Status | null>(null)
+  const [openingAt, setOpeningAt] = useState(opensAt)
+  const running = useRef<Running | null>(null)
+  const mounted = useRef(false)
+
+  const now = status?.entry === entry ? status : null
+  // Nor is what became of the requests of another step kept: one can come back to it.
+  if (status && !now) setStatus(null)
+
+  /** Null if the same is on its way: a second click does not ask twice. Anything else gives way. */
+  function start(kind: Running['kind']): Running | null {
+    if (running.current?.kind === kind) return null
+    running.current?.stop.abort()
+    return (running.current = { entry, kind, stop: new AbortController() })
+  }
+
+  function show(mine: Running, by: Button | null, looking: boolean) {
+    // What could not be loaded stays, with its button, while the next request is on its way. A word
+    // about the location does not.
+    const before = now?.trouble
+    const lasting = before && before.what !== 'denied' && before.what !== 'notFound' ? before : null
+    setStatus({ entry: mine.entry, asking: true, looking, by, trouble: lasting })
+  }
+
+  function done() {
+    running.current = null
+    answered()
+  }
+
+  function wentWrong(mine: Running, trouble: Trouble) {
+    done()
+    setStatus({ entry: mine.entry, asking: false, looking: false, by: null, trouble })
+    announce(said[trouble.what])
+  }
+
+  /** Asks for the places and shows them. True if the part has none, which is left to the caller. */
+  async function load(mine: Running, request: Request): Promise<boolean> {
+    // The first yes: who never chose this setting is taken to want it from now on.
+    const firstYes = request.around === true && !settings.chose('location')
+    let next
+    try {
+      next = await nextSet(firstYes ? { ...request, notice: 'opensHere' } : request, mine.stop.signal)
+    } catch {
+      if (running.current === mine) wentWrong(mine, { what: 'failed', request })
+      return false
+    }
+    if (running.current !== mine) return false
+    if (next === 'empty') return true
+    done()
+    // Only now that there are places around the reader: the sentence promises them.
+    if (firstYes) settings.set({ location: 'always' })
+    // The status stays until the new step is there: a button that left before it would hand the
+    // focus to a heading that does not have the place's name yet.
+    announce(words.places.came(next.places.length, next.notice ? words.places[next.notice] : undefined))
+    came(next)
+    return false
+  }
+
+  async function ask(request: Request, by: Button | null) {
+    const mine = start('area')
+    if (!mine) return
+    show(mine, by, false)
+    if (await load(mine, request)) wentWrong(mine, { what: request.around ? 'emptyAround' : 'empty' })
+  }
+
+  /** The places around the reader, asked with a click. This is when the browser may ask them. */
+  async function seeAround() {
+    const mine = start('around')
+    if (!mine) return
+    show(mine, 'around', true)
+    const found = await locate(10_000, mine.stop.signal)
+    if (running.current !== mine) return
+    // "Never", chosen meanwhile in another tab.
+    if (never()) {
+      done()
+      return setStatus(null)
+    }
+    if (typeof found === 'string') return wentWrong(mine, { what: found })
+    show(mine, 'around', false)
+    if (await load(mine, { section: around(found), around: true })) wentWrong(mine, { what: 'emptyAround' })
+  }
+
+  /**
+   * The first places of a tab: around the reader if they want that and the browser has nothing to
+   * ask, otherwise around downtown.
+   */
+  async function open() {
+    const mine = start('area')
+    if (!mine) return
+    show(mine, null, false)
+    const downtown = around(DOWNTOWN)
+    let request: Request = { section: downtown }
+    if (settings.get().location === 'always' && (await mayAskSilently()) && running.current === mine) {
+      mine.kind = 'around'
+      show(mine, null, true)
+      const found = await locate(3_000, mine.stop.signal)
+      if (typeof found === 'string') request.notice = found === 'denied' ? 'notAllowed' : 'notLocated'
+      else if (!never()) request = { section: around(found), around: true }
+    }
+    if (running.current !== mine) return
+    setOpeningAt(request.section)
+    show(mine, null, false)
+    if (!(await load(mine, request))) return
+    // Nothing around the reader: downtown, which has places, with a second request.
+    if (!request.around || (await load(mine, { section: downtown, notice: 'nothingAround' }))) {
+      wentWrong(mine, { what: 'empty' })
+    }
+  }
+
+  /** Gives up what was asked from another step in the history: its answer is no longer wanted. */
+  function leave() {
+    if (!running.current || running.current.entry === entry) return
+    running.current.stop.abort()
+    running.current = null
+  }
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      // Strict mode takes the screen away and puts it back at once. Only if it stays away is the
+      // request given up, so that opening sends one request and not two.
+      queueMicrotask(() => {
+        if (mounted.current) return
+        running.current?.stop.abort()
+        running.current = null
+      })
+    }
+  }, [])
+
+  return { now, openingAt, ask, seeAround, open, leave }
+}
