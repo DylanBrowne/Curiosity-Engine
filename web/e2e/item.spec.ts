@@ -23,7 +23,7 @@ const here = (change: Partial<ItemPage> = {}) =>
 const main = (page: Page) => page.getByRole('main')
 const named = (page: Page, name: string) => main(page).getByRole('link', { name, exact: true })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const onTheMap = (page: Page) => named(page, 'Show on the map')
+const onTheMap = (page: Page) => button(page, 'Show on the map')
 const smallMap = (page: Page) => page.getByRole('region', { name: /^Map of .+ and places nearby$/ })
 const scrolled = (page: Page) => page.evaluate(() => window.scrollY)
 

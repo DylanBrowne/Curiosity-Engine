@@ -1,7 +1,7 @@
 # ADR 0014: The web app uses a free map service, and tells the API what it has shown
 
 - Status: Proposed, 2026-12-27. Dylan chose the map and approved the design with the rest. The requests of the API are built,
-  the app is not.
+  and so are the app's map and pages. Settings and your location are not built.
 - Date: 2026-12-27
 - Builds on [ADR 0008](0008-separate-read-only-api.md) (the API only reads, and a position is private) and
   [ADR 0012](0012-nearby-and-little-known-places.md) (which places the app leads to, and in which mix)

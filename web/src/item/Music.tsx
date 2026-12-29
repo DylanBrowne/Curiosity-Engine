@@ -8,8 +8,8 @@ import { shownHook } from './shownHook.ts'
 
 export function Music({ page }: { page: Page }) {
   // What the reason to go already tells is not told twice.
-  const told = shownHook(page)?.source.url
-  const moments = page.music.filter((moment) => moment.source.url !== told)
+  const told = toldByHook(page)
+  const moments = page.music.filter((moment) => moment !== told)
   if (moments.length === 0) return null
 
   return (
@@ -31,6 +31,19 @@ export function Music({ page }: { page: Page }) {
         ))}
       </p>
     </Section>
+  )
+}
+
+/**
+ * The one moment that the hook tells, if any. The address alone does not say which: all sessions at a
+ * place have the same one, so the text or the artist has to fit too.
+ */
+function toldByHook(page: Page): Moment | undefined {
+  const hook = shownHook(page)
+  if (!hook) return undefined
+  return page.music.find(
+    ({ source, text, artistName }) =>
+      source.url === hook.source.url && (text === hook.text || (artistName !== null && hook.text.includes(artistName))),
   )
 }
 

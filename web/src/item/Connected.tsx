@@ -70,8 +70,8 @@ function Credit({ page }: { page: Page }) {
         <Fragment key={name}>
           {number > 0 && <span>{words.credit.between}</span>}
           <span>{words.credit.listFrom(name)}</span>
-          {entries.map(({ label, source }, index) => (
-            <Fragment key={source.url}>
+          {entries.map(({ key, label, source }, index) => (
+            <Fragment key={key}>
               {index > 0 && <span>{words.credit.comma}</span>}
               <ExternalLink href={source.url}>{label}</ExternalLink>
             </Fragment>

@@ -39,6 +39,38 @@ test('musicTheHookTellsIsLeftOut', async () => {
   expect(credit().textContent).toBe('From MusicBrainz: Album 2')
 })
 
+// All sessions at a place have one address, MusicBrainz's page of the place.
+const PLACE = { name: 'MusicBrainz', url: 'https://musicbrainz.org/place/7', license: 'CC0-1.0', licenseUrl: null }
+const session = (number: number, change: Partial<Moment> = {}) =>
+  moment(number, { kind: 'session', title: null, text: `Band ${number} recorded here.`, source: PLACE, ...change })
+const toldAs = (text: string) => ({ hook: { kind: 'music', text, source: PLACE } })
+
+test('of the sessions with one address, only the one the hook tells is left out', async () => {
+  await show([session(1), session(2)], toldAs('Band 2 recorded here.'))
+
+  expect(rows()).toEqual(['Band 1 recorded here.'])
+  expect(credit().textContent).toBe('From MusicBrainz: Band 1')
+})
+
+test('a hook in other words leaves out one session of the artist it names, and no more', async () => {
+  const first = session(1, { text: 'Band 1 recorded here in 1990.', on: '1990' })
+  const later = session(1, { text: 'Band 1 recorded here in 1994.', on: '1994' })
+
+  await show([session(2), first, later], toldAs('Band 1 played here'))
+
+  expect(rows()).toEqual([session(2).text, later.text])
+  expect(credit().textContent).toBe('From MusicBrainz: Band 2, Band 1')
+})
+
+test.each([
+  ['of another artist', toldAs('Band 3 recorded here.')],
+  ['with another address', { hook: { kind: 'music', text: session(1).text, source: moment(9).source } }],
+])('no session is left out for a hook %s', async (_, change) => {
+  await show([session(1), session(2, { artistName: null, artistQid: null })], change)
+
+  expect(rows()).toEqual([session(1).text, session(2).text])
+})
+
 test('a hook that is not shown leaves the music in the list', async () => {
   const told = moment(1)
 

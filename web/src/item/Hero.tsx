@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { Link } from 'react-router'
+import { useNavigate } from 'react-router'
 import type { Page } from '../api/client.ts'
 import { Credits } from '../parts/Credits.tsx'
 import { Picture } from '../parts/Picture.tsx'
@@ -32,9 +32,7 @@ export function Hero({ page, heading }: { page: Page; heading: Ref<HTMLHeadingEl
         {page.suggested && page.location && (
           <div className="actions">
             <Directions point={page.location} />
-            <Link className="button" to="/" state={showState(page.qid, page.location)}>
-              {words.item.showOnMap}
-            </Link>
+            <ShowOnMap state={showState(page.qid, page.location)} />
           </div>
         )}
         <Credits hook={hook} image={image} />
@@ -45,5 +43,18 @@ export function Hero({ page, heading }: { page: Page; heading: Ref<HTMLHeadingEl
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * A button and no link: its address could only be that of the map, which opened in a new tab would
+ * show places around downtown without this one.
+ */
+function ShowOnMap({ state }: { state: ReturnType<typeof showState> }) {
+  const navigate = useNavigate()
+  return (
+    <button type="button" className="button" onClick={() => void navigate('/', { state })}>
+      {words.item.showOnMap}
+    </button>
   )
 }

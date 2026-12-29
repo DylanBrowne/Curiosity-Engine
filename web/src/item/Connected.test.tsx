@@ -210,22 +210,25 @@ test('repeatedEnd: the step is said once, and the one whose line was left out st
   expect(credits()).toEqual(['From MusicBrainz: Item 3'])
 })
 
-test('aLinkNamesAnotherSource: one line with each source and each address once', async () => {
+test('aLinkNamesAnotherSource: one line with each source, and each item once for each address', async () => {
   const other = { name: 'Elsewhere', url: 'https://elsewhere.test/9', license: 'CC0-1.0', licenseUrl: null }
   const first = link('recorded_here', 'out', 2, musicBrainz(1))
 
   await show({
     connected: [first, link('architect', 'out', 3), link('genre', 'out', 4, other)],
     trails: [
-      // The same entry again, for another item, is named once.
+      // One address for two items, as all sessions at a place have: each of them is credited.
+      trail(first, link('recorded_here', 'in', 5, musicBrainz(1))),
+      // The same item with the same address again stands once.
       trail(first, link('recorded_here', 'in', 5, musicBrainz(1))),
       trail(first, link('recorded_here', 'in', 6, musicBrainz(6))),
       trail(link('part_of', 'out', 7), link('part_of', 'in', 8, musicBrainz(8))),
     ],
   })
 
-  expect(credits()).toEqual(['From MusicBrainz: Item 2, Item 6, Item 8. From Elsewhere: Item 4'])
+  expect(credits()).toEqual(['From MusicBrainz: Item 2, Item 5, Item 6, Item 8. From Elsewhere: Item 4'])
   const credit = connected()!.querySelector<HTMLElement>('.credit')!
+  expect(within(credit).getByRole('link', { name: 'Item 5' }).getAttribute('href')).toBe('https://musicbrainz.org/release/1')
   expect(within(credit).getByRole('link', { name: 'Item 6' }).getAttribute('href')).toBe('https://musicbrainz.org/release/6')
   expect(within(credit).getByRole('link', { name: 'Item 4' }).getAttribute('href')).toBe('https://elsewhere.test/9')
   expect(mixed(connected()!)).toEqual([])

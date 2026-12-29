@@ -224,13 +224,14 @@ test('nearby: an answer that comes after the reader has left changes the held pa
   await go(router, '/items/Q2')
   calls[2]!.answer(page(2, { nearby: neighbors(30, 2), nearbyTotal: 20 }))
   await settle()
-  const heard = said()
+  // The element, not its words: an earlier test has left the same words there.
+  const before = screen.getByRole('status').lastElementChild
 
   calls[1]!.answer(answer(neighbors(5, 2)))
   await settle()
 
   expect(names()).toEqual(['Place 30', 'Place 31'])
-  expect(said()).toBe(heard)
+  expect(screen.getByRole('status').lastElementChild).toBe(before)
   await go(router, -1)
   expect(names()).toEqual(['Place 5', 'Place 6'])
 })

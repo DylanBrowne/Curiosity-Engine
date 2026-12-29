@@ -153,7 +153,9 @@ export async function createMap(
     ending = true
     map.stop()
     ending = false
-    // A drag that was still held ended just now without a word, and there is nothing left to tell.
+    // A drag that was still held, or let go beside the map, ended just now without a word. It was the
+    // reader's move all the same: without this, a new size of the window would take the map back.
+    if (unreported) options.onMoved?.()
     unreported = false
   }
   map.on('move', (event) => {

@@ -94,18 +94,22 @@ const shownSteps = (links: Link[], trails: Trail[]) => [...links, ...trails.flat
 
 export const fromWikidata = (links: Link[], trails: Trail[]) => shownSteps(links, trails).some((step) => step.source.name === 'Wikidata')
 
+export type Credited = { key: string; label: string; source: Source }
+
 /**
- * The links and trail steps that are not from Wikidata, by the name of their source and each address
- * once. Wikidata has its own line at the end of the page.
+ * The links and trail steps that are not from Wikidata, by the name of their source. Each item stands
+ * once for each address: many items can share one, as all sessions at a place do. Wikidata has its own
+ * line at the end of the page.
  */
-export function otherSources(links: Link[], trails: Trail[]): [string, { label: string; source: Source }[]][] {
+export function otherSources(links: Link[], trails: Trail[]): [string, Credited[]][] {
   const seen = new Set<string>()
-  const sources = new Map<string, { label: string; source: Source }[]>()
+  const sources = new Map<string, Credited[]>()
   for (const { item, source } of shownSteps(links, trails)) {
-    if (source.name === 'Wikidata' || seen.has(source.url)) continue
-    seen.add(source.url)
+    const key = `${item.qid} ${source.url}`
+    if (source.name === 'Wikidata' || seen.has(key)) continue
+    seen.add(key)
     const entries = sources.get(source.name) ?? []
-    sources.set(source.name, [...entries, { label: item.label, source }])
+    sources.set(source.name, [...entries, { key, label: item.label, source }])
   }
   return [...sources]
 }

@@ -287,7 +287,7 @@ One component shows a `source` in two forms, long and short. It is used everywhe
 |---|---|
 | Written hook | "Written by AI from the Wikipedia article", link to the article, CC BY-SA 4.0. Short, in lists: "AI, from Wikipedia" with the link |
 | Music hook, music moment | MusicBrainz, link |
-| Picture | Author or credit line, license with link, link to its page on Commons. Also where the license does not ask for it (my call) |
+| Picture | Author or credit line, license with link, link to its page on Commons. Also where the license does not ask for it (my call). 584 pictures name a license without a link (“Public domain”, “Attribution”): the data has no address for it, so the name stands alone |
 | Introduction | Wikipedia, link to the article, CC BY-SA 4.0 |
 | Address, website, wheelchair | © OpenStreetMap contributors, link to the copyright page, and the entry |
 | Book | Open Library, link |

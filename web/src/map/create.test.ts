@@ -292,11 +292,16 @@ test.each([
   ['a kept view', (handle: MapHandle) => handle.show(at(47.1), false)],
   ['a fit', (handle: MapHandle) => handle.fit({ west: -122.4, south: 47.5, east: -122.2, north: 47.7 })],
   ['being told to stay', (handle: MapHandle) => handle.stay()],
-])('a held drag that %s ends is no longer waiting to be told', async (_, end) => {
-  const { handle, map } = await open()
+])('a held drag that %s ends is told as a move of the reader, once', async (_, end) => {
+  const { handle, onView, onMoved, map } = await open()
   map.fire('move', { originalEvent: {} })
 
   end(handle)
 
+  expect(onMoved).toHaveBeenCalledTimes(1)
+  // There is no view to store here: the app may be about to go somewhere else.
+  expect(onView).not.toHaveBeenCalled()
   expect(handle.unreported()).toBe(false)
+  handle.stay()
+  expect(onMoved).toHaveBeenCalledTimes(1)
 })

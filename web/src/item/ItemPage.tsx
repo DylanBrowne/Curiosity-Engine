@@ -55,11 +55,11 @@ function Item({ found }: { found: ReturnType<typeof loadItem>['found'] }) {
   const revalidator = useRevalidator()
   const retried = useRef(false)
 
-  // Each failure is said, unless its heading has just got the focus and is read out for that. This
-  // effect comes after the one of useHeading, which moves the focus.
+  // What came is said by its title, unless its heading has just got the focus and is read out for
+  // that. A page opened by its address moves no focus, so "Loading the page" would be the last thing
+  // heard. This effect comes after the one of useHeading, which moves the focus.
   useEffect(() => {
-    if (came?.answer !== 'failed') return
-    if (document.activeElement !== heading.current) announce(words.trouble.notLoaded)
+    if (came && document.activeElement !== heading.current) announce(titleOf(came.answer))
   }, [came, heading])
 
   function retry() {

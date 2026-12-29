@@ -129,6 +129,53 @@ test('the heading that comes after loading gets the focus', async () => {
   expect(document.activeElement).toBe(heading())
 })
 
+test.each([
+  ['a page', page(1), 'Place 1'],
+  ['an unknown item', 404, 'We have no page for this'],
+])('%s that is opened by its address and is slow is said when it is there, once', async (_, reply, title) => {
+  vi.useFakeTimers()
+  const calls = standIn()
+  await open()
+  act(() => vi.advanceTimersByTime(300))
+  expect(said().at(-1)).toBe('Loading the page')
+  const before = [...screen.getByRole('status').children]
+
+  calls[0]!.answer(reply)
+  await settle()
+
+  const added = [...screen.getByRole('status').children].filter((one) => !before.includes(one))
+  expect(added.map((one) => one.textContent)).toEqual([title])
+  // The browser starts at the top by itself, so the focus stays.
+  expect(document.activeElement).toBe(document.body)
+})
+
+test.each([
+  ['a page', page(1)],
+  ['an unknown item', 404],
+])('%s whose heading gets the focus is not said as well', async (_, reply) => {
+  const calls = standIn()
+  const router = await open('/nothing')
+  await go(router, '/items/Q1')
+  const before = screen.getByRole('status').lastElementChild
+
+  calls[0]!.answer(reply)
+  await settle()
+
+  expect(document.activeElement).toBe(heading())
+  expect(screen.getByRole('status').lastElementChild).toBe(before)
+})
+
+test('a page that is held is not said when it is gone back to', async () => {
+  standIn((url) => page(Number(url.pathname.split('Q')[1])))
+  const router = await open()
+  await go(router, '/items/Q2')
+  const before = screen.getByRole('status').lastElementChild
+
+  await go(router, -1)
+
+  expect(screen.getByRole('status').lastElementChild).toBe(before)
+})
+
 test('the heading that comes late leaves the focus where the reader has put it', async () => {
   const calls = standIn()
   const router = await open('/nothing')
@@ -139,6 +186,7 @@ test('the heading that comes late leaves the focus where the reader has put it',
   await settle()
 
   expect(document.activeElement).toBe(link('Map'))
+  expect(said().at(-1)).toBe('Place 1')
 })
 
 test('a page that was opened with the app takes no focus', async () => {
@@ -160,9 +208,11 @@ test('threeKindsOfPlace: with a hook', async () => {
   expect(text()).not.toContain(LESSER)
   expect(text()).not.toContain(NOT_SUGGESTED)
   expect(screen.getByRole('button', { name: 'Directions' })).not.toBe(null)
-  // Next to it, a real link, so that it can be opened and read like any other.
-  expect(link('Show on the map')!.getAttribute('href')).toBe('/')
-  expect(link('Show on the map')!.parentElement).toBe(screen.getByRole('button', { name: 'Directions' }).parentElement)
+  const show = screen.getByRole('button', { name: 'Show on the map' })
+  // No link: its address would be that of the map without this place, also in a new tab.
+  expect(show.getAttribute('type')).toBe('button')
+  expect(link('Show on the map')).toBe(null)
+  expect(show.parentElement).toBe(screen.getByRole('button', { name: 'Directions' }).parentElement)
   expect(photo()!.getAttribute('alt')).toBe('Photo of Place 1')
   expect(document.querySelector('.credit')!.textContent).toBe(
     'Written by AI from Wikipedia, CC BY-SA 4.0. Photo: Painter 1, CC BY 4.0, Wikimedia Commons',
@@ -196,7 +246,7 @@ test.each([
   expect(text()).not.toContain(LESSER)
   expect(screen.queryByRole('button', { name: /Directions/ })).toBe(null)
   expect(link('Directions')).toBe(null)
-  expect(screen.queryByRole('link', { name: 'Show on the map' })).toBe(null)
+  expect(screen.queryByRole('button', { name: 'Show on the map' })).toBe(null)
 })
 
 test('a topic has neither directions nor a line about visiting', async () => {
@@ -208,7 +258,7 @@ test('a topic has neither directions nor a line about visiting', async () => {
   expect(text()).not.toContain(LESSER)
   expect(text()).not.toContain(NOT_SUGGESTED)
   expect(screen.queryByRole('button', { name: /Directions/ })).toBe(null)
-  expect(screen.queryByRole('link', { name: 'Show on the map' })).toBe(null)
+  expect(screen.queryByRole('button', { name: 'Show on the map' })).toBe(null)
   expect(text()!.endsWith('Names and descriptions from Wikidata')).toBe(true)
 })
 

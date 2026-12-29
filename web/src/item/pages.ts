@@ -21,8 +21,10 @@ export type Held = {
   unfolded: boolean
 }
 
-// In the order in which they were kept, the oldest first.
+// In the order in which they came or were gone to, the longest unused first.
 const held = new Map<string, Held>()
+// The page the reader went to last, which is the one on the screen if a page is. It is never pushed out.
+let current = ''
 const listeners = new Set<() => void>()
 
 // A new object for each change, so that React sees it.
@@ -38,12 +40,20 @@ const ids = (places: Neighbor[]) => places.map((place) => place.item.qid)
 export const pages = {
   get: (qid: string) => held.get(qid)?.page ?? null,
   entry: (qid: string) => held.get(qid) ?? null,
+  /** The reader goes to this page. */
+  visit(qid: string) {
+    current = qid
+    const entry = held.get(qid)
+    if (!entry) return
+    held.delete(qid)
+    held.set(qid, entry)
+  },
   keep(page: Page) {
     held.delete(page.qid)
     held.set(page.qid, { page, shown: ids(page.nearby), remaining: null, startedOver: false, asking: false, failed: false, unfolded: false })
     for (const oldest of held.keys()) {
       if (held.size <= MOST) break
-      held.delete(oldest)
+      if (oldest !== current) held.delete(oldest)
     }
   },
   /** New places nearby take the place of the ones that were there. */
@@ -65,7 +75,10 @@ export const pages = {
     listeners.add(listener)
     return () => listeners.delete(listener)
   },
-  clear: () => held.clear(),
+  clear() {
+    held.clear()
+    current = ''
+  },
 }
 
 export type Others = { count: number; startedOver: boolean } | 'failed'
@@ -108,6 +121,7 @@ export type Answer = Page | 'notFound' | 'failed'
  */
 export function loadItem({ params, request }: LoaderFunctionArgs): { qid: string; found: Page | Promise<Answer> } {
   const qid = params.qid ?? ''
+  pages.visit(qid)
   const found =
     pages.get(qid) ??
     getPage(qid, request.signal).then(

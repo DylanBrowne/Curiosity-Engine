@@ -590,8 +590,11 @@ test('going back leaves a focus that stays where it is', async () => {
 test('a new set that came by a click is only said to have come', async () => {
   standIn((_, n) => answer(cards(n * 8 + 1, 8)))
   await open()
+  // The element too: the first set was said in the same words.
+  const before = screen.getByRole('status').lastElementChild
   await click('New places')
 
+  expect(screen.getByRole('status').lastElementChild).not.toBe(before)
   expect(said()).toBe('8 new places')
 })
 
@@ -616,7 +619,7 @@ async function showOnTheMap(reply: (n: number) => ReturnType<typeof answer> | nu
   const { router, unmount } = await open()
   await act(() => router.navigate('/items/Q42'))
   await settle()
-  await userEvent.click(screen.getByRole('link', { name: 'Show on the map' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Show on the map' }))
   await settle()
   return { calls, router, unmount }
 }
@@ -671,6 +674,7 @@ test('showOnTheMap: the focus goes to the heading once it has the name, so the p
   }
   const { calls } = await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : undefined))
   document.addEventListener('focusin', listen)
+  const before = screen.getByRole('status').lastElementChild
 
   places(calls)[1]!.answer(answer(withWanted()))
   await settle()
@@ -678,6 +682,8 @@ test('showOnTheMap: the focus goes to the heading once it has the name, so the p
 
   expect(document.activeElement).toBe(title())
   expect(heard).toEqual(['Place 42'])
+  // The set of before the page was said in the same words, so a new element.
+  expect(screen.getByRole('status').lastElementChild).not.toBe(before)
   expect(said()).toBe('8 new places')
 })
 

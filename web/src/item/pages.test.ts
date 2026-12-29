@@ -25,6 +25,32 @@ test('a page that is kept again is the newest one', () => {
   expect(pages.get('Q2')).toBe(null)
 })
 
+test('a page that is gone back to is pushed out last, not as the first that was opened', () => {
+  many(30).forEach((one) => pages.keep(one))
+
+  void load('Q1')
+  void load('Q2')
+  void load('Q1')
+  pages.keep(page(31))
+  pages.keep(page(32))
+
+  expect(pages.get('Q1')).not.toBe(null)
+  expect(pages.get('Q2')).not.toBe(null)
+  expect(pages.get('Q3')).toBe(null)
+  expect(pages.get('Q4')).toBe(null)
+})
+
+test('the page on the screen is never pushed out, however many answers come to others', () => {
+  many(30).forEach((one) => pages.keep(one))
+
+  void load('Q1')
+  Array.from({ length: 40 }, (_, i) => page(i + 100)).forEach((one) => pages.keep(one))
+
+  expect(pages.get('Q1')).not.toBe(null)
+  expect(pages.get('Q110')).toBe(null)
+  expect(pages.get('Q111')).not.toBe(null)
+})
+
 test('other places nearby take the place of the old ones, and nothing else', () => {
   const near = { item: { qid: 'Q9', label: 'Near', description: null, kind: 'place', hasContent: false }, location: { lat: 47.6, lon: -122.3 }, distanceMeters: 40, hook: null }
   pages.keep(page(1))

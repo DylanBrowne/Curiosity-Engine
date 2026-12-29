@@ -510,6 +510,26 @@ test('a change of size right after a drag: the move of the reader ends first and
   expect(sets.lastShown()!.view).toMatchObject({ size: { width: 700, height: 900 }, moved: true })
 })
 
+test('a held drag that a new size ends stays the view of the reader, also after Open', async () => {
+  const { map, live } = await openPlaces()
+  const id = sets.lastShown()!.id
+  // As create.ts does: ending the held drag tells of the move, and then nothing is left to tell.
+  live.handle.unreported.mockReturnValue(true)
+  live.handle.stay.mockImplementation(() => {
+    live.handle.unreported.mockReturnValue(false)
+    live.options.onMoved!()
+  })
+  live.handle.view.mockReturnValue(view(true))
+  live.handle.fit.mockClear()
+
+  resize(map.size, 700, 900)
+  await userEvent.click(screen.getByRole('link', { name: 'Open' }))
+  await settle()
+
+  expect(live.handle.fit).not.toHaveBeenCalled()
+  expect(sets.get(id)!.view).toEqual(view(true))
+})
+
 test('a size that hardly differs ends no move', async () => {
   const { map, live } = await openPlaces()
   live.handle.stay.mockClear()
