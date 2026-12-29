@@ -174,8 +174,8 @@ In this order. A part without content is left out, with its heading.
 **A place that may not be suggested** has a page, because links lead there, but the app does not send anybody to it (my call, from Dylan's
 rules that nobody is sent to a closed door or a private home, and that in doubt it hides, ADR 0009). Among these 6,500 places are homes,
 closed places and many that nobody has read about, and the app cannot tell them apart. So their page has no map, no "Directions" and no
-"Show on the map". It says: "We don't suggest a visit here. It may be private or closed, or we know too little about it." An address or website
-is there only if the API gives one, and it gives none for the homes on the list `never`.
+"Show on the map". It says: "We don't suggest a visit here. It may be private or closed, or we know too little about it." It shows no address
+and no website, also if the API gives them, because the place may be somebody's home (decided 2026-12-28).
 
 1. **Name,** short description, picture with credit.
 2. **The hook** with its credit, or the "Lesser known" line for a suggested place without one, or the line above for a place that is not
@@ -223,6 +223,11 @@ Nothing goes to any of them before that click.
 | `nearby` (only in trails) | Close to | Close to |
 
 A relation the app does not know is shown as "Connected with", so a new one in the API breaks nothing.
+
+**In a trail** the words have two more forms, and `web/src/words.ts` holds them. A second step that says the first one the other way
+round begins with "Also" ("Also designed"; for `genre`: "Also of the genre" and "Other examples"). A further step follows a comma in
+lower case; four would not make a sentence that way and read "of the genre" (`genre` out), "for example" (`genre` in), "in the style"
+(`architectural_style` out) and "the subject of" (`main_subject` in).
 
 ### 4. Going back, and what the app remembers
 

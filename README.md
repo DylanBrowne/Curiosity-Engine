@@ -34,8 +34,9 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
 - A read-only web API answers four requests: the page of a place or topic, other places near a place, places worth
   suggesting in a part of the map, and a random one, within a distance if asked. It runs on this computer only, there is
   no hosting yet.
-- A web app in `web/`, with its first part built: a map with up to 8 places, the reason to go to the chosen one, "New
-  places", and going back. It runs on this computer only, see [The web app](#the-web-app).
+- A web app in `web/`: a map with up to 8 places and the reason to go to the chosen one, and a page for every place and
+  topic. Your location, settings and About are not built yet. It runs on this computer only, see
+  [The web app](#the-web-app).
 - It is tested against real PostGIS with Testcontainers and a local fake server for Wikidata,
   Wikipedia, Commons, MusicBrainz, Open Library and the OpenStreetMap download.
 
@@ -829,6 +830,19 @@ npm run dev
 Open <http://127.0.0.1:5173>. The app sends its requests to `/api` there, and the server passes them on to the API on port
 8080. Without the API the app says that it could not load.
 
+**What you can do:**
+
+- On the map: choose one of the places, ask for "New places", and go back to earlier ones.
+- "Open" leads to the page of the chosen place: why to go, music that happened there, the introduction from Wikipedia, a
+  small map with address, website and wheelchair access, places nearby, connections to follow, and books. A part is only
+  there if there is something for it, and each names its source.
+- "Directions" opens Google Maps, Apple Maps or Waze, and can remember the choice.
+- "Show on the map" shows the place again among others within about 10 km.
+
+A place that is not suggested has a page too, because links lead there, but no map, no directions, no address and no
+website: it may be private or closed. Each page has its own address, such as `http://127.0.0.1:5173/items/Q5317` (the
+Q number is the item's ID on Wikidata).
+
 **What the app contacts:** the API; `tiles.openfreemap.org` for the map; `upload.wikimedia.org` and `thumb.wikimedia.org`
 for pictures. The map service and Wikimedia see the reader's IP address and what is loaded, so roughly which part of the
 map is on the screen. The app has no accounts and counts nobody. A link to another site is only followed when clicked.
@@ -838,7 +852,7 @@ map is on the screen. The app has no accounts and counts nobody. A link to anoth
 ```bash
 npm test                           # logic and components
 npx playwright install chromium    # once: downloads the browser for the next line
-npm run e2e                        # builds the app and tries it in that browser
+npm run e2e                        # builds the app and tries Explore and the pages in that browser
 ```
 
 `npm run lint`, `npm run build`, `npm run size` and `npm run types:check` are the other checks that GitHub runs.
@@ -1200,8 +1214,11 @@ refetch, delete that title's latest row in `raw.wikipedia_page`, or in `raw.wiki
   that title's latest row in `raw.wikipedia_page`, or in `raw.wikipedia_article` for a full article, and re-run `enrich`.
 - **Redirect retargeting is not detected,** and the Commons query does not follow redirects: a
   renamed file is rejected as `commons: file missing` until Wikidata's P18 is updated.
-- **Attribution and extract are plain text that may contain a literal `<`.** The M5 frontend must
-  escape them.
+- **Attribution and extract are plain text that may contain a literal `<`.** The web app inserts them as text;
+  whoever else shows them must escape them.
+- **Some pictures name a license without a link to it,** such as "Public domain": the data has no address for it.
+- **"Show on the map" can show the place alone,** if all others within about 10 km have been shown in this tab. "New
+  places" then starts over.
 - **`enrich-osm` needs Docker at run time,** unless `filter-command` points to an osmium on the host.
 - **`enrich-osm` reads the whole extract each run.** For Washington state that is a 351 MB cached file,
   about 800 MB of temporary space and up to 1.3 GB of container memory. A bigger extract needs more.
