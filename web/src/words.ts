@@ -137,6 +137,57 @@ export const words = {
     start: (word: string) => `${word} `,
     next: (word: string) => `, ${word} `,
   },
+  about: {
+    heading: 'About',
+    what: {
+      heading: 'What this is',
+      lines: [
+        'Curiosity Engine gives you reasons to go outside. A map shows up to 8 places around Seattle at a time, most of them with a reason to go.',
+        'Most of these reasons are written by AI from Wikipedia articles. They can be wrong. Each one names its article, so you can check it.',
+        'A few are about music instead. They come from MusicBrainz and say so.',
+      ],
+    },
+    data: {
+      heading: 'Your data',
+      lines: [
+        'The app has no accounts and counts nobody. It sets no cookies of its own.',
+        'Your settings are kept in this browser.',
+        'This tab remembers the places it has shown and pages you have opened, so that you can go back. It forgets the places when you close it, and the pages when you reload it. \u201cReset all settings\u201d makes it forget both.',
+        'The app looks for your location when you click \u201cSee what\u2019s around you\u201d, and when it opens if your settings say so. Your exact position is never stored, and the app never sends it. This tab does keep the part of the map around you until you close it.',
+        'To find places, the app asks our server. It sends the sides of a part of the map and which places it has already shown, and gets back places in that part. The sides are rounded to about 100 meters. Around your location, you are in the middle of them.',
+        'The map comes from OpenFreeMap. It sees your IP address and which part of the map is loaded. When the map shows what is around you, that is where you are.',
+        'The pictures come from Wikimedia. It sees your IP address and which pictures are loaded. It can set cookies of its own in your browser.',
+        'Links and \u201cDirections\u201d lead to other sites. Nothing goes to them until you click. A directions app then gets the position of the place, not yours.',
+      ],
+    },
+    sources: {
+      heading: 'Where it comes from',
+      wikidata: { name: 'Wikidata', use: 'Names, short descriptions, positions and connections.', license: 'CC0 1.0' },
+      wikipedia: { name: 'Wikipedia', use: 'The introductions, and the articles the reasons to go are written from. Those reasons are under the same license.', license: 'CC BY-SA 4.0' },
+      commons: { name: 'Wikimedia Commons', use: 'The pictures. Each is shown with its author and license.', license: 'Each picture has its own license' },
+      musicBrainz: { name: 'MusicBrainz', use: 'Music that happened at a place.', license: 'CC0 1.0' },
+      openLibrary: { name: 'Open Library', use: 'Books about an area or by a person.', license: 'Names no license for its data' },
+      osm: { name: 'OpenStreetMap', use: '\u00a9 OpenStreetMap contributors. Addresses, websites, wheelchair access and the data of the map.', license: 'Open Database License 1.0' },
+      openFreeMap: { name: 'OpenFreeMap', use: 'The service that sends the map.', license: 'MIT' },
+      openMapTiles: { name: 'OpenMapTiles', use: '\u00a9 OpenMapTiles. How the map is built up and drawn, here in our own colors.', license: 'CC BY 4.0' },
+      terrain: { name: 'Terrain Tiles (USGS and others)', use: 'The shore that the paper layers are cut from, on Hood Canal.', license: 'Public domain' },
+      ambientCg: { name: 'ambientCG', use: 'The paper.', license: 'CC0 1.0' },
+      monaSans: { name: 'Mona Sans', use: 'The typeface of the app.', license: 'SIL Open Font License 1.1' },
+      nationalPark: { name: 'National Park', use: 'The typeface of the names on the map.', license: 'SIL Open Font License 1.1' },
+    },
+    // The words that the providers of the terrain data ask for, exactly.
+    terrainCredit: [
+      'United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey',
+      'Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration',
+    ],
+    osmExport: 'Whoever wants the OpenStreetMap data that this app uses gets an export on request.',
+    contact: {
+      heading: 'Contact and version',
+      line: 'To ask something, or to say what is wrong, go to the project\u2019s page on GitHub.',
+      project: 'The project on GitHub',
+      version: (version: string) => `Version ${version}`,
+    },
+  },
   settings: {
     heading: 'Settings',
     display: 'Display',

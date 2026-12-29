@@ -182,12 +182,12 @@ test('by keyboard alone: one stop for each group, arrows, and the question', asy
   })
 
   const stops: (string | null | undefined)[] = []
-  for (let press = 0; press < 11; press++) {
+  for (let press = 0; press < 12; press++) {
     await page.keyboard.press('Tab')
     stops.push(await focused())
   }
   expect(stops).toEqual([
-    'Curiosity Engine', 'Explore', 'Settings', 'Appearance: Same as device', 'Text size: Normal', 'High contrast: Same as device',
+    'Curiosity Engine', 'Explore', 'Settings', 'About', 'Appearance: Same as device', 'Text size: Normal', 'High contrast: Same as device',
     'Less motion: Same as device', 'Open at my location: When I ask', 'Open directions in: Ask me', 'Distances: Miles', 'Reset all settings',
   ])
 

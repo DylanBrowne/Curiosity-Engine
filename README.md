@@ -35,8 +35,8 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
   suggesting in a part of the map, and a random one, within a distance if asked. It runs on this computer only, there is
   no hosting yet.
 - A web app in `web/`: a map with up to 8 places and the reason to go to the chosen one, a page for every place and
-  topic, your location if you want it, and settings. About is not built yet. It runs on this computer only, see
-  [The web app](#the-web-app).
+  topic, your location if you want it, settings, and an About page with the sources and what happens to your data. It runs
+  on this computer only, see [The web app](#the-web-app).
 - It is tested against real PostGIS with Testcontainers and a local fake server for Wikidata,
   Wikipedia, Commons, MusicBrainz, Open Library and the OpenStreetMap download.
 
@@ -845,6 +845,8 @@ Open <http://127.0.0.1:5173>. The app sends its requests to `/api` there, and th
 - "Show on the map" shows the place again among up to 7 others within about 10 km.
 - "Settings" has light or dark, the size of the text, high contrast, less motion, the app for directions (also to change a
   remembered one), miles or kilometers, and a way to start over.
+- "About" says what the app is, what happens to your data, where everything comes from and under which license, how to
+  get the OpenStreetMap data, and which version this is.
 
 A place that is not suggested has a page too, because links lead there, but no map, no directions, no address and no
 website: it may be private or closed. Each page has its own address, such as `http://127.0.0.1:5173/items/Q5317` (the
@@ -852,7 +854,8 @@ Q number is the item's ID on Wikidata).
 
 **What the app contacts:** the API; `tiles.openfreemap.org` for the map; `upload.wikimedia.org` and `thumb.wikimedia.org`
 for pictures. The map service and Wikimedia see the reader's IP address and what is loaded, so roughly which part of the
-map is on the screen. The app has no accounts and counts nobody. A link to another site is only followed when clicked.
+map is on the screen. Wikimedia can set cookies of its own with a picture. The app has no accounts, counts nobody and sets
+no cookies. A link to another site is only followed when clicked.
 
 **Its tests** need neither the API nor the network:
 

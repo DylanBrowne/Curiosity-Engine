@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router'
+import { AboutPage } from './about/AboutPage.tsx'
 import { Explore } from './explore/Explore.tsx'
 import { Frame } from './frame/Frame.tsx'
 import { NotFound } from './frame/NotFound.tsx'
@@ -25,6 +26,7 @@ export const routes: RouteObject[] = [
           // Nothing to wait for: the loader does not wait for the answer.
           { path: 'items/:qid', loader: loadItem, Component: ItemPage, HydrateFallback: () => null },
           { path: 'settings', Component: SettingsPage },
+          { path: 'about', Component: AboutPage },
           { path: '*', Component: NotFound },
         ],
       },

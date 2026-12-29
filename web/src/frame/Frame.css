@@ -17,7 +17,7 @@
   .site strong { font-size: 1.25rem; }
   .site-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; padding: .3125rem .5rem calc(.3125rem + env(safe-area-inset-bottom)); background: var(--page); box-shadow: 0 -1px 0 var(--line), var(--lie-up); }
   /* With very large text the words come first, and their room at the sides last. */
-  .site-nav a { flex: 1; min-height: 2.875rem; padding-inline: min(1rem, 2.5vw); }
+  .site-nav a { flex: 1; min-height: 2.875rem; padding-inline: min(1rem, 2.5vw); font-size: min(1.0625rem, 6vw); }
 }
 
 html[data-contrast='more'] .site strong a { border: 1px solid var(--line); border-radius: 3px; margin-left: -.5rem; padding: .25rem calc(.5rem - 1px); }

@@ -29,6 +29,7 @@ export function Frame() {
             {words.explore}
           </Link>
           <NavLink to="/settings">{words.settings.heading}</NavLink>
+          <NavLink to="/about">{words.about.heading}</NavLink>
         </nav>
       </header>
       <main className="wrap">
