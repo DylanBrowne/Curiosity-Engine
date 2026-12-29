@@ -52,7 +52,8 @@ function Where({ label, location, near }: { label: string; location: Point; near
   )
 }
 
-const isKnownAccess = (value: string): value is keyof typeof words.item.wheelchair => value in words.item.wheelchair
+// Its own entries only: the value comes from outside and could be "toString".
+const isKnownAccess = (value: string): value is keyof typeof words.item.wheelchair => Object.hasOwn(words.item.wheelchair, value)
 
 /** On one line, each piece of it only if it is known. */
 function addressLine({ houseNumber, street, unit, city, state, postcode }: Address): string {
@@ -62,7 +63,7 @@ function addressLine({ houseNumber, street, unit, city, state, postcode }: Addre
 }
 
 function VisitFacts({ visit: { address, website, wheelchair, snapshotAt, source } }: { visit: Visit }) {
-  const access = wheelchair && Object.hasOwn(words.item.wheelchair, wheelchair) && isKnownAccess(wheelchair) ? wheelchair : null
+  const access = wheelchair && isKnownAccess(wheelchair) ? wheelchair : null
   const time = snapshotAt ? Date.parse(snapshotAt) : NaN
   return (
     <>

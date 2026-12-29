@@ -8,11 +8,14 @@ import { Wait } from '../frame/Wait.tsx'
 import { SourceLink } from '../parts/ExternalLink.tsx'
 import { words } from '../words.ts'
 import { About } from './About.tsx'
+import { Books } from './Books.tsx'
+import { Connected } from './Connected.tsx'
 import { GoingThere } from './GoingThere.tsx'
 import { Hero } from './Hero.tsx'
 import { Music } from './Music.tsx'
 import { Nearby } from './Nearby.tsx'
 import { pages, type Answer, type loadItem } from './pages.ts'
+import { connections } from './relations.ts'
 import './ItemPage.css'
 
 export function ItemPage() {
@@ -112,6 +115,7 @@ function Body({ loaded, heading }: { loaded: Page; heading: Ref<HTMLHeadingEleme
   const held = useSyncExternalStore(pages.subscribe, () => pages.entry(loaded.qid))
   const page = held?.page ?? loaded
   const location = page.suggested ? page.location : null
+  const terms = connections(page.connected, page.trails)
 
   return (
     <>
@@ -122,8 +126,10 @@ function Body({ loaded, heading }: { loaded: Page; heading: Ref<HTMLHeadingEleme
       )}
       {location && <GoingThere page={page} location={location} />}
       <Nearby page={page} held={held} />
+      <Connected page={page} terms={terms} />
+      <Books books={page.books} />
       <p className="credit data">
-        <span>{words.item.data(location !== null, page.nearby.length > 0)}</span>
+        <span>{words.item.data(location !== null, page.nearby.length > 0, terms.length > 0)}</span>
         <SourceLink source={page.source} />
       </p>
     </>

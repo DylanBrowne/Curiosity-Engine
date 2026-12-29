@@ -44,7 +44,8 @@ function Sentence({ moment: { text, title, artistName, artistQid } }: { moment: 
   if (at < 0) {
     return (
       <>
-        <span>{text}</span> {link}
+        <span>{`${text} `}</span>
+        {link}
       </>
     )
   }

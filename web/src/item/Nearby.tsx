@@ -12,21 +12,23 @@ import { words } from '../words.ts'
 import { otherNearby, type Held } from './pages.ts'
 import { Section } from './Section.tsx'
 
+// The page whose places nearby are on the screen. It outlives the part, so that an answer asked for
+// before the reader left is still said when they are back on that page.
+let onScreen: string | null = null
+
 /** The places close by, and others on request. They are no step in the history. */
 export function Nearby({ page, held }: { page: Page; held: Held | null }) {
   const unit = useSettings().distances
   const button = useRef<HTMLButtonElement>(null)
-  // An answer that comes after the reader has left is not said: it is about another screen.
-  const here = useRef(false)
   // The button for another try had the focus, and will be gone with the answer.
   const retried = useRef(false)
 
   useEffect(() => {
-    here.current = true
+    onScreen = page.qid
     return () => {
-      here.current = false
+      onScreen = null
     }
-  }, [])
+  }, [page.qid])
 
   const failed = held?.failed ?? false
   const asking = held?.asking ?? false
@@ -39,7 +41,8 @@ export function Nearby({ page, held }: { page: Page; held: Held | null }) {
 
   async function others() {
     const came = await otherNearby(page)
-    if (!came || !here.current) return
+    // An answer about a page that is not on the screen is not said.
+    if (!came || onScreen !== page.qid) return
     if (came === 'failed') return announce(words.trouble.notLoaded)
     announce(words.places.came(came.count, came.startedOver ? words.places.startedOver : undefined))
   }

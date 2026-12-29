@@ -31,7 +31,7 @@
 /* The map needs the whole width. */
 .going { display: block; }
 .going h2 { margin-bottom: 1.625rem; }
-.small-map { height: 26.25rem; background: var(--map-water, var(--s0)); }
+.small-map { height: 26.25rem; }
 .small-map .map-wait { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
 .small-map .map-wait p { padding: .625rem .875rem; border-radius: 3px; background: var(--piece); color: var(--ink); box-shadow: var(--lie); }
 /* A sign says where a place is and does nothing else, so the map under it can be dragged. */

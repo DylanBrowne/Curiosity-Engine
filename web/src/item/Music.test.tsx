@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 import type { Moment } from '../api/client.ts'
-import { openApp, page, settle, standIn } from '../test-standin.ts'
+import { mixed, openApp, page, settle, standIn } from '../test-standin.ts'
 import { pages } from './pages.ts'
 
 beforeEach(() => pages.clear())
@@ -86,6 +86,8 @@ test('a sentence without the name has the link after it', async () => {
 
   expect(linkTo('Band 1')).not.toBe(null)
   expect(rows()).toEqual(['A recording was made here. Band 1'])
+  // A browser's translation breaks text that stands beside an element.
+  expect(mixed(music()!)).toEqual([])
 })
 
 test('each entry has its link in the one line of credit, a session by its artist', async () => {

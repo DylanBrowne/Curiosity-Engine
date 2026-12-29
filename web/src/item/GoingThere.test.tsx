@@ -47,6 +47,9 @@ test.each([
   ['only the street', { houseNumber: null, city: null, state: null, postcode: null }, 'Pine Street'],
   ['a numbered unit', { unit: '400' }, '911 Pine Street #400, Seattle, WA 98101'],
   ['a unit in words', { unit: 'Suite 400' }, '911 Pine Street Suite 400, Seattle, WA 98101'],
+  ['a unit that only starts with a number', { unit: '3rd Floor' }, '911 Pine Street 3rd Floor, Seattle, WA 98101'],
+  ['a number with a letter', { unit: '12B' }, '911 Pine Street #12B, Seattle, WA 98101'],
+  ['a unit that is one letter', { unit: 'B' }, '911 Pine Street #B, Seattle, WA 98101'],
 ])('goingThere: an address with %s', async (_, change, line) => {
   await show({ visit: visit({ address: { ...address, ...change }, website: null, wheelchair: null }) })
 

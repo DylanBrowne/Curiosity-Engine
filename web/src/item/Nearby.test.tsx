@@ -221,7 +221,6 @@ test('nearby: a link is a new step, and going back shows the same places without
 test('nearby: an answer that comes after the reader has left changes the held page and no other', async () => {
   const { calls, router } = await show()
   await press()
-  calls[0]!.answer(503)
   await go(router, '/items/Q2')
   calls[2]!.answer(page(2, { nearby: neighbors(30, 2), nearbyTotal: 20 }))
   await settle()
@@ -249,6 +248,25 @@ test('nearby: still on its way after leaving and coming back, it asks once', asy
   calls[1]!.answer(answer(neighbors(5, 2)))
   await settle()
   expect(names()).toEqual(['Place 5', 'Place 6'])
+})
+
+test.each([
+  ['places', answer(neighbors(5, 2)), '2 new places'],
+  ['a failure', 503, 'This could not be loaded'],
+])('nearby: %s that come to the page after the reader is back on it are announced', async (_, reply, words) => {
+  const { calls, router } = await show()
+  await press()
+  await go(router, '/nothing')
+  await go(router, -1)
+
+  const before = screen.getByRole('status').lastElementChild
+
+  calls[1]!.answer(reply)
+  await settle()
+
+  // A new announcement, not one that was there with the same words.
+  expect(screen.getByRole('status').lastElementChild).not.toBe(before)
+  expect(said()).toBe(words)
 })
 
 test('nearby: the sign of loading comes after 300 ms', async () => {
