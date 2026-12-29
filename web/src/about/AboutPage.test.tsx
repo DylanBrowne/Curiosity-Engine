@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { version } from '../../package.json'
 import { sets } from '../explore/sets.ts'
+import { words } from '../words.ts'
 import { answer, cards, mixed, openApp, standIn } from '../test-standin.ts'
 
 const headings = (level: number) => screen.getAllByRole('heading', { level }).map((one) => one.textContent)
@@ -60,6 +61,13 @@ test('what this is comes first, then the data of the reader, the sources and the
 
   expect(headings(1)).toEqual(['About'])
   expect(headings(2)).toEqual(['What this is', 'Your data', 'Where it comes from', 'Contact and version'])
+})
+
+test('every line about the app, the data of the reader and the contact is on the page', async () => {
+  await openApp('/about')
+  const { what, data, contact } = words.about
+
+  for (const line of [...what.lines, ...data.lines, contact.line]) expect(screen.getByText(line, { selector: 'p' })).toBeTruthy()
 })
 
 test('the contact and the way to the OpenStreetMap data lead to the project on GitHub', async () => {

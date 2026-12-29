@@ -855,7 +855,7 @@ Q number is the item's ID on Wikidata).
 **What the app contacts:** the API; `tiles.openfreemap.org` for the map; `upload.wikimedia.org` and `thumb.wikimedia.org`
 for pictures. The map service and Wikimedia see the reader's IP address and what is loaded, so roughly which part of the
 map is on the screen. Wikimedia can set cookies of its own with a picture. The app has no accounts, counts nobody and sets
-no cookies. A link to another site is only followed when clicked.
+no cookies of its own. A link to another site is only followed when clicked.
 
 **Its tests** need neither the API nor the network:
 
