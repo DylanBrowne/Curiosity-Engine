@@ -22,4 +22,6 @@ html[data-contrast='more'] .legend [aria-pressed='true'] { border: 2px solid var
   .legend [aria-pressed='true'] { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; box-shadow: none; }
   .legend [aria-pressed='true'] .plate::before { border-color: HighlightText; background: Highlight; }
   .legend [aria-pressed='true'] .plate { color: HighlightText; }
+  /* Without this the ring keeps the app's color, which knows nothing of the contrast theme. */
+  .legend [aria-pressed='true']:focus-visible { outline-color: CanvasText; }
 }

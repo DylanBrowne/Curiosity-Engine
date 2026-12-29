@@ -13,14 +13,20 @@
 .choices-row input:checked + span { color: var(--ink); background: var(--pressed); box-shadow: var(--dent); }
 .choices-row input:focus-visible + span { outline: 2px solid var(--glow); outline-offset: -2px; }
 
-/* The border takes its room from the padding. */
-html[data-contrast='more'] .choices-row label { padding: .125rem; }
+/* The border takes its room from the padding. In both modes below the chosen one has a border of its own,
+   so the focus ring goes outside it, with a gap, and each word has room around it for the ring. */
+html[data-contrast='more'] .choices-row { margin-right: -.25rem; }
+html[data-contrast='more'] .choices-row label { padding: .25rem; }
+html[data-contrast='more'] .choices-row input:focus-visible + span { outline-offset: 2px; }
 html[data-contrast='more'] .choices-row span { border: 1px solid var(--line); padding: calc(.5rem - 1px) calc(1rem - 1px) calc(.5625rem - 1px); }
 html[data-contrast='more'] .choices-row input:checked + span { border-color: var(--ink); border-width: 2px; padding: calc(.5rem - 2px) calc(1rem - 2px) calc(.5625rem - 2px); }
 
 @media (forced-colors: active) {
-  .choices-row label { padding: .125rem; }
+  .choices-row { margin-right: -.25rem; }
+  .choices-row label { padding: .25rem; }
   .choices-row span { border: 1px solid ButtonText; }
+  /* The chosen one keeps our hands off its colors, so the ring has to name one of the theme. */
+  .choices-row input:focus-visible + span { outline-color: CanvasText; outline-offset: 2px; }
   .choices-row input:checked + span { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; box-shadow: none; }
 }
 
@@ -32,5 +38,5 @@ html[data-contrast='more'] .choices-row input:checked + span { border-color: var
   .option { min-height: 0; padding: 1.125rem 0; font-size: 1.1875rem; }
   .choices-row { margin-left: -.75rem; }
   .choices-row span { padding-inline: .75rem; font-size: 1rem; }
-  html[data-contrast='more'] .choices-row { margin-left: -.125rem; }
+  html[data-contrast='more'] .choices-row { margin-left: -.25rem; }
 }

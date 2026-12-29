@@ -4,3 +4,5 @@
 .map-paper { position: absolute; inset: 0; }
 /* The map is printed on the same paper. */
 .map-paper::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: url(./assets/paper.webp) 0 0 / 26.875rem; mix-blend-mode: hard-light; opacity: .5; }
+/* Not with high contrast: it would lie over the names and take from their contrast. */
+html[data-contrast='more'] .map-paper::after { display: none; }

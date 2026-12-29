@@ -26,4 +26,5 @@ html[data-contrast='more'] .site-nav a[aria-current] { border: 2px solid var(--i
 
 @media (forced-colors: active) {
   .site-nav a[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; box-shadow: none; }
+  .site-nav a[aria-current]:focus-visible { outline-color: CanvasText; }
 }

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { ratio } from '../src/styles/contrast.ts'
 import {
   browserFont, chosenBefore, cutOff, grid, heading, hidden, hiddenSigns, inList, itemPage, list, markers, names, neighbors,
   newPlaces, onMap, rest, sideways, standIn, tabTo, test,
@@ -365,4 +366,107 @@ test('with forced colors the chosen things and the lesser-known places are still
   await page.goto('/settings')
   await differ(radio(page, 'Distances', 'Miles').locator('+ span'), radio(page, 'Distances', 'Kilometers').locator('+ span'))
   expect(await style(button(page, 'Reset all settings'), 'border-top-style')).toBe('solid')
+})
+
+/** A computed color as the contrast helper reads it. */
+const plain = (color: string) => color.replace(/^rgba?\(([^)]*)\)$/, (_, parts: string) => {
+  const [red, green, blue, alpha = '1'] = parts.split(/[,/ ]+/)
+  return `rgb(${red} ${green} ${blue} / ${alpha})`
+})
+
+/** A system color as the contrast theme of the moment has it. */
+const system = (page: Page, name: string) =>
+  page.evaluate((color) => {
+    const probe = document.body.appendChild(document.createElement('div'))
+    probe.style.color = color
+    const computed = getComputedStyle(probe).color
+    probe.remove()
+    return computed
+  }, name)
+
+/**
+ * What keeps the focus ring of a choice from being seen: how far it stands from the border, whether its
+ * color shows against the page, and whether it runs into another choice or past the window.
+ */
+async function ringFaults(of: Locator): Promise<string[]> {
+  const ring = await of.locator('+ span').evaluate((span) => {
+    const style = getComputedStyle(span)
+    const offset = parseFloat(style.outlineOffset)
+    const width = style.outlineStyle === 'solid' ? parseFloat(style.outlineWidth) : 0
+    const box = span.getBoundingClientRect()
+    const reach = offset + width
+    const [left, top, right, bottom] = [box.left - reach, box.top - reach, box.right + reach, box.bottom + reach]
+    const touched = [...document.querySelectorAll('[role="radiogroup"] span')]
+      .filter((other) => other !== span)
+      .filter((other) => {
+        const one = other.getBoundingClientRect()
+        return left < one.right && right > one.left && top < one.bottom && bottom > one.top
+      })
+      .map((other) => other.textContent)
+    return { offset, width, touched, cut: left < 0 || right > document.documentElement.clientWidth, color: style.outlineColor, page: getComputedStyle(document.body).backgroundColor }
+  })
+  const faults: string[] = []
+  if (ring.width < 2) faults.push('no ring')
+  if (ring.offset < 2) faults.push(`no gap to the border: offset ${ring.offset}px`)
+  if (ratio(plain(ring.color), plain(ring.page)) < 3) faults.push(`${ring.color} on ${ring.page}`)
+  if (ring.touched.length) faults.push(`runs into ${ring.touched.join(', ')}`)
+  if (ring.cut) faults.push('cut off at the side')
+  return faults
+}
+
+for (const mode of ['high contrast', 'forced colors'] as const) {
+  for (const colorScheme of ['dark', 'light'] as const) {
+    test(`with ${mode}, ${colorScheme}, the focus on a chosen choice stands apart from it`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme, forcedColors: mode === 'forced colors' ? 'active' : 'none' })
+      if (mode === 'high contrast') await chosenBefore(page, { contrast: 'on' })
+      await standIn(page)
+
+      // Wide, and narrow enough that the rows wrap.
+      for (const width of [1440, 360]) {
+        await page.setViewportSize({ width, height: 800 })
+        await page.goto('/settings')
+        await tabTo(page, page.getByRole('radio', { checked: true }).first())
+        for (let group = 0; group < 6; group++) {
+          const focused = page.locator('input[type="radio"]:focus')
+          await expect(focused).toBeChecked()
+          expect(await ringFaults(focused), `group ${group} at ${width}px`).toEqual([])
+          if (mode === 'forced colors') {
+            expect(await style(focused.locator('+ span'), 'outline-color')).toBe(await system(page, 'CanvasText'))
+          }
+          await page.keyboard.press('Tab')
+        }
+      }
+    })
+  }
+}
+
+for (const colorScheme of ['dark', 'light'] as const) {
+  test(`with forced colors, ${colorScheme}, the ring of a filled thing has a color of the contrast theme`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme })
+    await standIn(page)
+    await open(page)
+    const [first] = await names(page)
+    const ring = await system(page, 'CanvasText')
+
+    // The chosen item of the menu and the chosen row of the list, which keep our hands on their colors.
+    for (const one of [menu(page, 'Explore'), inList(page, first!)]) {
+      await page.goto('/')
+      await expect(markers(page)).toHaveCount(8)
+      await tabTo(page, one)
+      expect(await style(one, 'outline-style')).toBe('solid')
+      expect(await style(one, 'outline-color')).toBe(ring)
+    }
+  })
+}
+
+test('with high contrast no paper lies over the map, so that its names keep their contrast', async ({ page }) => {
+  await standIn(page)
+  const paper = () => style(page.locator('.map-paper'), 'display', '::after')
+  await open(page)
+  expect(await paper()).toBe('block')
+
+  await menu(page, 'Settings').click()
+  await choose(page, 'High contrast', 'On')
+  await menu(page, 'Explore').click()
+  await expect.poll(paper).toBe('none')
 })
