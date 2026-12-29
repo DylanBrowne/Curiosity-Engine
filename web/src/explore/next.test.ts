@@ -105,7 +105,8 @@ test('selectsAGoodFirst', async () => {
   const bare = card(1, { hook: null, image: null })
   const hooked = card(2, { image: null })
   const full = card(3)
-  standIn((_, n) => answer([[bare, hooked, full], [bare, hooked], [bare], [bare, hooked, full]][n]!))
+  // All there is, so that the last one, which asks for a place, is not asked for again.
+  standIn((_, n) => answer([[bare, hooked, full], [bare, hooked], [bare], [bare, hooked, full]][n]!, 0, 3))
 
   expect((await next()).selected).toBe('Q3')
   expect((await next()).selected).toBe('Q2')
@@ -121,4 +122,66 @@ test('the set is stored with its section', async () => {
   expect(sets.get(set.id)).toEqual(set)
   expect(set.section).toEqual(section)
   expect(set.view).toBe(null)
+})
+
+// "Show on the map" asks for a place, so 7 others come with it, also if they were shown before.
+/** Q501 to Q507 in the section and Q99 far from it, all shown. */
+async function shownBefore() {
+  const far = card(99, { location: { lat: 46, lon: -122.3 } })
+  standIn((_, n) => answer(n === 0 ? [far] : cards(501, 7)))
+  await next({ section: null })
+  await next()
+}
+const HERE = card(1)
+
+test('include: too few are asked for again, leaving out only what was shown elsewhere', async () => {
+  await shownBefore()
+  const calls = standIn((_, n) => (n === 0 ? answer([HERE], 0, 20) : answer([HERE, ...cards(501, 7)], 0, 20)))
+
+  const set = await next({ section, include: 'Q1' })
+
+  expect(calls).toHaveLength(2)
+  expect(excluded(calls[0]!.url)).toContain('Q501')
+  expect(excluded(calls[1]!.url)).toEqual(['Q99'])
+  expect(calls[1]!.url.searchParams.get('include')).toBe('Q1')
+  expect(set.places).toHaveLength(8)
+  expect(set.selected).toBe('Q1')
+  expect(set.notice).toBe(null)
+  // Nothing is forgotten: "New places" goes on by its own rule.
+  expect(sets.shown()).toEqual(['Q99', 'Q1', ...cards(501, 7).map((one) => one.qid)])
+})
+
+test('include: the second answer brings no message, also if it is all there is', async () => {
+  await shownBefore()
+  standIn((_, n) => (n === 0 ? answer([HERE], 0, 9) : answer([HERE, ...cards(501, 4)], 0, 5)))
+
+  expect((await next({ section, include: 'Q1' })).notice).toBe(null)
+})
+
+test('include: a failed second request stores nothing', async () => {
+  await shownBefore()
+  const before = [sets.shown(), sets.lastShown()!.id]
+  standIn((_, n) => (n === 0 ? answer([HERE], 0, 20) : 503))
+
+  await expect(nextSet({ section, include: 'Q1' })).rejects.toThrow()
+
+  expect([sets.shown(), sets.lastShown()!.id]).toEqual(before)
+})
+
+test.each([
+  ['is alone', 1],
+  ['has 4 others', 5],
+])('include: a place that %s asks once and shows all there are', async (_, total) => {
+  await shownBefore()
+  const calls = standIn(() => answer(cards(1, total), 0, total))
+
+  expect((await next({ section, include: 'Q1' })).places).toHaveLength(total)
+  expect(calls).toHaveLength(1)
+})
+
+test('include: 8 at once ask once, and may say that they are the last', async () => {
+  const calls = standIn(() => answer(cards(1, 8), 0, 20))
+
+  expect((await next({ section, include: 'Q1' })).notice).toBe('last')
+  expect(calls).toHaveLength(1)
 })

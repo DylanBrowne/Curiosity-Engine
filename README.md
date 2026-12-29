@@ -837,7 +837,7 @@ Open <http://127.0.0.1:5173>. The app sends its requests to `/api` there, and th
   small map with address, website and wheelchair access, places nearby, connections to follow, and books. A part is only
   there if there is something for it, and each names its source.
 - "Directions" opens Google Maps, Apple Maps or Waze, and can remember the choice.
-- "Show on the map" shows the place again among others within about 10 km.
+- "Show on the map" shows the place again among up to 7 others within about 10 km.
 
 A place that is not suggested has a page too, because links lead there, but no map, no directions, no address and no
 website: it may be private or closed. Each page has its own address, such as `http://127.0.0.1:5173/items/Q5317` (the
@@ -1217,8 +1217,6 @@ refetch, delete that title's latest row in `raw.wikipedia_page`, or in `raw.wiki
 - **Attribution and extract are plain text that may contain a literal `<`.** The web app inserts them as text;
   whoever else shows them must escape them.
 - **Some pictures name a license without a link to it,** such as "Public domain": the data has no address for it.
-- **"Show on the map" can show the place alone,** if all others within about 10 km have been shown in this tab. "New
-  places" then starts over.
 - **`enrich-osm` needs Docker at run time,** unless `filter-command` points to an osmium on the host.
 - **`enrich-osm` reads the whole extract each run.** For Washington state that is a 351 MB cached file,
   about 800 MB of temporary space and up to 1.3 GB of container memory. A bigger extract needs more.

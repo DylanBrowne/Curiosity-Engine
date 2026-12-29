@@ -42,6 +42,8 @@ export function Explore() {
   // once the screen shows the result.
   const focused = useRef<Element | null>(null)
   const chosen = useRef(false)
+  // Whether places are on the screen, for what is said if the map is missing.
+  const listed = useRef(false)
   // The set that the step before showed, the one a click has just brought, and what on this screen
   // had the focus last: going back between sets has to tell what changed.
   const stepShowed = useRef<string | null>(null)
@@ -59,13 +61,15 @@ export function Explore() {
   const set = own ?? (toShow ? null : sets.lastShown())
   const place = set ? (set.places.find((one) => one.qid === set.selected) ?? null) : null
   const now = status?.entry === location.key ? status : null
+  // Nor is what became of the requests of another step kept: one can come back to it.
+  if (status && !now) setStatus(null)
   // Until then the heading has not got the place's name, which a screen reader should hear only once.
   const heading = useHeading(words.name, !toShow || now?.trouble != null)
 
   // Stable, as the stand-in for a map that did not load asks for.
   const [noMap] = useState(() => () => {
     setMissing(true)
-    announce(sets.lastShown() ? words.map.missingWithList : words.map.missing)
+    announce(listed.current ? words.map.missingWithList : words.map.missing)
   })
   const [onReady] = useState(() => () => setMapReady(true))
 
@@ -96,7 +100,8 @@ export function Explore() {
         if (pending.current !== mine) return
         answered()
         if (next === 'empty') return wentWrong('empty')
-        setStatus(null)
+        // The status stays until the new step is there: a button that left before it would hand the
+        // focus to a heading that does not have the place's name yet.
         announce(words.places.came(next.places.length, next.notice ? words.places[next.notice] : undefined))
         brought.current = next.id
         // A step of its own, unless this one showed no places yet. The button stays where it is.
@@ -111,6 +116,7 @@ export function Explore() {
   }
 
   useLayoutEffect(() => {
+    listed.current = set !== null
     // A button that was taken away would leave the focus nowhere.
     if (focused.current && !focused.current.isConnected) heading.current?.focus()
     focused.current = null
@@ -145,7 +151,6 @@ export function Explore() {
     if (pending.current && pending.current.entry !== location.key) {
       pending.current.stop.abort()
       pending.current = null
-      setStatus(null)
     }
     if (own) return sets.see(own.id)
     if (toShow) return ask(around(toShow.at), null, toShow.qid)

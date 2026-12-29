@@ -175,7 +175,7 @@ In this order. A part without content is left out, with its heading.
 rules that nobody is sent to a closed door or a private home, and that in doubt it hides, ADR 0009). Among these 6,500 places are homes,
 closed places and many that nobody has read about, and the app cannot tell them apart. So their page has no map, no "Directions" and no
 "Show on the map". It says: "We don't suggest a visit here. It may be private or closed, or we know too little about it." It shows no address
-and no website, also if the API gives them, because the place may be somebody's home (decided 2026-12-28).
+and no website, also if the API gives them, because the place may be somebody's home (my call, 2026-12-28).
 
 1. **Name,** short description, picture with credit.
 2. **The hook** with its credit, or the "Lesser known" line for a suggested place without one, or the line above for a place that is not
@@ -189,9 +189,10 @@ and no website, also if the API gives them, because the place may be somebody's 
 7. **Connected:** up to 20 links, grouped by what they say. If there are more, the page says how many.
 8. **Trails:** up to 5, as a chain: *Paramount Theatre → Soundgarden → Bear Creek Studio*, each a link, with the relation between them.
 9. **Books,** with the words "about the area" or "by this person". They come last because they fit only loosely.
-10. **The way back to the map,** so that no page is a dead end. For a suggested place it is "Show on the map": Explore opens with a new set, this
-    place selected and 7 others within about 10 km, as a new step in the history. For a topic and for a place that is not suggested it is
-    "Back to the map", which shows Explore as it was.
+10. **The way back to the map,** so that no page is a dead end. Both ways stand at the top of the page. A suggested place has "Show on the
+    map" next to "Directions": Explore opens with a new set, this place selected and 7 others within about 10 km (all there are, if fewer),
+    also ones that were shown before, as a new step in the history. A topic and a place that is not suggested have the "Map" link, as every
+    page does, which shows Explore as it was.
 
 A topic has no location, so parts 5 and 6 are missing.
 

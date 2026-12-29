@@ -781,3 +781,59 @@ test.each([
   expect(calls).toHaveLength(1)
   expect(router.state.location.state).toEqual({ set: sets.lastShown()!.id })
 })
+
+/** The text of each heading at the moment it got the focus: what a screen reader reads out. */
+function headingsHeard() {
+  const heard: (string | null)[] = []
+  const listen = (event: FocusEvent) => {
+    if (event.target instanceof HTMLHeadingElement) heard.push(event.target.textContent)
+  }
+  document.addEventListener('focusin', listen)
+  return { heard, stop: () => document.removeEventListener('focusin', listen) }
+}
+
+test.each([
+  ['Try again', 503],
+  ['Show the whole region', answer([], 0, 0)],
+])('showOnTheMap: after "%s" the place is heard once too, and the focus is on the heading', async (name, first) => {
+  const { calls } = await showOnTheMap((n) => [answer(cards(1, 8)), first, undefined][n])
+  await click(name)
+  const { heard, stop } = headingsHeard()
+
+  places(calls)[2]!.answer(answer(withWanted()))
+  await settle()
+  stop()
+
+  expect(heading()).toBe('Place 42')
+  expect(heard).toEqual(['Place 42'])
+  expect(document.activeElement).toBe(title())
+})
+
+test('showOnTheMap: a "Try again" that fails too leaves the focus on its button', async () => {
+  await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : 503))
+
+  await click('Try again')
+
+  expect(document.activeElement).toBe(named('Try again'))
+})
+
+test('showOnTheMap: a "Show the whole region" that fails hands the focus to the heading', async () => {
+  await showOnTheMap((n) => [answer(cards(1, 8)), answer([], 0, 0), 503][n])
+
+  await click('Show the whole region')
+
+  expect(document.activeElement).toBe(title())
+})
+
+test('a new set leaves nothing busy on the step it was asked from', async () => {
+  standIn((_, n) => answer(cards(n * 8 + 1, 8)))
+  const { router } = await open()
+  await click('New places')
+  vi.useFakeTimers()
+
+  await act(() => router.navigate(-1))
+  act(() => vi.advanceTimersByTime(300))
+
+  expect(named('New places').getAttribute('aria-busy')).toBe('false')
+  expect(page()).not.toContain('Loading places')
+})

@@ -558,8 +558,22 @@ test('a map that opens to show a place starts around it and does not travel ther
 
   expect(map.live().options.section).toEqual(around(at))
 
-  calls[0]!.answer(answer([card(1, { location: at })]))
+  calls[0]!.answer(answer([card(1, { location: at })], 0, 1))
   await settle()
   // The same part again, with which the map has nowhere to go.
   expect(map.live().handle.fit.mock.calls).toEqual([[around(at)]])
+})
+
+test('without a map, a step that shows a place promises no list while there is none', async () => {
+  vi.mocked(createMap).mockResolvedValue(null)
+  sets.add({ id: 'before', places: places(), selected: 'Q1', section: null, view: null, notice: null })
+  standIn(() => undefined)
+  const state = { show: { qid: 'Q42', at: { lat: 47.7, lon: -122.2 } } }
+  const router = createMemoryRouter(routes, { initialEntries: [{ pathname: '/', state }] })
+  render(<RouterProvider router={router} />)
+  await settle()
+  await settle()
+
+  const said = [...screen.getByRole('status').children].map((one) => one.textContent)
+  expect(said.filter((one) => one.startsWith('The map is missing.')).at(-1)).toBe('The map is missing.')
 })

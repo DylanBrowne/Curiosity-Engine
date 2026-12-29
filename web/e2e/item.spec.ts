@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import type { Page as ItemPage } from '../src/api/client.ts'
+import type { Neighbor, Page as ItemPage } from '../src/api/client.ts'
 import {
   chosen, grid, heading, hidden, inList, itemPage, link, list, markers, names, neighbor, neighbors, newPlaces, rest,
   sideways, standIn, tabTo, test, translate,
@@ -33,6 +33,35 @@ async function signs(page: Page, count: number): Promise<Locator> {
   await expect(all).toHaveCount(count)
   await rest(page, '.small-map .mark')
   return all
+}
+
+/**
+ * How far, in pixels, the worst numbered sign stands from where its place belongs: the signs have to lie
+ * to each other as the places do on a map (Web Mercator), at one scale.
+ */
+async function misplaced(page: Page, places: Neighbor[]): Promise<number> {
+  await signs(page, places.length + 1)
+  const found = await page.locator('.small-map .mark:not(.here) .plate').all()
+  const at: { number: number; x: number; y: number }[] = []
+  for (const sign of found) {
+    const { x, y, width, height } = (await sign.boundingBox())!
+    at.push({ number: Number(await sign.textContent()), x: x + width / 2, y: y + height / 2 })
+  }
+  const mercator = (lat: number) => (Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * 180) / Math.PI
+  const world = at.map(({ number }) => {
+    const { lat, lon } = places[number - 1]!.location
+    return { x: lon, y: -mercator(lat) }
+  })
+  const first = at[0]!
+  // The scale, from all signs together, so that no single one sets it.
+  const spread = (points: { x: number; y: number }[]) =>
+    points.reduce((sum, one) => sum + Math.hypot(one.x - points[0]!.x, one.y - points[0]!.y), 0)
+  const scale = spread(at) / spread(world)
+  return Math.max(
+    ...at.map((one, i) =>
+      Math.hypot(one.x - first.x - scale * (world[i]!.x - world[0]!.x), one.y - first.y - scale * (world[i]!.y - world[0]!.y)),
+    ),
+  )
 }
 
 /** The signs that do not lie wholly inside the small map. */
@@ -102,12 +131,15 @@ test('"Other places nearby" brings others, on the list and on the map, and is no
   await named(page, 'Back to it').click()
   const rows = main(page).locator('.near li a')
   await expect(rows.first()).toHaveText('Place 2')
+  expect(await misplaced(page, neighbors(2, 8))).toBeLessThan(3)
 
   await button(page, 'Other places nearby').click()
 
   await expect(rows.first()).toHaveText('Place 10')
   await expect(rows).toHaveCount(8)
-  await signs(page, 9)
+  await expect.poll(() => misplaced(page, neighbors(10, 8))).toBeLessThan(3)
+  // The signs of before would not pass for these.
+  expect(await misplaced(page, neighbors(2, 8))).toBeGreaterThan(20)
   expect(asked.at(-1)).toBe('/api/v1/items/Q313/nearby?exclude=Q2,Q3,Q4,Q5,Q6,Q7,Q8,Q9')
   // Back leaves the page, and coming again finds the new ones without a request.
   await page.goBack()
