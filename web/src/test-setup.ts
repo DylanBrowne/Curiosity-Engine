@@ -19,6 +19,20 @@ beforeEach(() => {
   // jsdom cannot scroll and complains each time the router tries to.
   vi.stubGlobal('scrollTo', () => undefined)
   Element.prototype.scrollIntoView = () => undefined
+  // jsdom knows the dialog element, but cannot open one. Escape and where the focus goes back to are
+  // the browser's part: this only does what the app can hear of it.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+    this.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') this.close()
+    })
+    this.querySelector<HTMLElement>('a, button, input')?.focus()
+  }
+  HTMLDialogElement.prototype.close = function () {
+    if (!this.open) return
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
   // jsdom lays out nothing, so no size ever changes.
   vi.stubGlobal('ResizeObserver', class {
     observe() {}

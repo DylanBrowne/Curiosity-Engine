@@ -4,11 +4,12 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import { around } from '../geo.ts'
 import { createMap } from '../map/create.ts'
 import { routes } from '../routes.tsx'
 import { mapStandIn } from '../test-standin-map.ts'
 import type { Reach } from '../map/Shore.tsx'
-import { answer, card, cards, standIn } from '../test-standin.ts'
+import { answer, card, cards, page, standIn } from '../test-standin.ts'
 import { sets } from './sets.ts'
 
 // jsdom lays out nothing, so the shore is never drawn here. A test says when the screen has another size.
@@ -237,7 +238,7 @@ const view = (moved: boolean) => ({ center: { lat: 47.7, lon: -122.2 }, zoom: 13
 
 async function openPlaces() {
   const map = mapStandIn()
-  standIn(() => answer(places()))
+  standIn((url) => (url.pathname.endsWith('/suggestions') ? answer(places()) : page(1)))
   const screen_ = await open()
   const live = map.live()
   live.handle.fit.mockClear()
@@ -509,6 +510,26 @@ test('a change of size right after a drag: the move of the reader ends first and
   expect(sets.lastShown()!.view).toMatchObject({ size: { width: 700, height: 900 }, moved: true })
 })
 
+test('a held drag that a new size ends stays the view of the reader, also after Open', async () => {
+  const { map, live } = await openPlaces()
+  const id = sets.lastShown()!.id
+  // As create.ts does: ending the held drag tells of the move, and then nothing is left to tell.
+  live.handle.unreported.mockReturnValue(true)
+  live.handle.stay.mockImplementation(() => {
+    live.handle.unreported.mockReturnValue(false)
+    live.options.onMoved!()
+  })
+  live.handle.view.mockReturnValue(view(true))
+  live.handle.fit.mockClear()
+
+  resize(map.size, 700, 900)
+  await userEvent.click(screen.getByRole('link', { name: 'Open' }))
+  await settle()
+
+  expect(live.handle.fit).not.toHaveBeenCalled()
+  expect(sets.get(id)!.view).toEqual(view(true))
+})
+
 test('a size that hardly differs ends no move', async () => {
   const { map, live } = await openPlaces()
   live.handle.stay.mockClear()
@@ -516,4 +537,63 @@ test('a size that hardly differs ends no move', async () => {
   resize(map.size, 921, 650)
 
   expect(live.handle.stay).not.toHaveBeenCalled()
+})
+
+test('Open in the middle of a drag keeps what the reader sees', async () => {
+  const { live } = await openPlaces()
+  const id = sets.lastShown()!.id
+  const before = sets.get(id)!.view
+  // A drag that was let go outside the map: the map has moved and has not said so.
+  live.handle.unreported.mockReturnValue(true)
+  live.handle.view.mockReturnValue(view(true))
+
+  await userEvent.click(screen.getByRole('link', { name: 'Open' }))
+  await settle()
+
+  expect(before).not.toEqual(view(true))
+  expect(sets.get(id)!.view).toEqual(view(true))
+})
+
+test('Open while the app glides keeps the view that was stored', async () => {
+  const { live } = await openPlaces()
+  const id = sets.lastShown()!.id
+  const before = sets.get(id)!.view
+  live.handle.view.mockReturnValue(view(true))
+
+  await userEvent.click(screen.getByRole('link', { name: 'Open' }))
+  await settle()
+
+  expect(live.handle.remove).toHaveBeenCalled()
+  expect(sets.get(id)!.view).toEqual(before)
+})
+
+test('a map that opens to show a place starts around it and does not travel there from downtown', async () => {
+  const map = mapStandIn()
+  const at = { lat: 47.7, lon: -122.2 }
+  const calls = standIn()
+  const router = createMemoryRouter(routes, { initialEntries: [{ pathname: '/', state: { show: { qid: 'Q1', at } } }] })
+  render(<RouterProvider router={router} />)
+  await settle()
+  await settle()
+
+  expect(map.live().options.section).toEqual(around(at))
+
+  calls[0]!.answer(answer([card(1, { location: at })], 0, 1))
+  await settle()
+  // The same part again, with which the map has nowhere to go.
+  expect(map.live().handle.fit.mock.calls).toEqual([[around(at)]])
+})
+
+test('without a map, a step that shows a place promises no list while there is none', async () => {
+  vi.mocked(createMap).mockResolvedValue(null)
+  sets.add({ id: 'before', places: places(), selected: 'Q1', section: null, view: null, notice: null })
+  standIn(() => undefined)
+  const state = { show: { qid: 'Q42', at: { lat: 47.7, lon: -122.2 } } }
+  const router = createMemoryRouter(routes, { initialEntries: [{ pathname: '/', state }] })
+  render(<RouterProvider router={router} />)
+  await settle()
+  await settle()
+
+  const said = [...screen.getByRole('status').children].map((one) => one.textContent)
+  expect(said.filter((one) => one.startsWith('The map is missing.')).at(-1)).toBe('The map is missing.')
 })

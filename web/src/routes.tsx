@@ -3,6 +3,8 @@ import { Explore } from './explore/Explore.tsx'
 import { Frame } from './frame/Frame.tsx'
 import { NotFound } from './frame/NotFound.tsx'
 import { BrokenScreen } from './frame/Trouble.tsx'
+import { ItemPage } from './item/ItemPage.tsx'
+import { loadItem } from './item/pages.ts'
 
 export const routes: RouteObject[] = [
   {
@@ -19,6 +21,8 @@ export const routes: RouteObject[] = [
         errorElement: <BrokenScreen />,
         children: [
           { index: true, Component: Explore },
+          // Nothing to wait for: the loader does not wait for the answer.
+          { path: 'items/:qid', loader: loadItem, Component: ItemPage, HydrateFallback: () => null },
           { path: '*', Component: NotFound },
         ],
       },

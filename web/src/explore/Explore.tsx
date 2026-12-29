@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState, type ComponentType } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { announce } from '../frame/announce.ts'
 import { Trouble } from '../frame/Trouble.tsx'
@@ -6,40 +6,24 @@ import { useHeading } from '../frame/useHeading.ts'
 import { Wait } from '../frame/Wait.tsx'
 import { around, DOWNTOWN, type Section } from '../geo.ts'
 import type { MapHandle } from '../map/create.ts'
+import { lazyMap } from '../map/lazyMap.ts'
+import { MapBoundary } from '../map/MapBoundary.tsx'
 import type { MapViewProps } from '../map/MapView.tsx'
 import { ExternalLink } from '../parts/ExternalLink.tsx'
 import { words } from '../words.ts'
-import { MapBoundary } from './MapBoundary.tsx'
 import { nextSet } from './next.ts'
 import { Panel } from './Panel.tsx'
 import { PlaceList } from './PlaceList.tsx'
+import { placeToShow } from './show.ts'
 import { sets } from './sets.ts'
 import './Explore.css'
 
-// How long the script of the map may take.
-const SCRIPT_MS = 30_000
-
-function NoMapView({ onMissing }: MapViewProps) {
-  useEffect(onMissing, [onMissing])
-  return null
-}
-
-// The map is large and comes after the first screen. If its script cannot be loaded, or not in time,
-// the map is missing, and nothing else is.
-const MapView = lazy<ComponentType<MapViewProps>>(() => {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<never>((_, giveUp) => {
-    timer = setTimeout(giveUp, SCRIPT_MS)
-  })
-  return Promise.race([import('../map/MapView.tsx'), late])
-    .catch(() => ({ default: NoMapView }))
-    .finally(() => clearTimeout(timer))
-})
+const MapView = lazyMap<MapViewProps>(() => import('../map/MapView.tsx'))
 
 // What became of the last request made from a step in the history.
 // `by` is the button that was clicked, null if the screen asked by itself. `trouble` is what went wrong. It stays, with its button, while the next request is on its way.
 type Button = 'new' | 'retry' | 'region'
-type Status = { entry: string; section: Section | null; asking: boolean; by: Button | null; trouble: 'failed' | 'empty' | null }
+type Status = { entry: string; section: Section | null; include: string | undefined; asking: boolean; by: Button | null; trouble: 'failed' | 'empty' | null }
 
 /** The ID of the set that a step in the history shows, which a reload keeps. */
 function setIn(state: unknown): string | null {
@@ -50,7 +34,6 @@ function setIn(state: unknown): string | null {
 export function Explore() {
   const location = useLocation()
   const navigate = useNavigate()
-  const heading = useHeading(words.name)
   const [, redraw] = useReducer((count: number) => count + 1, 0)
   const [status, setStatus] = useState<Status | null>(null)
   const pending = useRef<{ entry: string; stop: AbortController } | null>(null)
@@ -59,6 +42,13 @@ export function Explore() {
   // once the screen shows the result.
   const focused = useRef<Element | null>(null)
   const chosen = useRef(false)
+  // Whether places are on the screen, for what is said if the map is missing.
+  const listed = useRef(false)
+  // The set that the step before showed, the one a click has just brought, and what on this screen
+  // had the focus last: going back between sets has to tell what changed.
+  const stepShowed = useRef<string | null>(null)
+  const brought = useRef<string | null>(null)
+  const lastFocus = useRef<Element | null>(null)
   const map = useRef<MapHandle>(null)
   const [missing, setMissing] = useState(false)
   const [mapReady, setMapReady] = useState(false)
@@ -66,14 +56,20 @@ export function Explore() {
 
   const id = setIn(location.state)
   const own = id === null ? null : sets.get(id)
-  const set = own ?? sets.lastShown()
+  // A step that asks to show a place has no set yet, and another one must not pose as its answer.
+  const toShow = placeToShow(location.state)
+  const set = own ?? (toShow ? null : sets.lastShown())
   const place = set ? (set.places.find((one) => one.qid === set.selected) ?? null) : null
   const now = status?.entry === location.key ? status : null
+  // Nor is what became of the requests of another step kept: one can come back to it.
+  if (status && !now) setStatus(null)
+  // Until then the heading has not got the place's name, which a screen reader should hear only once.
+  const heading = useHeading(words.name, !toShow || now?.trouble != null)
 
   // Stable, as the stand-in for a map that did not load asks for.
   const [noMap] = useState(() => () => {
     setMissing(true)
-    announce(sets.lastShown() ? words.map.missingWithList : words.map.missing)
+    announce(listed.current ? words.map.missingWithList : words.map.missing)
   })
   const [onReady] = useState(() => () => setMapReady(true))
 
@@ -84,11 +80,11 @@ export function Explore() {
     redraw()
   }
 
-  function ask(section: Section | null, by: Button | null) {
+  function ask(section: Section | null, by: Button | null, include?: string) {
     if (pending.current) return
     const mine = { entry: location.key, stop: new AbortController() }
     pending.current = mine
-    const request = { entry: mine.entry, section }
+    const request = { entry: mine.entry, section, include }
     setStatus({ ...request, asking: true, by, trouble: now?.trouble ?? null })
 
     const answered = () => {
@@ -99,13 +95,15 @@ export function Explore() {
       setStatus({ ...request, asking: false, by: null, trouble })
       announce(trouble === 'failed' ? words.trouble.notLoaded : words.places.none)
     }
-    nextSet({ section }, mine.stop.signal).then(
+    nextSet({ section, include }, mine.stop.signal).then(
       (next) => {
         if (pending.current !== mine) return
         answered()
         if (next === 'empty') return wentWrong('empty')
-        setStatus(null)
+        // The status stays until the new step is there: a button that left before it would hand the
+        // focus to a heading that does not have the place's name yet.
         announce(words.places.came(next.places.length, next.notice ? words.places[next.notice] : undefined))
+        brought.current = next.id
         // A step of its own, unless this one showed no places yet. The button stays where it is.
         void navigate('/', { state: { set: next.id }, replace: !own, preventScrollReset: true })
       },
@@ -118,6 +116,7 @@ export function Explore() {
   }
 
   useLayoutEffect(() => {
+    listed.current = set !== null
     // A button that was taken away would leave the focus nowhere.
     if (focused.current && !focused.current.isConnected) heading.current?.focus()
     focused.current = null
@@ -134,14 +133,27 @@ export function Explore() {
     title.scrollIntoView({ block: 'nearest', behavior })
   })
 
+  // Back or forward brought another set: nothing else says so.
+  function toldWhatChanged() {
+    const before = stepShowed.current
+    const byClick = brought.current
+    stepShowed.current = set?.id ?? null
+    brought.current = null
+    if (!before || !place || set?.id === before || set?.id === byClick) return
+    announce(words.places.chosenNow(place.label))
+    const lost = lastFocus.current && !lastFocus.current.isConnected && document.activeElement === document.body
+    if (lost) heading.current?.focus({ preventScroll: true })
+  }
+
   useEffect(() => {
+    toldWhatChanged()
     // An answer for another step in the history is no longer wanted.
     if (pending.current && pending.current.entry !== location.key) {
       pending.current.stop.abort()
       pending.current = null
-      setStatus(null)
     }
     if (own) return sets.see(own.id)
+    if (toShow) return ask(around(toShow.at), null, toShow.qid)
     const last = sets.lastShown()
     if (last) void navigate('/', { state: { set: last.id }, replace: true, preventScrollReset: true })
     else ask(around(DOWNTOWN), null)
@@ -163,7 +175,12 @@ export function Explore() {
   }, [])
 
   return (
-    <div className={missing ? 'explore' : 'explore mapped'}>
+    <div
+      className={missing ? 'explore' : 'explore mapped'}
+      onFocus={(event) => {
+        lastFocus.current = event.target
+      }}
+    >
       <Panel heading={heading} place={place} notice={set?.notice ?? null} />
 
       <div className="stage">
@@ -174,6 +191,7 @@ export function Explore() {
             <Suspense fallback={null}>
               <MapView
                 set={set}
+                opening={around(toShow?.at ?? DOWNTOWN)}
                 handle={map}
                 onSelect={select}
                 onView={(view) => {
@@ -204,7 +222,7 @@ export function Explore() {
             </button>
           )}
           {now?.asking && <Wait what={words.places.loading} />}
-          {now?.trouble === 'failed' && <Trouble busy={now.by === 'retry'} onRetry={() => ask(now.section, 'retry')} />}
+          {now?.trouble === 'failed' && <Trouble busy={now.by === 'retry'} onRetry={() => ask(now.section, 'retry', now.include)} />}
           {now?.trouble === 'empty' && (
             <div className="trouble">
               <p>{words.places.none}</p>

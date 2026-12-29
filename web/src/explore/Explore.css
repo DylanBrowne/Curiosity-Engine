@@ -8,7 +8,8 @@
 .reading.bare .hook { font-size: 1.75rem; line-height: 1.38; }
 .reading .small { margin-top: .625rem; }
 .reading .notice { margin: 0 0 .625rem; }
-.photo { width: 100%; aspect-ratio: 420 / 252; margin-top: 1.625rem; overflow: hidden; background: var(--s0); box-shadow: var(--lie-far); }
+.reading .button { margin-top: 1.375rem; text-decoration: none; }
+.photo { display: block; width: 100%; aspect-ratio: 420 / 252; margin-top: 1.625rem; overflow: hidden; background: var(--s0); box-shadow: var(--lie-far); }
 .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
 .reading .credit { margin-top: .875rem; overflow-wrap: anywhere; }
 

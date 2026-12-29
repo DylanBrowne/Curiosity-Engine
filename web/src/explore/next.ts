@@ -1,7 +1,11 @@
-// The rules for a new set of places: nothing comes twice until all of a section were shown.
+// The rules for a new set of places: nothing comes twice until all of a section were shown, unless a
+// place was asked for, which comes with others around it.
 import { getPlaces, type PlaceCard } from '../api/client.ts'
 import type { Section } from '../geo.ts'
 import { sets, type PlaceSet } from './sets.ts'
+
+// As many as the API gives at once.
+const FULL = 8
 
 /** Asks for the next places and stores them. 'empty' if the section has none. */
 export async function nextSet(
@@ -16,12 +20,12 @@ export async function nextSet(
   }
 
   let answer = await ask(sets.shown())
-  const startsOver = answer.places.length === 0 && answer.total > 0
-  if (startsOver) {
-    answer = await ask(sets.shownOutside(section))
-    // Only now: if the request fails, trying again has to start over too.
-    sets.forgetIn(section)
-  }
+  // Whoever asks for a place wants to see what is around it, not only what is new there.
+  const tooFew = include !== undefined && answer.places.length < FULL && answer.places.length < answer.total
+  const startsOver = !tooFew && answer.places.length === 0 && answer.total > 0
+  if (tooFew || startsOver) answer = await ask(sets.shownOutside(section))
+  // Only now: if the request fails, trying again has to start over too.
+  if (startsOver) sets.forgetIn(section)
   const first = firstOf(answer.places, include)
   if (!first) return 'empty'
 
@@ -32,7 +36,7 @@ export async function nextSet(
     selected: first.qid,
     section,
     view: null,
-    notice: startsOver ? 'startedOver' : answer.remaining === 0 ? 'last' : null,
+    notice: startsOver ? 'startedOver' : !tooFew && answer.remaining === 0 ? 'last' : null,
   }
   sets.add(set)
   return set

@@ -5,12 +5,17 @@ import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { routes } from '../routes.tsx'
-import { answer, card, cards, standIn } from '../test-standin.ts'
+import { answer, card, cards, page as itemPage, standIn } from '../test-standin.ts'
+import { pages } from '../item/pages.ts'
+import { around } from '../geo.ts'
 import { sets } from './sets.ts'
 
 // Loaded before, so that it does not arrive in the middle of a test.
 beforeAll(() => import('../map/MapView.tsx'))
-beforeEach(() => sets.clear())
+beforeEach(() => {
+  sets.clear()
+  pages.clear()
+})
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -38,6 +43,8 @@ const heading = () => screen.getByRole('heading', { level: 1 }).textContent
 const listed = () => within(screen.getByRole('list')).getAllByRole('button')
 const chosen = () => listed().find((button) => button.getAttribute('aria-pressed') === 'true')!
 const page = () => document.querySelector('main')!.textContent
+// The photo is a link for the mouse only and hidden from screen readers, so the search has to look there.
+const photo = () => screen.queryByRole('img', { hidden: true })
 const links = (name: string) => screen.queryAllByRole('link', { name }).map((link) => link.getAttribute('href'))
 
 test('opensOnDowntownWithOneRequest', async () => {
@@ -107,8 +114,8 @@ test('selectingIsNoStep', async () => {
   expect(router.state.location.key).toBe(entry)
   expect(heading()).toBe('Place 2')
   expect(page()).toContain('Reason 2.')
-  expect(screen.getByRole('img').getAttribute('src')).toBe('https://upload.wikimedia.org/2-small.jpg')
-  expect(screen.getByRole('img').getAttribute('alt')).toBe('Photo of Place 2')
+  expect(photo()!.getAttribute('src')).toBe('https://upload.wikimedia.org/2-small.jpg')
+  expect(photo()!.getAttribute('alt')).toBe('Photo of Place 2')
   expect(page()).toContain('Painter 2')
   expect(chosen().textContent).toContain('Place 2')
   expect(sets.lastShown()!.selected).toBe('Q2')
@@ -224,7 +231,7 @@ test('withoutPicture', async () => {
 
   await open()
 
-  expect(screen.queryByRole('img')).toBe(null)
+  expect(photo()).toBe(null)
   expect(page()).not.toContain('Photo')
   expect(links('Wikipedia')).toHaveLength(1)
 })
@@ -234,16 +241,16 @@ test('pictureThatFails', async () => {
   await open()
 
   act(() => {
-    screen.getByRole('img').dispatchEvent(new Event('error'))
+    photo()!.dispatchEvent(new Event('error'))
   })
 
-  expect(screen.queryByRole('img')).toBe(null)
+  expect(photo()).toBe(null)
   expect(page()).not.toContain('Painter 1')
   expect(links('Wikimedia Commons')).toEqual([])
   expect(page()).toContain('Written by AI from')
 
   await click(/Place 2$/)
-  expect(screen.getByRole('img')).not.toBe(null)
+  expect(photo()!).not.toBe(null)
 })
 
 const credit = () => document.querySelector('.credit')!.textContent
@@ -318,7 +325,7 @@ test('an address that is not of the web is no link and no picture', async () => 
 
   expect(document.querySelectorAll('[href^="javascript:"], [src^="javascript:"]')).toHaveLength(0)
   expect(credit()).toBe('Written by AI from Wikipedia, CC BY-SA 4.0')
-  expect(screen.queryByRole('img')).toBe(null)
+  expect(photo()).toBe(null)
 })
 
 test('text from the data is never read as HTML', async () => {
@@ -535,4 +542,304 @@ test('a heading under the menu of the phone counts as hidden', async () => {
 
   expect(scroll).toHaveBeenCalledTimes(1)
   document.documentElement.style.scrollPaddingBottom = ''
+})
+
+test('Open leads to the page of the chosen place, and so does the photo for the mouse', async () => {
+  standIn(() => answer(cards(1, 8)))
+  await open()
+  await click(/Place 2$/)
+
+  const open_ = screen.getByRole('link', { name: 'Open' })
+
+  expect(open_.getAttribute('href')).toBe('/items/Q2')
+  const around = photo()!.closest('a')!
+  expect(around.getAttribute('href')).toBe('/items/Q2')
+  expect(around.getAttribute('tabindex')).toBe('-1')
+  expect(around.getAttribute('aria-hidden')).toBe('true')
+})
+
+test('going back to an earlier set says which place is chosen and keeps the focus on the screen', async () => {
+  standIn((_, n) => answer(cards(n * 8 + 1, 8)))
+  const { router } = await open()
+  await click('New places')
+  await click(/Place 11$/)
+  expect(document.activeElement).toBe(chosen())
+
+  await act(() => router.navigate(-1))
+
+  expect(said()).toBe('Place 1 is chosen')
+  expect(document.activeElement).toBe(title())
+
+  await act(() => router.navigate(1))
+  expect(said()).toBe('Place 11 is chosen')
+})
+
+test('going back leaves a focus that stays where it is', async () => {
+  standIn((_, n) => answer(cards(n * 8 + 1, 8)))
+  const { router } = await open()
+  await click('New places')
+  const menu = screen.getByRole('link', { name: 'Explore' })
+  act(() => menu.focus())
+
+  await act(() => router.navigate(-1))
+
+  expect(said()).toBe('Place 1 is chosen')
+  expect(document.activeElement).toBe(menu)
+})
+
+test('a new set that came by a click is only said to have come', async () => {
+  standIn((_, n) => answer(cards(n * 8 + 1, 8)))
+  await open()
+  // The element too: the first set was said in the same words.
+  const before = screen.getByRole('status').lastElementChild
+  await click('New places')
+
+  expect(screen.getByRole('status').lastElementChild).not.toBe(before)
+  expect(said()).toBe('8 new places')
+})
+
+// "Show on the map" on the page of a place, and the step it leads to.
+const AWAY = { lat: 47.7, lon: -122.2 }
+const WANTED = card(42, { location: AWAY })
+const wantedPage = itemPage(42, { location: AWAY })
+const withWanted = () => [WANTED, ...cards(101, 7)]
+const step = { show: { qid: 'Q42', at: AWAY } }
+const asked = (url: URL) => ({ include: url.searchParams.get('include'), sides: sides(url) })
+const sides = (url: URL) => ['west', 'south', 'east', 'north'].map((side) => Number(url.searchParams.get(side)))
+const aroundWanted = () => {
+  const { west, south, east, north } = around(AWAY)
+  return { include: 'Q42', sides: [west, south, east, north] }
+}
+const places = (calls: ReturnType<typeof standIn>) => calls.filter((call) => call.url.pathname === '/api/v1/suggestions')
+
+/** Explore with a set, then the page of a place, then its "Show on the map". */
+async function showOnTheMap(reply: (n: number) => ReturnType<typeof answer> | number | undefined) {
+  let n = 0
+  const calls = standIn((url) => (url.pathname === '/api/v1/suggestions' ? reply(n++) : wantedPage))
+  const { router, unmount } = await open()
+  await act(() => router.navigate('/items/Q42'))
+  await settle()
+  await userEvent.click(screen.getByRole('button', { name: 'Show on the map' }))
+  await settle()
+  return { calls, router, unmount }
+}
+
+test('showOnTheMap: asks for the place and 10 km around it, chooses it and is one step', async () => {
+  const { calls, router } = await showOnTheMap((n) => answer(n === 0 ? cards(1, 8) : withWanted()))
+
+  expect(places(calls)).toHaveLength(2)
+  expect(asked(places(calls)[1]!.url)).toEqual(aroundWanted())
+  expect(places(calls)[1]!.url.searchParams.get('exclude')).toContain('Q1,')
+  expect(heading()).toBe('Place 42')
+  expect(chosen().textContent).toContain('Place 42')
+  expect(listed()).toHaveLength(8)
+  expect(router.state.location.state).toEqual({ set: sets.lastShown()!.id })
+
+  await act(() => router.navigate(-1))
+  expect(router.state.location.pathname).toBe('/items/Q42')
+  expect(heading()).toBe('Place 42')
+  await act(() => router.navigate(1))
+  expect(router.state.location.pathname).toBe('/')
+  expect(chosen().textContent).toContain('Place 42')
+  // The set of before lies behind the page.
+  await act(() => router.navigate(-2))
+  expect(heading()).toBe('Place 1')
+  expect(calls).toHaveLength(3)
+})
+
+test('showOnTheMap: a place that the answer does not hold leaves the usual one chosen', async () => {
+  await showOnTheMap(() => answer(cards(1, 8)))
+
+  expect(heading()).toBe('Place 1')
+  expect(chosen().textContent).toContain('Place 1')
+})
+
+test('showOnTheMap: while the answer is on its way, the last set is not shown as if it were it', async () => {
+  const { calls } = await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : undefined))
+
+  expect(heading()).toBe('Explore')
+  expect(screen.queryByRole('list')).toBe(null)
+  expect(page()).not.toContain('Reason 1.')
+  expect(screen.queryByRole('button', { name: 'New places' })).toBe(null)
+
+  places(calls)[1]!.answer(answer(withWanted()))
+  await settle()
+  expect(heading()).toBe('Place 42')
+})
+
+test('showOnTheMap: the focus goes to the heading once it has the name, so the place is heard once', async () => {
+  const heard: (string | null)[] = []
+  const listen = (event: FocusEvent) => {
+    if (event.target instanceof HTMLHeadingElement) heard.push(event.target.textContent)
+  }
+  const { calls } = await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : undefined))
+  document.addEventListener('focusin', listen)
+  const before = screen.getByRole('status').lastElementChild
+
+  places(calls)[1]!.answer(answer(withWanted()))
+  await settle()
+  document.removeEventListener('focusin', listen)
+
+  expect(document.activeElement).toBe(title())
+  expect(heard).toEqual(['Place 42'])
+  // The set of before the page was said in the same words, so a new element.
+  expect(screen.getByRole('status').lastElementChild).not.toBe(before)
+  expect(said()).toBe('8 new places')
+})
+
+test('showOnTheMap: the focus stays where the reader put it while the answer was on its way', async () => {
+  const { calls } = await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : undefined))
+  const menu = screen.getByRole('link', { name: 'Explore' })
+  act(() => menu.focus())
+
+  places(calls)[1]!.answer(answer(withWanted()))
+  await settle()
+
+  expect(document.activeElement).toBe(menu)
+})
+
+test('showOnTheMap: if the API is away, "Try again" asks for the same place again, and back leads to the page', async () => {
+  const { calls, router } = await showOnTheMap((n) => [answer(cards(1, 8)), 503, 503, answer(withWanted())][n])
+
+  expect(page()).toContain('This could not be loaded')
+  expect(heading()).toBe('Explore')
+  expect(document.activeElement).toBe(title())
+
+  await click('Try again')
+  await click('Try again')
+
+  expect(places(calls).slice(1).map((call) => asked(call.url))).toEqual([aroundWanted(), aroundWanted(), aroundWanted()])
+  expect(heading()).toBe('Place 42')
+  await act(() => router.navigate(-1))
+  expect(router.state.location.pathname).toBe('/items/Q42')
+})
+
+test('showOnTheMap: after a failure, back still leads to the page', async () => {
+  const { router } = await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : 503))
+
+  await act(() => router.navigate(-1))
+
+  expect(router.state.location.pathname).toBe('/items/Q42')
+  expect(heading()).toBe('Place 42')
+})
+
+test('showOnTheMap: leaving while the answer is on its way gives the request up and adds no set', async () => {
+  const { calls, router } = await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : undefined))
+  const before = sets.lastShown()!.id
+
+  await act(() => router.navigate(-1))
+  await settle()
+
+  expect(places(calls)[1]!.signal.aborted).toBe(true)
+  expect(sets.lastShown()!.id).toBe(before)
+  expect(sets.shown()).not.toContain('Q42')
+})
+
+test('showOnTheMap: a reload before the answer asks again, after it shows the set', async () => {
+  const calls = standIn((_, n) => (n === 0 ? undefined : answer(withWanted())))
+  const at = async () => {
+    const router = createMemoryRouter(routes, { initialEntries: [{ pathname: '/', state: step }] })
+    const view = render(
+      <StrictMode>
+        <RouterProvider router={router} />
+      </StrictMode>,
+    )
+    await settle()
+    return { router, unmount: view.unmount }
+  }
+  const first = await at()
+  // Strict mode asks once.
+  expect(calls).toHaveLength(1)
+  first.unmount()
+  await settle()
+
+  const second = await at()
+  expect(calls).toHaveLength(2)
+  expect(asked(calls[1]!.url)).toEqual(aroundWanted())
+  const kept = second.router.state.location.state
+  second.unmount()
+
+  const router = createMemoryRouter(routes, { initialEntries: [{ pathname: '/', state: kept }] })
+  render(<RouterProvider router={router} />)
+  await settle()
+  expect(heading()).toBe('Place 42')
+  expect(calls).toHaveLength(2)
+})
+
+test.each([
+  ['nothing', { show: null }],
+  ['no ID', { show: { at: AWAY } }],
+  ['an ID that is none', { show: { qid: 'Q1,Q2', at: AWAY } }],
+  ['no position', { show: { qid: 'Q42' } }],
+  ['half a position', { show: { qid: 'Q42', at: { lat: 47.7 } } }],
+  ['a position that is text', { show: { qid: 'Q42', at: { lat: '47.7', lon: -122.2 } } }],
+  ['a position that is not on the earth', { show: { qid: 'Q42', at: { lat: 470, lon: -122.2 } } }],
+  ['the older form', { show: 'Q42' }],
+])('showOnTheMap: a step with %s counts as a step with nothing', async (_, state) => {
+  const calls = standIn(() => answer(cards(1, 8)))
+  const { router } = await open()
+
+  await act(() => router.navigate('/', { state }))
+  await settle()
+
+  expect(heading()).toBe('Place 1')
+  expect(page()).not.toContain('This could not be loaded')
+  expect(calls).toHaveLength(1)
+  expect(router.state.location.state).toEqual({ set: sets.lastShown()!.id })
+})
+
+/** The text of each heading at the moment it got the focus: what a screen reader reads out. */
+function headingsHeard() {
+  const heard: (string | null)[] = []
+  const listen = (event: FocusEvent) => {
+    if (event.target instanceof HTMLHeadingElement) heard.push(event.target.textContent)
+  }
+  document.addEventListener('focusin', listen)
+  return { heard, stop: () => document.removeEventListener('focusin', listen) }
+}
+
+test.each([
+  ['Try again', 503],
+  ['Show the whole region', answer([], 0, 0)],
+])('showOnTheMap: after "%s" the place is heard once too, and the focus is on the heading', async (name, first) => {
+  const { calls } = await showOnTheMap((n) => [answer(cards(1, 8)), first, undefined][n])
+  await click(name)
+  const { heard, stop } = headingsHeard()
+
+  places(calls)[2]!.answer(answer(withWanted()))
+  await settle()
+  stop()
+
+  expect(heading()).toBe('Place 42')
+  expect(heard).toEqual(['Place 42'])
+  expect(document.activeElement).toBe(title())
+})
+
+test('showOnTheMap: a "Try again" that fails too leaves the focus on its button', async () => {
+  await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : 503))
+
+  await click('Try again')
+
+  expect(document.activeElement).toBe(named('Try again'))
+})
+
+test('showOnTheMap: a "Show the whole region" that fails hands the focus to the heading', async () => {
+  await showOnTheMap((n) => [answer(cards(1, 8)), answer([], 0, 0), 503][n])
+
+  await click('Show the whole region')
+
+  expect(document.activeElement).toBe(title())
+})
+
+test('a new set leaves nothing busy on the step it was asked from', async () => {
+  standIn((_, n) => answer(cards(n * 8 + 1, 8)))
+  const { router } = await open()
+  await click('New places')
+  vi.useFakeTimers()
+
+  await act(() => router.navigate(-1))
+  act(() => vi.advanceTimersByTime(300))
+
+  expect(named('New places').getAttribute('aria-busy')).toBe('false')
+  expect(page()).not.toContain('Loading places')
 })

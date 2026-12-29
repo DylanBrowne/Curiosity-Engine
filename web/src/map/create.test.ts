@@ -2,7 +2,7 @@
 // resize() ends with moveend, and a new move first ends the one that runs.
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { View } from '../explore/sets.ts'
-import { createMap } from './create.ts'
+import { createMap, type MapHandle } from './create.ts'
 
 vi.unmock('./create.ts')
 
@@ -254,4 +254,54 @@ test('the free part is measured on the map as it is drawn, not on a box that has
   handle.section()
 
   expect(map.asked).toEqual([[10, 500], [780, 50]])
+})
+
+// A drag that was let go beside the map: the library has moved, but says nothing of its end, not even
+// when it is told to stop.
+test('a move of the reader that has not ended is told, until it has', async () => {
+  const { handle, map } = await open()
+  expect(handle.unreported()).toBe(false)
+
+  map.fire('move', { originalEvent: {} })
+  expect(handle.unreported()).toBe(true)
+  map.fire('moveend', { originalEvent: {} })
+  expect(handle.unreported()).toBe(false)
+})
+
+test.each([
+  ['a glide of the app', { app: true }],
+  ['a new size', { sized: true }],
+])('%s is no move of the reader', async (_, data) => {
+  const { handle, map } = await open()
+
+  map.fire('move', data)
+
+  expect(handle.unreported()).toBe(false)
+})
+
+test('a new size in the middle of a drag does not end it', async () => {
+  const { handle, map } = await open()
+  map.fire('move', { originalEvent: {} })
+
+  handle.pad({ top: 1, bottom: 1, left: 1, right: 1 }, false)
+
+  expect(handle.unreported()).toBe(true)
+})
+
+test.each([
+  ['a kept view', (handle: MapHandle) => handle.show(at(47.1), false)],
+  ['a fit', (handle: MapHandle) => handle.fit({ west: -122.4, south: 47.5, east: -122.2, north: 47.7 })],
+  ['being told to stay', (handle: MapHandle) => handle.stay()],
+])('a held drag that %s ends is told as a move of the reader, once', async (_, end) => {
+  const { handle, onView, onMoved, map } = await open()
+  map.fire('move', { originalEvent: {} })
+
+  end(handle)
+
+  expect(onMoved).toHaveBeenCalledTimes(1)
+  // There is no view to store here: the app may be about to go somewhere else.
+  expect(onView).not.toHaveBeenCalled()
+  expect(handle.unreported()).toBe(false)
+  handle.stay()
+  expect(onMoved).toHaveBeenCalledTimes(1)
 })

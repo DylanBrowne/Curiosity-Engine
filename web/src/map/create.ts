@@ -32,6 +32,8 @@ export type MapHandle = {
   view(): View & { size: Size }
   /** Ends a move that is on its way where it is, and does not report it. */
   stay(): void
+  /** Whether the reader has moved the map and its end has not been told yet. */
+  unreported(): boolean
   /** The part of the map that nothing covers. */
   section(): Section
   zoom(by: 1 | -1): void
@@ -144,13 +146,24 @@ export async function createMap(
   // that view must not be stored: the set shown by now is the one the map is about to go to. A move of
   // the reader that is cut short still counts as theirs.
   let ending = false
+  // A drag that is let go beside the map ends only once the mouse is over the map again, and stop()
+  // ends it without a moveend. So its moves are what tells of it.
+  let unreported = false
   const stop = () => {
     ending = true
     map.stop()
     ending = false
+    // A drag that was still held, or let go beside the map, ended just now without a word. It was the
+    // reader's move all the same: without this, a new size of the window would take the map back.
+    if (unreported) options.onMoved?.()
+    unreported = false
   }
+  map.on('move', (event) => {
+    if (!('app' in event) && !('sized' in event)) unreported = true
+  })
   map.on('moveend', (event) => {
     if ('sized' in event) return
+    unreported = false
     const moved = !('app' in event)
     if (moved) options.onMoved?.()
     if (!ending) options.onView?.({ ...view(), moved })
@@ -187,6 +200,7 @@ export async function createMap(
     },
     view,
     stay: stop,
+    unreported: () => unreported,
     section() {
       // The canvas has the size the map was last told, which `unproject` counts from. The box can have
       // another one already: a taller list makes it lower before anyone says so.

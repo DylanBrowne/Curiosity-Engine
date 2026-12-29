@@ -1,0 +1,5 @@
+.books li + li { margin-top: 1.25rem; }
+.books li > :first-child { font-size: 1.25rem; line-height: 1.4; font-weight: 600; }
+/* Who, when and why, apart from each other without signs between them. */
+.books p { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin-top: .25rem; font-size: 1.0625rem; color: var(--quiet); }
+.books p > span { min-width: 0; }

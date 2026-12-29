@@ -1,8 +1,13 @@
 // The API as the tests see it: no network, and each answer comes when the test says so.
+import { act, render } from '@testing-library/react'
+import { createElement, StrictMode } from 'react'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { vi } from 'vitest'
-import type { PlaceCard, Places } from './api/client.ts'
+import type { Book, Link, NearbyPlaces, Neighbor, Page, PlaceCard, Places, Source, Trail } from './api/client.ts'
+import { routes } from './routes.tsx'
 
-type Reply = Places | number
+type Reply = Places | Page | NearbyPlaces | number
 
 export type Call = { url: URL; signal: AbortSignal; answer(reply: Reply): void }
 
@@ -50,3 +55,78 @@ export function card(number: number, change: Partial<PlaceCard> = {}): PlaceCard
 export const cards = (from: number, count: number) => Array.from({ length: count }, (_, i) => card(from + i))
 
 export const answer = (places: PlaceCard[], remaining = 100, total = 200): Places => ({ places, remaining, total })
+
+/** The page of a place with a hook and a picture, without links. */
+export function page(number: number, change: Partial<Page> = {}): Page {
+  const { location, ...about } = card(number)
+  return {
+    ...about,
+    kind: 'place',
+    location,
+    suggested: true,
+    summary: null,
+    visit: null,
+    books: [],
+    connected: [],
+    connectedTotal: 0,
+    music: [],
+    nearby: [],
+    nearbyTotal: 0,
+    trails: [],
+    ...change,
+  }
+}
+
+/** A place nearby, `number` hundred meters away. */
+export function neighbor(number: number, change: Partial<Neighbor> = {}): Neighbor {
+  const { qid, label, description, location, hook } = card(number)
+  return { item: { qid, label, description, kind: 'place', hasContent: true }, location, hook, distanceMeters: number * 100, ...change }
+}
+
+export const neighbors = (from: number, count: number) => Array.from({ length: count }, (_, i) => neighbor(from + i))
+
+export const wikidata = (number: number): Source => ({ name: 'Wikidata', url: `https://www.wikidata.org/wiki/Q${number}`, license: 'CC0-1.0', licenseUrl: null })
+
+export const musicBrainz = (number: number): Source => ({ name: 'MusicBrainz', url: `https://musicbrainz.org/release/${number}`, license: 'CC0-1.0', licenseUrl: null })
+
+/** A link to "Item `number`", from Wikidata unless said otherwise. */
+export function link(relation: string, direction: string, number: number, source: Source = wikidata(number)): Link {
+  const item = { qid: `Q${number}`, label: `Item ${number}`, description: null, kind: 'topic', hasContent: false }
+  return { relation, direction, item, source }
+}
+
+export const trail = (...steps: Link[]): Trail => ({ steps })
+
+export function book(number: number, change: Partial<Book> = {}): Book {
+  return {
+    title: `Book ${number}`,
+    authors: [`Author ${number}`],
+    firstPublishYear: 1990 + number,
+    relation: 'about_place',
+    source: { name: 'Open Library', url: `https://openlibrary.org/works/OL${number}W`, license: 'CC0-1.0', licenseUrl: null },
+    ...change,
+  }
+}
+
+/** The elements that hold text beside elements, which a browser's translation cannot take. */
+export function mixed(within: Element): string[] {
+  return [within, ...within.querySelectorAll('*')]
+    .filter((one) => one.children.length > 0 && [...one.childNodes].some((node) => node.nodeType === Node.TEXT_NODE))
+    .map((one) => one.outerHTML)
+}
+
+/** Lets answers arrive and the screen take them in. */
+export const settle = () => act(async () => {})
+
+/** The app, opened at an address, as `main.tsx` shows it. */
+export async function openApp(address = '/items/Q1') {
+  const router = createMemoryRouter(routes, { initialEntries: [address] })
+  render(createElement(StrictMode, null, createElement(RouterProvider, { router })))
+  await settle()
+  return router
+}
+
+export async function go(router: Awaited<ReturnType<typeof openApp>>, to: string | number) {
+  await act(() => (typeof to === 'number' ? router.navigate(to) : router.navigate(to)))
+  await settle()
+}

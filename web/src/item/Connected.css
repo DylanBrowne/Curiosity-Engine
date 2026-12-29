@@ -1,0 +1,11 @@
+.links { display: grid; grid-template-columns: 9.375rem minmax(0, 1fr); align-items: baseline; gap: 1.25rem 1.5rem; }
+.links dt { grid-column: 1; color: var(--quiet); }
+.links dd { grid-column: 2; min-width: 0; }
+.links dd > a { font-size: 1.25rem; line-height: 1.4; font-weight: 600; }
+.links p { margin-top: .25rem; font-size: 1.0625rem; color: var(--quiet); }
+
+@media (max-width: 47.4375em) {
+  .links { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+  .links dt, .links dd { grid-column: 1; }
+  .links dd { margin-bottom: .75rem; }
+}

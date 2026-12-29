@@ -1,23 +1,8 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import type { PlaceCard } from '../src/api/client.ts'
-import { card, grid, standIn, test } from './standin.ts'
-
-// A marker's name starts with its number. No name in the list does.
-const markers = (page: Page) => page.getByRole('button', { name: /^\d+ / })
-const chosen = (page: Page) => page.getByRole('region', { name: 'The chosen place' })
-const heading = (page: Page) => page.getByRole('heading', { level: 1 })
-const list = (page: Page) => page.getByRole('region', { name: 'The places' }).getByRole('listitem')
-const newPlaces = (page: Page) => page.getByRole('button', { name: 'New places' })
-const inList = (page: Page, place: string) =>
-  page.getByRole('region', { name: 'The places' }).getByRole('button', { name: new RegExp(`^${place}( ?,|$)`) })
-const onMap = (page: Page, place: string) => page.getByRole('button', { name: new RegExp(`^\\d+ ${place}(,|$)`) })
-
-/** The names in the list. Waits until it holds `count` places. */
-async function names(page: Page, count = 8): Promise<string[]> {
-  await expect(list(page)).toHaveCount(count)
-  const texts = await list(page).allTextContents()
-  return texts.map((text) => text.replace(/^\d+/, '').replace(', lesser known', ''))
-}
+import {
+  card, chosen, grid, heading, hidden, inList, list, markers, names, newPlaces, onMap, rest, sideways, standIn, tabTo, test, translate,
+} from './standin.ts'
 
 /** The names of the next set, once it differs from this one. */
 async function after(page: Page, before: string[]): Promise<string[]> {
@@ -25,50 +10,10 @@ async function after(page: Page, before: string[]): Promise<string[]> {
   return names(page)
 }
 
-/** Waits until the markers stand still: the map has no event that a reader could see. */
-async function rest(page: Page): Promise<void> {
-  await page.evaluate(
-    () =>
-      new Promise<void>((done) => {
-        let before = ''
-        let same = 0
-        const look = () => {
-          const now = JSON.stringify(
-            [...document.querySelectorAll('button[aria-label]')].map((button) => button.getBoundingClientRect()),
-          )
-          same = now === before ? same + 1 : 0
-          before = now
-          if (same >= 30) done()
-          else requestAnimationFrame(look)
-        }
-        requestAnimationFrame(look)
-      }),
-  )
-}
-
 async function open(page: Page, count = 8): Promise<void> {
   await page.goto('/')
   await expect(markers(page)).toHaveCount(count)
   await rest(page)
-}
-
-/** The markers that something covers, or that are off the map. Each is scrolled into the window first. */
-async function hidden(page: Page, count = 8): Promise<string[]> {
-  // Without this, markers that are gone would count as none hidden.
-  await expect(markers(page)).toHaveCount(count)
-  return markers(page).evaluateAll((all) => {
-    const found = all.filter((marker) => {
-      marker.scrollIntoView({ block: 'center', behavior: 'instant' })
-      const { x, y, width, height } = marker.getBoundingClientRect()
-      // The middle of the sign and a little to each side. Another marker on top is no cover.
-      return [[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]].some(([dx = 0, dy = 0]) => {
-        const top = document.elementFromPoint(x + width / 2 + dx, y + height / 2 + dy)
-        return !/^\d+ /.test(top?.closest('button')?.getAttribute('aria-label') ?? '')
-      })
-    })
-    window.scrollTo(0, 0)
-    return found.map((marker) => marker.getAttribute('aria-label') ?? '')
-  })
 }
 
 const places = (page: Page) =>
@@ -117,18 +62,6 @@ async function partWay(page: Page, to: { x: number; y: number }[]): Promise<void
   expect(await moved(page, from), 'the map began to glide').toBeGreaterThan(10)
   expect(await moved(page, to), 'the map had not arrived').toBeGreaterThan(10)
 }
-
-/** Presses Tab until the element has the focus, as a reader without a mouse does. */
-async function tabTo(page: Page, target: Locator): Promise<void> {
-  for (let press = 0; press < 60; press++) {
-    await page.keyboard.press('Tab')
-    if (await target.evaluate((element) => element === document.activeElement)) return
-  }
-  await expect(target).toBeFocused()
-}
-
-const sideways = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
 test('opening shows eight places and asks the API once', async ({ page }) => {
   const { asked } = await standIn(page)
@@ -322,17 +255,7 @@ test('afterATranslation: another place shows its own name and hook', async ({ pa
   // One with a hook: every fifth of the stand-in has none.
   const other = before.slice(1).find((name) => Number(name.replace('Place ', '')) % 5 !== 0)!
 
-  // As a translation tool does: each text node gives way to a new element with other words.
-  await page.evaluate(() => {
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-    const texts: Node[] = []
-    while (walker.nextNode()) if (walker.currentNode.textContent?.trim()) texts.push(walker.currentNode)
-    for (const text of texts) {
-      const translated = document.createElement('font')
-      translated.textContent = `~${text.textContent}`
-      text.parentNode?.replaceChild(translated, text)
-    }
-  })
+  await translate(page)
   await expect(heading(page)).toHaveText(`~${before[0]}`)
 
   // On the map: its names are attributes, which a translation of the text leaves alone.
