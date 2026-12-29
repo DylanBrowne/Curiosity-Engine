@@ -17,5 +17,8 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['src/test-setup.ts'],
+    // Vitest empties every style sheet, also when a test reads it as text. The contrast is calculated
+    // from this one.
+    css: { include: [/tokens\.css/] },
   },
 })

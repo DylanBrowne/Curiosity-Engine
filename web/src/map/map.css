@@ -30,3 +30,17 @@
 .map-credit { position: absolute; right: 0; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: .25em; max-width: 100%; padding: 0 .75rem .0625rem .625rem; font-size: .75rem; line-height: 1.4; color: var(--map-focus); background: var(--map-credit-ground); }
 .map-credit a { display: inline-flex; align-items: center; min-height: 1.5rem; }
 .map-credit :focus-visible { outline-color: var(--map-focus); outline-offset: 0; }
+
+/* The border takes its room from the buttons, so that nothing else moves. */
+html[data-contrast='more'] .zoom { background-image: none; border: 1px solid var(--line); }
+html[data-contrast='more'] .zoom button { width: calc(2.625rem - 2px); height: calc(2.625rem - 1px); }
+html[data-contrast='more'] .zoom button:hover { background: var(--pressed); }
+
+@media (forced-colors: active) {
+  .zoom { border: 1px solid ButtonText; }
+  .zoom button + button { border-top-color: ButtonText; }
+  /* The chosen place, or the place of the page, is filled. */
+  .mark[aria-pressed='true'] .plate, .mark.here .plate { forced-color-adjust: none; color: HighlightText; }
+  .mark[aria-pressed='true'] .plate::before, .mark.here .plate::before { border-color: HighlightText; background: Highlight; box-shadow: 0 0 0 2px Highlight; }
+  .tag { border: 1px solid CanvasText; }
+}

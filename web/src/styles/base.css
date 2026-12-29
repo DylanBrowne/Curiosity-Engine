@@ -62,3 +62,15 @@ html[data-motion='less'] *, html[data-motion='less'] *::before, html[data-motion
 @media (max-width: 47.4375em) {
   h1 { font-size: 2.25rem; }
 }
+
+/* High contrast: no pattern behind letters, and everything that can be pressed has an edge. Where a
+   border takes room, it is taken from the padding. */
+html[data-contrast='more'] a { text-decoration-color: currentColor; }
+html[data-contrast='more'] .button { background-image: none; border: 1px solid var(--line); padding: calc(.5625rem - 1px) calc(1.25rem - 1px) calc(.625rem - 1px); }
+html[data-contrast='more'] .button-main { padding-inline: calc(1.75rem - 1px); }
+html[data-contrast='more'] .text-button { border: 1px solid var(--line); border-radius: 3px; padding-inline: .5rem; }
+
+/* Windows' contrast themes take our colors and shadows away. */
+@media (forced-colors: active) {
+  .button, .text-button { border: 1px solid ButtonText; }
+}

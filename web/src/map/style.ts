@@ -18,6 +18,9 @@ export const mapColors = {
   waterText: '#1f4f63',
 }
 
+/** With high contrast the names on the water are this dark. Everything else on the map stays. */
+export const waterTextStrong = '#113445'
+
 /** What lies on the map, for its style sheet. */
 export const mapVariables: CSSProperties & Record<`--${string}`, string> = {
   '--map-water': mapColors.water,
@@ -63,13 +66,13 @@ function name(layer: Name, color: string, halo: string, size: number): Name {
 }
 
 /** The layer in the look, or null if the look leaves it out. Road names, shields and places of business all go. */
-function inLook(layer: LayerSpecification): LayerSpecification | null {
+function inLook(layer: LayerSpecification, strong: boolean): LayerSpecification | null {
   const { id, type } = layer
   if (type === 'background') return { ...layer, paint: { 'background-color': mapColors.land } }
   if (type === 'raster') return null
   const source = 'source-layer' in layer ? (layer['source-layer'] ?? '') : ''
   if (type === 'symbol') {
-    if (/water/.test(source)) return name(layer, mapColors.waterText, mapColors.water, TEXT_SIZE)
+    if (/water/.test(source)) return name(layer, strong ? waterTextStrong : mapColors.waterText, mapColors.water, TEXT_SIZE)
     if (source !== 'place') return null
     return /city|town/.test(id)
       ? name(layer, mapColors.cityText, mapColors.land, CITY_SIZE)
@@ -92,13 +95,13 @@ function inLook(layer: LayerSpecification): LayerSpecification | null {
   return line(layer, mapColors.minor)
 }
 
-/** `font` is the address of National Park, which the names are written in. */
-export function recolor(style: StyleSpecification, font: string): StyleSpecification {
+/** `font` is the address of National Park, which the names are written in. `strong` is high contrast. */
+export function recolor(style: StyleSpecification, font: string, strong = false): StyleSpecification {
   const { openmaptiles } = style.sources
   if (!openmaptiles) throw new Error('The style has no map data')
   const made: StyleSpecification = {
     ...style,
-    layers: style.layers.map(inLook).filter((layer) => layer !== null),
+    layers: style.layers.map((layer) => inLook(layer, strong)).filter((layer) => layer !== null),
     sources: { openmaptiles },
     'font-faces': { [FONT]: font },
   }

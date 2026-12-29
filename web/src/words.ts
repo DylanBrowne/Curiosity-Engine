@@ -123,6 +123,31 @@ export const words = {
     start: (word: string) => `${word} `,
     next: (word: string) => `, ${word} `,
   },
+  settings: {
+    heading: 'Settings',
+    display: 'Display',
+    goingPlaces: 'Going places',
+    // For the settings that can follow the device.
+    sameAsDevice: 'Same as device',
+    on: 'On',
+    off: 'Off',
+    appearance: { title: 'Appearance', note: 'Light for the day, dark for the evening.', dark: 'Dark', light: 'Light' },
+    textSize: { title: 'Text size', note: 'Changes the words on every page.', normal: 'Normal', large: 'Large', larger: 'Larger' },
+    contrast: { title: 'High contrast', note: 'Stronger letters and lines.' },
+    motion: { title: 'Less motion', note: 'The map jumps to a place instead of gliding there.' },
+    directions: { title: 'Open directions in', note: 'Ask me shows the choice each time.', ask: 'Ask me', google: 'Google', apple: 'Apple', waze: 'Waze' },
+    distances: { title: 'Distances', note: 'As the crow flies, not by road.', mi: 'Miles', km: 'Kilometers' },
+    reset: {
+      title: 'Start over',
+      note: 'Puts every setting back to how it was.',
+      button: 'Reset all settings',
+      ask: 'Reset all settings?',
+      what: 'All settings go back to how they were at first, and the places start over.',
+      cancel: 'Cancel',
+      // What is read out after it.
+      done: 'Settings reset. The places start over.',
+    },
+  },
   directions: {
     open: 'Directions',
     ask: 'Open directions in',

@@ -6,6 +6,9 @@
   --ink: #e9eae4;
   --quiet: #b4c3c9;
   --line: rgb(185 201 209 / .2);
+  /* A fold in the paper between two settings: a dark side and a light one. */
+  --fold: rgb(2 12 20 / .55);
+  --fold-lit: rgb(185 215 230 / .1);
   --glow: #efc9b3;
   --glow-hover: #f7d9c7;
   --on-glow: #14222b;
@@ -47,6 +50,8 @@
   --ink: #14272f;
   --quiet: #43565e;
   --line: rgb(20 39 47 / .22);
+  --fold: rgb(20 39 47 / .24);
+  --fold-lit: rgb(255 255 255 / .65);
   --glow: #1d4a5e;
   --glow-hover: #26586e;
   --on-glow: #f6ebe2;
@@ -69,4 +74,27 @@
   --shore-shadow-close: rgb(2 12 20 / .231);
   --rough: .65;
   color-scheme: light;
+}
+
+/* High contrast: text with at least 7:1, lines and the borders of what can be pressed with at least
+   3:1, and no paper. The color of the page stays, because index.html paints it before the app runs.
+   The borders themselves are with the styles of each part. */
+:root[data-contrast='more'] {
+  --ink: #fbfcf8;
+  --quiet: #dce6ea;
+  --line: #9bb2bd;
+  --fold: #9bb2bd;
+  --fold-lit: transparent;
+  --rough: 0;
+}
+
+:root[data-contrast='more'][data-theme='light'] {
+  --ink: #0a161b;
+  --quiet: #243339;
+  --line: #4f636b;
+  --fold: #4f636b;
+  --glow: #143848;
+  --glow-hover: #1a4357;
+  --on-glow: #ffffff;
+  --chosen: #0a161b;
 }

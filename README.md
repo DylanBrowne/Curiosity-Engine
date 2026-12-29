@@ -34,8 +34,8 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
 - A read-only web API answers four requests: the page of a place or topic, other places near a place, places worth
   suggesting in a part of the map, and a random one, within a distance if asked. It runs on this computer only, there is
   no hosting yet.
-- A web app in `web/`: a map with up to 8 places and the reason to go to the chosen one, and a page for every place and
-  topic. Your location, settings and About are not built yet. It runs on this computer only, see
+- A web app in `web/`: a map with up to 8 places and the reason to go to the chosen one, a page for every place and
+  topic, and settings. Your location and About are not built yet. It runs on this computer only, see
   [The web app](#the-web-app).
 - It is tested against real PostGIS with Testcontainers and a local fake server for Wikidata,
   Wikipedia, Commons, MusicBrainz, Open Library and the OpenStreetMap download.
@@ -838,6 +838,8 @@ Open <http://127.0.0.1:5173>. The app sends its requests to `/api` there, and th
   there if there is something for it, and each names its source.
 - "Directions" opens Google Maps, Apple Maps or Waze, and can remember the choice.
 - "Show on the map" shows the place again among up to 7 others within about 10 km.
+- "Settings" has light or dark, the size of the text, high contrast, less motion, the app for directions (also to change a
+  remembered one), miles or kilometers, and a way to start over.
 
 A place that is not suggested has a page too, because links lead there, but no map, no directions, no address and no
 website: it may be private or closed. Each page has its own address, such as `http://127.0.0.1:5173/items/Q5317` (the

@@ -1,6 +1,7 @@
 /* Explore only: on a phone its shore is at the foot, so the credit goes to the top. */
 @media (max-width: 47.4375em) {
   .explore .map-credit { top: 0; bottom: auto; padding: 0 .5rem; font-size: .6875rem; }
-  .explore .zoom { right: .75rem; top: 2.125rem; }
+  /* Lower once the credit has more lines or larger text than the look left room for. */
+  .explore .zoom { right: .75rem; top: max(2.125rem, var(--covered-top, 0px) + .25rem); }
   .explore .tag { display: none; }
 }

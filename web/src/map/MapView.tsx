@@ -6,10 +6,11 @@ import type { PlaceSet, Size, View } from '../explore/sets.ts'
 import { Plate } from '../parts/Plate.tsx'
 import { words } from '../words.ts'
 import { boundsOf } from './bounds.ts'
+import { coversIn, measure } from './covers.ts'
 import { createMap, type MapHandle, type PaddingOptions } from './create.ts'
 import { MapCredit } from './MapCredit.tsx'
 import { covered } from './padding.ts'
-import { Shore } from './Shore.tsx'
+import { Shore, type Reach } from './Shore.tsx'
 import { mapVariables } from './style.ts'
 import { ZoomButtons } from './ZoomButtons.tsx'
 import './map.css'
@@ -55,6 +56,8 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
   const [lying, setLying] = useState(() => window.matchMedia(PHONE).matches)
   const box = useRef<HTMLDivElement>(null)
   const padding = useRef<PaddingOptions>({ top: 0, bottom: 0, left: 0, right: 0 })
+  // What the shore last told, with the width of the map then.
+  const reach = useRef<{ shore: Reach; width: number; lying: boolean } | null>(null)
   // The set the map was made for, and the last one that was brought onto it.
   const made = useRef<string | null>(null)
   const shown = useRef<string | null>(null)
@@ -70,11 +73,43 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
 
   const keep = (view: View) => latest.current.onView({ ...view, moved: moved.current })
 
+  /** Measures anew what covers the map. True if it has to keep other room free than before. */
+  function makeRoom(): boolean {
+    const ground = box.current
+    // The shore's parent holds the map and all that lies on it.
+    const stage = ground?.closest('.map-paper')?.parentElement
+    if (!ground || !stage || !reach.current) return false
+    const { covers, rem } = measure(ground, stage)
+    // On a phone the credit is at the top, and the zoom buttons start below it.
+    stage.style.setProperty('--covered-top', `${covers.top}px`)
+    const { shore, width, lying: atFoot } = reach.current
+    const before = padding.current
+    const next = covered(atFoot, width, window.innerWidth, shore, covers, rem)
+    padding.current = next
+    return (['top', 'bottom', 'left', 'right'] as const).some((side) => next[side] !== before[side])
+  }
+
+  /** For another size of the screen, or another room that what lies on the map takes. */
+  function follow(map: MapHandle) {
+    const otherRoom = makeRoom()
+    map.pad(padding.current, reach.current?.lying ?? false)
+    const { size } = map.view()
+    const was = sized.current
+    const now = latest.current.set
+    const atFoot = reach.current?.lying ?? false
+    if (!was || !now || (!otherRoom && sameSize(was.size, size) && was.lying === atFoot)) return
+    sized.current = { size, lying: atFoot }
+    // A drag just let go may still glide. It ends first, so that it counts.
+    map.stay()
+    adapt(map, now, moved.current)
+    if (moved.current) keep(map.view())
+  }
+
   useEffect(() => {
     const phone = window.matchMedia(PHONE)
-    const follow = () => setLying(phone.matches)
-    phone.addEventListener('change', follow)
-    return () => phone.removeEventListener('change', follow)
+    const turned = () => setLying(phone.matches)
+    phone.addEventListener('change', turned)
+    return () => phone.removeEventListener('change', turned)
   }, [])
 
   useEffect(() => {
@@ -106,6 +141,7 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
       if (stop.signal.aborted) return ready?.remove()
       if (!ready) return latest.current.onMissing()
       // The screen may have changed its size while the map loaded.
+      makeRoom()
       ready.pad(padding.current, window.matchMedia(PHONE).matches)
       created = ready
       setMap(ready)
@@ -158,6 +194,10 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
     const first = shown.current === null
     shown.current = set.id
     chosen.current = set.selected
+    // What lies on the map may be there only now, such as the button for new places.
+    const otherRoom = makeRoom()
+    // Only then: this also takes the box's new size, which the comparison below must not see yet.
+    if (otherRoom) map.pad(padding.current, window.matchMedia(PHONE).matches)
     // A move that still runs ends here, before `moved` is set for the new set: ending a move of the
     // reader marks the map as moved, which must not carry over to this set. It counts for no set.
     map.stay()
@@ -168,7 +208,8 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
     moved.current = kept?.moved ?? false
     // The map was made with this set in sight.
     if (first && made.current === set.id) {
-      if (other) adapt(map, set, moved.current)
+      // A view that was kept stays, also if the room is another one.
+      if (other || (otherRoom && !kept)) adapt(map, set, moved.current)
       if (other && moved.current) keep(map.view())
       if (!kept) keep(map.view())
     } else if (kept && !other) map.show(kept, false)
@@ -189,6 +230,16 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
     }
   }, [map, set])
 
+  // A credit can get another number of lines, and a button another height, while the map keeps its size.
+  useEffect(() => {
+    const stage = box.current?.closest('.map-paper')?.parentElement
+    if (!map || !stage) return
+    const sizes = new ResizeObserver(() => follow(map))
+    coversIn(stage).forEach((cover) => sizes.observe(cover))
+    return () => sizes.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `follow` reads only refs.
+  }, [map, set?.id, creditPlace])
+
   useEffect(() => {
     if (!map || !set || chosen.current === set.selected) return
     chosen.current = set.selected
@@ -201,18 +252,9 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
       <Shore
         lying={lying}
         onReach={(shore, width) => {
-          padding.current = covered(lying, width, window.innerWidth, shore)
-          if (!map) return
-          map.pad(padding.current, lying)
-          const { size } = map.view()
-          const was = sized.current
-          const now = latest.current.set
-          if (!was || !now || (sameSize(was.size, size) && was.lying === lying)) return
-          sized.current = { size, lying }
-          // A drag just let go may still glide. It ends first, so that it counts.
-          map.stay()
-          adapt(map, now, moved.current)
-          if (moved.current) keep(map.view())
+          reach.current = { shore, width, lying }
+          if (map) follow(map)
+          else makeRoom()
         }}
       >
         <div ref={box} className="map-ground" style={mapVariables} />

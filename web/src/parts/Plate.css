@@ -4,3 +4,8 @@
 .plate span { position: relative; }
 .plate.chosen { color: var(--on-plate-chosen); }
 .plate.chosen::before { background: var(--plate-chosen); }
+
+/* With forced colors a background is gone, and the shape with it: a line keeps both shapes. */
+@media (forced-colors: active) {
+  .plate::before { border: 2px solid CanvasText; }
+}

@@ -7,18 +7,24 @@ import { around, type Point } from '../geo.ts'
 import { Plate } from '../parts/Plate.tsx'
 import { words } from '../words.ts'
 import { boundsOf } from './bounds.ts'
+import { coversIn, measure } from './covers.ts'
 import { createMap, type MapHandle } from './create.ts'
 import { MapCredit } from './MapCredit.tsx'
+import { cleared } from './padding.ts'
 import { mapVariables } from './style.ts'
 import { ZoomButtons } from './ZoomButtons.tsx'
 import './map.css'
 
 const PHONE = '(max-width: 47.4375em)'
 
-// Room for the signs at the edges, the name over the place, and the zoom buttons and credit.
-function padding() {
+// Room for the signs at the edges, the name over the place, and the zoom buttons and credit. The last
+// two grow with the text of the reader, so they are measured.
+function padding(ground: Element | null) {
   const narrow = window.matchMedia(PHONE).matches
-  return { top: 72, bottom: 44, left: narrow ? 32 : 90, right: narrow ? 72 : 90 }
+  const look = { top: 72, bottom: 44, left: narrow ? 32 : 90, right: narrow ? 72 : 90 }
+  if (!ground?.parentElement) return look
+  const { covers, rem } = measure(ground, ground.parentElement)
+  return cleared(look, covers, rem)
 }
 
 export type SmallMapProps = {
@@ -58,7 +64,7 @@ export default function SmallMap({ place, near, onMissing, onReady }: SmallMapPr
       label: words.map.nearbyLabel(latest.current.place.label),
       // At every size: the page must scroll over the map.
       cooperative: true,
-      padding: padding(),
+      padding: padding(box.current),
       onMoved: () => {
         moved.current = true
       },
@@ -94,7 +100,7 @@ export default function SmallMap({ place, near, onMissing, onReady }: SmallMapPr
       }),
       { point: place.location, element: elements.place, above: true },
     ])
-    map.pad(padding(), true)
+    map.pad(padding(box.current), true)
     // A move that still runs ends here, before the map counts as not moved: ending a move of the
     // reader marks it as moved.
     map.stay()
@@ -106,16 +112,21 @@ export default function SmallMap({ place, near, onMissing, onReady }: SmallMapPr
     const ground = box.current
     if (!map || !ground) return
     let { size } = map.view()
+    let room = JSON.stringify(padding(ground))
     const sizes = new ResizeObserver(() => {
       const now = map.view().size
-      if (now.width === size.width && now.height === size.height) return
+      const needed = padding(ground)
+      // The map can keep its size while its credit gets another number of lines.
+      if (now.width === size.width && now.height === size.height && JSON.stringify(needed) === room) return
       size = now
+      room = JSON.stringify(needed)
       // A drag that was not told of yet counts too.
       moved.current ||= map.unreported()
-      map.pad(padding(), true)
+      map.pad(needed, true)
       if (!moved.current) map.fit(latest.current.section)
     })
     sizes.observe(ground)
+    if (ground.parentElement) coversIn(ground.parentElement).forEach((cover) => sizes.observe(cover))
     return () => sizes.disconnect()
   }, [map])
 

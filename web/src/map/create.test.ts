@@ -3,6 +3,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { View } from '../explore/sets.ts'
 import { createMap, type MapHandle } from './create.ts'
+import { mapColors, waterTextStrong } from './style.ts'
 
 vi.unmock('./create.ts')
 
@@ -72,7 +73,11 @@ const library = vi.hoisted(() => {
 
 vi.mock('maplibre-gl', () => ({ Map: library.FakeMap, Marker: class {}, setWorkerUrl: () => undefined }))
 
-const style = { version: 8, sources: { openmaptiles: { type: 'vector', url: 'x' } }, layers: [] }
+const style = {
+  version: 8,
+  sources: { openmaptiles: { type: 'vector', url: 'x' } },
+  layers: [{ id: 'water-name', type: 'symbol', source: 'openmaptiles', 'source-layer': 'water_name' }],
+}
 const answer = (ok: boolean) => Promise.resolve({ ok, json: () => Promise.resolve(style) })
 
 beforeEach(() => {
@@ -304,4 +309,17 @@ test.each([
   expect(handle.unreported()).toBe(false)
   handle.stay()
   expect(onMoved).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+  ['normal', mapColors.waterText],
+  ['more', waterTextStrong],
+])('a map made with %s contrast writes the names on the water in %s', async (contrast, color) => {
+  document.documentElement.dataset.contrast = contrast
+
+  const { map } = await open()
+  delete document.documentElement.dataset.contrast
+
+  const made = map.options.style as { layers: { paint: Record<string, unknown> }[] }
+  expect(made.layers[0]!.paint['text-color']).toBe(color)
 })

@@ -296,3 +296,62 @@ export async function translate(page: Page): Promise<void> {
     }
   })
 }
+
+/** The size of text that the reader has set in the browser itself, as Chromium's settings do it. */
+export async function browserFont(page: Page, size: number): Promise<void> {
+  const session = await page.context().newCDPSession(page)
+  await session.send('Page.enable')
+  await session.send('Page.setFontSizes', { fontSizes: { standard: size } })
+}
+
+/** Stores settings before the app is opened, as an earlier visit did. */
+export async function chosenBefore(page: Page, chosen: Record<string, string>): Promise<void> {
+  await page.addInitScript((value) => {
+    if (!sessionStorage.getItem('stored')) localStorage.setItem('curiosity.settings.1', value)
+    sessionStorage.setItem('stored', 'yes')
+  }, JSON.stringify(chosen))
+}
+
+/** The signs of a small map that lie under its buttons or its credit, or reach off the map. */
+export async function hiddenSigns(page: Page, count: number): Promise<string[]> {
+  const signs = page.locator('.small-map .mark')
+  await expect(signs).toHaveCount(count)
+  await rest(page, '.small-map .mark')
+  return signs.evaluateAll((all) => {
+    const small = document.querySelector('.small-map')!
+    const map = small.getBoundingClientRect()
+    const covers = [...small.querySelectorAll('.zoom, .map-credit')].map((one) => one.getBoundingClientRect())
+    return all.flatMap((mark) => {
+      const plate = mark.querySelector('.plate')!.getBoundingClientRect()
+      const x = plate.x + plate.width / 2
+      const y = plate.y + plate.height / 2
+      // The middle of the sign and a little to each side, as for the markers of Explore.
+      const bad = [[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]].some(([dx = 0, dy = 0]) => {
+        const at = { x: x + dx, y: y + dy }
+        const off = at.x < map.left || at.x > map.right || at.y < map.top || at.y > map.bottom
+        return off || covers.some((one) => at.x >= one.left && at.x <= one.right && at.y >= one.top && at.y <= one.bottom)
+      })
+      return bad ? [mark.textContent || 'the place'] : []
+    })
+  })
+}
+
+/**
+ * The texts that reach past the sides of the window. The page clips there, so it would show no sideways
+ * scroll. What lies on a map may be out of sight.
+ */
+export const cutOff = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const text = walker.currentNode
+      const parent = text.parentElement
+      if (!text.textContent?.trim() || !parent || parent.closest('.map-ground, .visually-hidden, script')) continue
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const past = [...range.getClientRects()].some(({ left, right }) => left < -1 || right > document.documentElement.clientWidth + 1)
+      if (past) out.push(text.textContent)
+    }
+    return out
+  })
