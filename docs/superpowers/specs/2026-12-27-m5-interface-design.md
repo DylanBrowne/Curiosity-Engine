@@ -40,6 +40,7 @@ hook stands next to it, because points alone give no reason to go.
 | Sending places, reports or photos | After accounts, see "What visitors send and keep" |
 | Terms of service, the full privacy policy, hosting, rate limits | Before the app goes public |
 | 2FA, notifications, data collection preferences | Only if a need appears |
+| The other suggested places as quiet dots on the map, off at first | Its own step after the merge of M5 (Dylan, 2027-01-01). The 8 signs stay the main thing: no names, no counting, and a dot does not change once it was opened |
 | Search, a filter, a list of all places | Not planned |
 
 ## Anti-goals
@@ -417,9 +418,14 @@ appears before it works, but the pages leave room for them.
 | Save a place (a star) and a list of saved places | Next to "Open" and "Directions"; the list in the menu | An account (M6). Keeping it only in the browser was offered, and Dylan chose to wait (2026-12-28) |
 | Share a place | Next to the star | The app at a public address |
 | Report a place: closed, no way in, wrong position, out of place | At the end of a place's page | Storage, protection from spam, somebody who reads the reports |
-| Suggest a new place, with a description and photos | On Explore and on the About page | The same, and a rule for places that Wikidata does not have |
+| Suggest a new place, with a description and photos | On Explore and on the About page | The same, a rule for places that Wikidata does not have, and a check whether the place is there already (see below) |
 | Add a photo | Where a place has none | A free license and the photographer's credit (Dylan, 2026-12-26). Wikimedia Commons first, an own upload later |
 | "Could you get in?" or ratings | A place's page | Open. Dylan asked whether ratings should exist |
+
+**Is the place there already?** (Dylan asked on 2027-01-01.) The dots help whoever looks at the map, but they show suggested places only: 1,736 of
+the 8,253 places in the data on that day. The other 6,517 have a page and are not suggested. So the form itself has to look, by name and by
+distance, among all places, and say what it found before anything is sent. For a place that is not suggested it says so without showing where
+it is, because it may be somebody's home.
 
 Everything that is sent has to be written somewhere, and the API only reads (ADR 0008). So the first step is a decision of its own about
 writing.
