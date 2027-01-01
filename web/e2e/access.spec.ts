@@ -3,7 +3,7 @@
 // styles/contrast.test.ts is calculated with.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { PAPER } from '../src/styles/contrast.ts'
+import { PAPER, PAPER_STRENGTH } from '../src/styles/contrast.ts'
 import {
   chosen, cutOff, grid, heading, inList, itemPage, link, markers, names, neighbor, neighbors, rest, scriptedLocation, sideways,
   standIn, test, translate, type StandInOptions,
@@ -64,15 +64,13 @@ async function settings(page: Page): Promise<void> {
 
 type Screen = {
   name: string
-  /** Also with high contrast, and with the largest text at 360 px. */
-  main?: true
   options?: StandInOptions
   /** Opens the screen and waits until it is as it stays. */
   open: (page: Page) => Promise<void>
 }
 
 const SCREENS: Screen[] = [
-  { name: 'Explore with places', main: true, open: explore },
+  { name: 'Explore with places', open: explore },
   {
     name: 'Explore while loading',
     open: async (page) => {
@@ -107,7 +105,7 @@ const SCREENS: Screen[] = [
       await names(page)
     },
   },
-  { name: 'a page with everything', main: true, open: fullPage },
+  { name: 'a page with everything', open: fullPage },
   {
     name: 'a page with nothing but a name',
     open: async (page) => {
@@ -124,14 +122,13 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'Settings with its question open',
-    main: true,
     open: async (page) => {
       await settings(page)
       await button(page, 'Reset all settings').click()
       await expect(page.getByRole('dialog')).toBeVisible()
     },
   },
-  { name: 'Settings', main: true, open: settings },
+  { name: 'Settings', open: settings },
   {
     name: 'Directions with its question open',
     open: async (page) => {
@@ -142,7 +139,6 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'About',
-    main: true,
     open: async (page) => {
       await page.goto('/about')
       await expect(heading(page)).toHaveText('About')
@@ -150,10 +146,14 @@ const SCREENS: Screen[] = [
   },
 ]
 
-/** What axe finds, as one line for each rule and element. */
+/**
+ * What axe finds, and what it could not decide, as one line for each rule and element. The one thing
+ * left out is contrast it could not measure, as on the paper: styles/contrast.test.ts calculates that.
+ */
 async function findings(page: Page, way: string): Promise<string[]> {
-  const { violations } = await new AxeBuilder({ page }).withTags(RULES).analyze()
-  return violations.flatMap((one) => one.nodes.map((node) => `${way}: ${one.id} at ${node.target.join(' ')}`))
+  const { violations, incomplete } = await new AxeBuilder({ page }).withTags(RULES).analyze()
+  const undecided = incomplete.filter((one) => one.id !== 'color-contrast').map((one) => ({ ...one, id: `undecided ${one.id}` }))
+  return [...violations, ...undecided].flatMap((one) => one.nodes.map((node) => `${way}: ${one.id} at ${node.target.join(' ')}`))
 }
 
 const root = (page: Page) => page.locator('html')
@@ -171,28 +171,31 @@ const largest = (page: Page) =>
     window.dispatchEvent(new StorageEvent('storage', { key: 'curiosity.settings.1' }))
   })
 
-for (const { name, main, options, open } of SCREENS) {
+for (const { name, options, open } of SCREENS) {
   test(`axe finds nothing on ${name}`, async ({ page }) => {
     await standIn(page, { ...withPages, ...options })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await open(page)
     const found: string[] = []
+    // A question that is open stays open, whatever is changed below.
+    const questions = await page.getByRole('dialog').count()
+    const look = async (way: string) => {
+      await expect(page.getByRole('dialog')).toHaveCount(questions)
+      found.push(...(await findings(page, way)))
+    }
 
     for (const scheme of ['light', 'dark'] as const) {
       await colors(page, scheme, 'no-preference')
-      found.push(...(await findings(page, scheme)))
-      if (!main) continue
+      await look(scheme)
       await colors(page, scheme, 'more')
-      found.push(...(await findings(page, `${scheme}, high contrast`)))
+      await look(`${scheme}, high contrast`)
     }
-    if (main) {
-      await page.setViewportSize({ width: 360, height: 740 })
-      await largest(page)
-      await expect(root(page)).toHaveAttribute('data-text', 'larger')
-      for (const scheme of ['light', 'dark'] as const) {
-        await colors(page, scheme, 'no-preference')
-        found.push(...(await findings(page, `${scheme}, 360 px, largest text`)))
-      }
+    await page.setViewportSize({ width: 360, height: 740 })
+    await largest(page)
+    await expect(root(page)).toHaveAttribute('data-text', 'larger')
+    for (const scheme of ['light', 'dark'] as const) {
+      await colors(page, scheme, 'no-preference')
+      await look(`${scheme}, 360 px, largest text`)
     }
 
     expect(found).toEqual([])
@@ -373,10 +376,77 @@ const scan = (of: Locator, part: string) =>
     return [darkest, lightest]
   }, part)
 
+/** The border of each sign: how wide, and whether it has the color of the lines. */
+const borders = (signs: Locator) =>
+  signs.evaluateAll((all) =>
+    all.map((sign) => {
+      const { borderTopWidth, borderTopStyle, borderTopColor } = getComputedStyle(sign, '::before')
+      const probe = document.body.appendChild(document.createElement('i'))
+      probe.style.color = 'var(--line)'
+      const line = getComputedStyle(probe).color
+      probe.remove()
+      if (borderTopStyle === 'none') return 'none'
+      return `${borderTopWidth} ${borderTopColor === line ? 'line' : borderTopColor}`
+    }),
+  )
+
+/** The sizes of the signs, as the layout has them. */
+const sizes = (signs: Locator) =>
+  signs.evaluateAll((all) => all.map((one) => `${(one as HTMLElement).offsetWidth}x${(one as HTMLElement).offsetHeight}`))
+
+for (const colorScheme of ['dark', 'light'] as const) {
+  test(`with high contrast, ${colorScheme}, each sign of a list has a border, and no sign on a map`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme })
+    // One place nearby without a hook, which has the other shape.
+    const nearby = [neighbor(2, { hook: null }), ...neighbors(3, 7)]
+    await standIn(page, { pages: { Q313: { ...everything(), nearby } } })
+    const inLists = page.locator('.legend .plate, .near .plate')
+    const onMaps = page.locator('.mark .plate')
+
+    for (const open of [explore, fullPage]) {
+      await open(page)
+      expect(new Set(await borders(inLists))).toEqual(new Set(['none']))
+      const before = await sizes(inLists)
+      await colors(page, colorScheme, 'more')
+
+      // Both shapes are among them.
+      await expect(page.locator('.plate.lesser').first()).toBeAttached()
+      expect(new Set(await borders(inLists))).toEqual(new Set(['2px line']))
+      expect(await sizes(inLists)).toEqual(before)
+      expect(new Set(await borders(onMaps))).toEqual(new Set(['none']))
+      await page.emulateMedia({ colorScheme, contrast: 'no-preference' })
+    }
+  })
+}
+
 test('the scans of paper are as light and as dark as the calculation of the contrast takes them', async ({ page }) => {
   await standIn(page)
   await explore(page)
 
   expect(await scan(page.locator('body'), '::before')).toEqual(PAPER.calm)
   expect(await scan(page.locator('.map-paper'), '::after')).toEqual(PAPER.map)
+})
+
+/** How a scan is laid over an element: blended how, and how strongly it shows. */
+const laid = (of: Locator, part: string | null = null) =>
+  of.evaluate((element, pseudo) => {
+    const style = getComputedStyle(element, pseudo)
+    const blend = pseudo === '::after' ? style.mixBlendMode : style.backgroundBlendMode.split(', ')[0]
+    return { blend, strength: Number(style.opacity), rough: Number(style.getPropertyValue('--rough')) }
+  }, part)
+
+test('the paper is laid on as strongly as the calculation of the contrast takes it', async ({ page }) => {
+  await standIn(page)
+  await explore(page)
+
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await colors(page, colorScheme, 'no-preference')
+    const behind = await laid(page.locator('body'), '::before')
+    expect(behind.blend).toBe('hard-light')
+    expect(behind.strength).toBe(behind.rough)
+    for (const piece of [page.locator('.mapped .controls .button').first(), page.locator('.zoom')]) {
+      expect(await laid(piece)).toMatchObject({ blend: 'hard-light', strength: PAPER_STRENGTH.buttons })
+    }
+    expect(await laid(page.locator('.map-paper'), '::after')).toMatchObject({ blend: 'hard-light', strength: PAPER_STRENGTH.map })
+  }
 })

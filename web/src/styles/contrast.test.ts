@@ -2,7 +2,7 @@
 // later change of one fails here.
 import { expect, test } from 'vitest'
 import { mapColors, mapVariables, waterTextStrong } from '../map/style.ts'
-import { onPaper, PAPER, ratio, themes, type Theme } from './contrast.ts'
+import { onPaper, PAPER, PAPER_STRENGTH, ratio, themes, type Theme } from './contrast.ts'
 import css from './tokens.css?raw'
 
 const all = themes(css)
@@ -116,7 +116,7 @@ test.each(high)('%s: with high contrast a button on the map has an edge of at le
 
 // The paper. Behind the page it shows as strongly as --rough says, on the buttons fully, and over the
 // canvas of the map by half. Each color is held against the darkest and the lightest point of the scan.
-// With high contrast no paper is drawn, so the tests above hold there.
+// With high contrast no paper is drawn: the text is held by the tests further up, and the marks below.
 
 /** What a ground is made of with the paper on it, at one point of the scan. */
 function papered(theme: Theme, ground: keyof typeof GROUNDS, grey: number): [string, ...string[]] {
@@ -126,7 +126,7 @@ function papered(theme: Theme, ground: keyof typeof GROUNDS, grey: number): [str
   if (ground === 'pressed') return [page(), color('--pressed')]
   // The signs lie on the paper and have none of their own.
   if (ground === 'plate' || ground === 'plateChosen') return [color(GROUNDS[ground][0])]
-  return [onPaper(color(GROUNDS[ground][0]), grey, 1)]
+  return [onPaper(color(GROUNDS[ground][0]), grey, PAPER_STRENGTH.buttons)]
 }
 
 /** The lower contrast of the two ends of the scan. */
@@ -149,9 +149,33 @@ test.each(['dark', 'light'] as const)('%s: the focus ring and the signs have at 
   expect(MARKS[theme].filter(([mark, ground]) => onBoth(theme, mark, ground) < 3)).toEqual([])
 })
 
+// With high contrast there is no paper, and a mark is told by a border or a ring: the sign of a list
+// by a border in its shape (Plate.css), what is pressed in or chosen by the border of the menu
+// (Frame.css), of a choice (Choice.css) and of a row of the list (PlaceList.css).
+const HIGH_MARKS: [string, string][] = [
+  ['--glow', 'the focus ring'],
+  ['--line', 'the border of a sign'],
+  ['--ink', 'the border of the chosen entry of the menu and of a chosen choice'],
+  ['--chosen', 'the border of the chosen row of the list'],
+]
+
+test.each(high)('%s: with high contrast every ring and border that marks something has at least 3:1', (theme) => {
+  const of = (name: string) => all[theme][name]!
+  const grounds = [[of('--page')], [of('--piece')], [of('--page'), of('--pressed')]]
+  const low = HIGH_MARKS.flatMap(([mark, what]) => grounds.filter((ground) => ratio(of(mark), ...ground) < 3).map(() => what))
+  expect(low).toEqual([])
+})
+
+// The numbers in the signs on a map, which no paper lies over.
+test.each([...usual, ...high])('%s: the number of a sign on the map has the contrast of text', (theme) => {
+  const least = theme === 'dark' || theme === 'light' ? 4.5 : 7
+  expect(ratio(all[theme]['--plate-ink']!, mapVariables['--mark']!)).toBeGreaterThanOrEqual(least)
+  expect(ratio(all[theme]['--on-plate-chosen']!, mapVariables['--mark-chosen']!)).toBeGreaterThanOrEqual(least)
+})
+
 /** A color of the map against its ground, both under the paper that lies over the canvas. */
 const underPaper = (color: string, ground: string) =>
-  Math.min(...PAPER.map.map((grey) => ratio(onPaper(color, grey, 0.5), onPaper(ground, grey, 0.5))))
+  Math.min(...PAPER.map.map((grey) => ratio(onPaper(color, grey, PAPER_STRENGTH.map), onPaper(ground, grey, PAPER_STRENGTH.map))))
 
 test('the map: under its paper the names on land have at least 4.5:1', () => {
   expect(underPaper(mapColors.text, mapColors.land)).toBeGreaterThanOrEqual(4.5)
@@ -171,8 +195,10 @@ test('the map: its signs and rings have at least 3:1 on land, water and green', 
   }
 })
 
-// Too faint by calculation. These are colors of the picked look, so they stay until that is decided.
-// The numbers are here so that none gets fainter unseen. When one is repaired, it moves to the tests above.
+// Too faint by calculation, in the normal look. These are colors of the picked look, so they stay until
+// that is decided. With high contrast each is repaired: see the tests above, and for the names on the
+// water waterTextStrong. The numbers are here so that none gets fainter unseen. When one is repaired
+// in the normal look, it moves to the tests above.
 test('known to be too faint', () => {
   const pressed = (theme: Theme) =>
     Math.min(...PAPER.calm.map((grey) => ratio(papered(theme, 'page', grey)[0], ...papered(theme, 'pressed', grey))))

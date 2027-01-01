@@ -1,6 +1,6 @@
 # ADR 0014: The web app uses a free map service, and tells the API what it has shown
 
-- Status: Accepted, 2026-12-29. Dylan chose the map and approved the design with the rest. Built: the requests of the API, and
+- Status: Accepted, 2027-01-01. Dylan chose the map and approved the design with the rest. Built: the requests of the API, and
   the app with its map, its pages, your location, settings and the About page.
 - Date: 2026-12-27
 - Builds on [ADR 0008](0008-separate-read-only-api.md) (the API only reads, and a position is private) and

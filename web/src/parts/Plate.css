@@ -5,6 +5,12 @@
 .plate.chosen { color: var(--on-plate-chosen); }
 .plate.chosen::before { background: var(--plate-chosen); }
 
+/* With high contrast a sign of a list has a border in its shape, as some colors of the signs are faint
+   against the page. A sign on a map has edges of its own (map.css). Forced colors: see below. */
+@media (forced-colors: none) {
+  html[data-contrast='more'] :not(.mark) > .plate::before { border: 2px solid var(--line); }
+}
+
 /* With forced colors a background is gone, and the shape with it: a line keeps both shapes. */
 @media (forced-colors: active) {
   .plate::before { border: 2px solid CanvasText; }

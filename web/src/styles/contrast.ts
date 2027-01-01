@@ -40,6 +40,9 @@ function luminance([red, green, blue]: Color): number {
  */
 export const PAPER = { calm: [124, 132], map: [83, 169] } as const
 
+/** How strongly the paper shows where --rough does not say it. The browser test compares these too. */
+export const PAPER_STRENGTH = { buttons: 1, map: 0.5 } as const
+
 /**
  * A solid color with one point of a scan laid on it in hard light, as the style sheets do. `grey` is
  * that point of the scan, `opacity` how strongly the paper shows.
