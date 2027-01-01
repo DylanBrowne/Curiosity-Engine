@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { announce } from '../frame/announce.ts'
 import { useHeading } from '../frame/useHeading.ts'
@@ -9,6 +9,7 @@ import { lazyMap } from '../map/lazyMap.ts'
 import { MapBoundary } from '../map/MapBoundary.tsx'
 import type { MapViewProps } from '../map/MapView.tsx'
 import { ExternalLink } from '../parts/ExternalLink.tsx'
+import { PHONE } from '../parts/phone.ts'
 import { useMediaQuery } from '../parts/useMediaQuery.ts'
 import { settings, useSettings } from '../settings/settings.ts'
 import { words } from '../words.ts'
@@ -22,8 +23,6 @@ import { useAsking } from './useAsking.ts'
 import './Explore.css'
 
 const MapView = lazyMap<MapViewProps>(() => import('../map/MapView.tsx'))
-
-const PHONE = '(max-width: 47.4375em)'
 
 /** The ID of the set that a step in the history shows, which a reload keeps. */
 function setIn(state: unknown): string | null {
@@ -46,6 +45,7 @@ export function Explore() {
   const stepShowed = useRef<string | null>(null)
   const brought = useRef<string | null>(null)
   const lastFocus = useRef<Element | null>(null)
+  const root = useRef<HTMLDivElement>(null)
   const map = useRef<MapHandle>(null)
   const [missing, setMissing] = useState(false)
   const [mapReady, setMapReady] = useState(false)
@@ -85,7 +85,7 @@ export function Explore() {
   const note = set && offered && !position && asks && <p className="offer-note">{words.places.offer}</p>
   // The promise to open here holds only while the setting says so.
   const broken = set?.notice === 'opensHere' && chosenSettings.location !== 'always'
-  const notice = broken ? null : (set?.notice ?? null)
+  const notices = [broken ? null : set?.notice, set?.also].flatMap((one) => one ?? [])
   // With the map still held back, its sign of loading says that the reader is looked for.
   const messages = openingAt ? <Messages now={now} ask={ask} /> : null
   // Until then the heading has not got the place's name, which a screen reader should hear only once.
@@ -94,7 +94,7 @@ export function Explore() {
   // Stable, as the stand-in for a map that did not load asks for.
   const [noMap] = useState(() => () => {
     setMissing(true)
-    announce(listed.current ? words.map.missingWithList : words.map.missing)
+    announce(listed.current ? words.map.missingWithList : words.map.missing, words.map.loading)
   })
   const [onReady] = useState(() => () => setMapReady(true))
 
@@ -123,6 +123,20 @@ export function Explore() {
     title.scrollIntoView({ block: 'nearest', behavior })
   })
 
+  // What had the focus can be taken away, as "Try again" is by "Never" in another tab: the focus
+  // must not be left nowhere. A phone turned, or a page zoomed, takes the messages from the map to
+  // below it or back, where their buttons are made anew.
+  const wereBelow = useRef(below)
+  useLayoutEffect(() => {
+    const moved = wereBelow.current !== below
+    wereBelow.current = below
+    const lost = lastFocus.current && !lastFocus.current.isConnected && document.activeElement === document.body
+    if (!lost) return
+    const again = moved ? root.current?.querySelector<HTMLElement>('.trouble button') : null
+    const next = again ?? heading.current
+    next?.focus({ preventScroll: true })
+  })
+
   // Back or forward brought another set: nothing else says so.
   function toldWhatChanged() {
     const before = stepShowed.current
@@ -148,20 +162,25 @@ export function Explore() {
 
   return (
     <div
+      ref={root}
       className={missing ? 'explore' : 'explore mapped'}
       onFocus={(event) => {
         lastFocus.current = event.target
       }}
+      onBlur={(event) => {
+        // The reader has put the focus nowhere. Not said when the screen takes the element away.
+        if (!event.relatedTarget && document.activeElement !== event.target) lastFocus.current = null
+      }}
     >
-      <Panel heading={heading} place={place} notice={notice} position={position} />
+      <Panel heading={heading} place={place} notices={notices} position={position} />
 
       <div className="stage">
         {missing ? (
           <p className="small">{set ? words.map.missingWithList : words.map.missing}</p>
         ) : (
           <MapBoundary onBroken={noMap}>
-            <Suspense fallback={null}>
-              {openingAt && <MapView
+            {openingAt && (
+              <MapView
                 set={set}
                 opening={openingAt}
                 handle={map}
@@ -172,13 +191,17 @@ export function Explore() {
                 onReady={onReady}
                 onMissing={noMap}
                 creditPlace={creditPlace}
-              />}
-            </Suspense>
+              />
+            )}
           </MapBoundary>
         )}
-        {!missing && !mapReady && (openingAt || now?.looking) && (
+        {!missing && !mapReady && (openingAt || now?.asking) && (
           <div className="map-wait">
-            {openingAt ? <Wait key="map" what={words.map.loading} /> : <Wait key="reader" what={words.places.looking} />}
+            {openingAt ? (
+              <Wait key="map" what={words.map.loading} />
+            ) : (
+              <Wait key="reader" what={now?.looking ? words.places.looking : words.places.loading} />
+            )}
           </div>
         )}
         <div className="controls">

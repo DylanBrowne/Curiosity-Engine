@@ -40,11 +40,11 @@ export function Nearby({ page, held }: { page: Page; held: Held | null }) {
   }, [failed])
 
   async function others() {
-    const came = await otherNearby(page)
+    const came = await otherNearby(page.qid)
     // An answer about a page that is not on the screen is not said.
     if (!came || onScreen !== page.qid) return
-    if (came === 'failed') return announce(words.trouble.notLoaded)
-    announce(words.places.came(came.count, came.startedOver ? words.places.startedOver : undefined))
+    if (came === 'failed') return announce(words.trouble.notLoaded, words.places.loading)
+    announce(words.places.came(came.count, came.startedOver ? words.places.startedOver : undefined), words.places.loading)
   }
 
   if (page.nearby.length === 0) return null

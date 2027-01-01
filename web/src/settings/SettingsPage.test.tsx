@@ -282,3 +282,22 @@ test('the sentence below "Always" follows the permission', async () => {
   expect(sentence(denied)).toBeNull()
   expect(sentence(notYet)).toBeNull()
 })
+
+test.each([
+  ['appearance', 'Appearance', 'Same as device'],
+  ['text', 'Text size', 'Normal'],
+  ['contrast', 'High contrast', 'Same as device'],
+  ['motion', 'Less motion', 'Same as device'],
+  ['location', 'Open at my location', 'When I ask'],
+  ['directions', 'Open directions in', 'Ask me'],
+  ['distances', 'Distances', 'Miles'],
+] as const)('a click on the choice of "%s" that is marked already counts as choosing it', async (key, name, choice) => {
+  await openApp('/settings')
+  const marked = within(group(name)).getByRole<HTMLInputElement>('radio', { checked: true })
+  expect(marked.parentElement!.textContent).toBe(choice)
+  expect(settings.chose(key)).toBe(false)
+
+  await userEvent.click(radio(name, choice))
+
+  expect(settings.chose(key)).toBe(true)
+})

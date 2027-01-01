@@ -5,7 +5,7 @@ import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { routes } from '../routes.tsx'
-import { answer, card, cards, page as itemPage, standIn } from '../test-standin.ts'
+import { answer, card, cards, lastSaid, page as itemPage, slowAfter, standIn } from '../test-standin.ts'
 import { pages } from '../item/pages.ts'
 import { around } from '../geo.ts'
 import { sets } from './sets.ts'
@@ -389,9 +389,7 @@ test('loading shows after 300 ms', async () => {
   expect(page()).toContain('Loading places')
 })
 
-// The latest announcement. That the map is loading comes on its own here, as this map never gets ready.
-const said = () =>
-  [...screen.getByRole('status').children].map((one) => one.textContent).filter((one) => one !== 'Loading the map').at(-1) ?? ''
+const said = () => lastSaid()?.textContent ?? ''
 const title = () => screen.getByRole('heading', { level: 1 })
 const named = (name: string) => screen.getByRole('button', { name })
 
@@ -412,13 +410,13 @@ test.each([
     await userEvent.click(button)
     expect(calls).toHaveLength(n + 1)
 
-    const before = screen.getByRole('status').lastElementChild
+    const before = lastSaid()
     calls[n]!.answer(n <= again ? 500 : answer(cards(1, 8)))
     await settle()
     if (n <= again) {
       // Said again, and the button stays where the reader is.
       expect(said()).toBe('This could not be loaded')
-      expect(screen.getByRole('status').lastElementChild).not.toBe(before)
+      expect(lastSaid()).not.toBe(before)
       expect(document.activeElement).toBe(button)
       expect(button.getAttribute('aria-busy')).toBe('false')
     }
@@ -472,6 +470,22 @@ test('loading is said when it shows', async () => {
   act(() => vi.advanceTimersByTime(1))
 
   expect(said()).toBe('Loading places')
+})
+
+test.each([
+  ['places', answer(cards(1, 8)), '8 new places'],
+  ['a failure', 503, 'This could not be loaded'],
+  ['no places', answer([], 0, 0), 'We have no places in this part of the map'],
+])('after %s are said, no sign of loading speaks any more', async (_, reply, result) => {
+  vi.useFakeTimers()
+  const calls = standIn()
+  await open()
+  slowAfter(result)
+
+  calls[0]!.answer(reply)
+  await settle()
+
+  expect(said()).toBe(result)
 })
 
 /** Where the heading lies when a place is chosen in the list. */
@@ -591,10 +605,10 @@ test('a new set that came by a click is only said to have come', async () => {
   standIn((_, n) => answer(cards(n * 8 + 1, 8)))
   await open()
   // The element too: the first set was said in the same words.
-  const before = screen.getByRole('status').lastElementChild
+  const before = lastSaid()
   await click('Search this area')
 
-  expect(screen.getByRole('status').lastElementChild).not.toBe(before)
+  expect(lastSaid()).not.toBe(before)
   expect(said()).toBe('8 new places')
 })
 
@@ -674,7 +688,7 @@ test('showOnTheMap: the focus goes to the heading once it has the name, so the p
   }
   const { calls } = await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : undefined))
   document.addEventListener('focusin', listen)
-  const before = screen.getByRole('status').lastElementChild
+  const before = lastSaid()
 
   places(calls)[1]!.answer(answer(withWanted()))
   await settle()
@@ -683,7 +697,7 @@ test('showOnTheMap: the focus goes to the heading once it has the name, so the p
   expect(document.activeElement).toBe(title())
   expect(heard).toEqual(['Place 42'])
   // The set of before the page was said in the same words, so a new element.
-  expect(screen.getByRole('status').lastElementChild).not.toBe(before)
+  expect(lastSaid()).not.toBe(before)
   expect(said()).toBe('8 new places')
 })
 
@@ -842,4 +856,49 @@ test('a new set leaves nothing busy on the step it was asked from', async () => 
 
   expect(named('Search this area').getAttribute('aria-busy')).toBe('false')
   expect(page()).not.toContain('Loading places')
+})
+
+/** A screen whose width a test can change, as a reader who turns a phone or zooms does. */
+function turnable() {
+  let narrow = false
+  const listeners = new Set<() => void>()
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() {
+      return query.includes('max-width') && narrow
+    },
+    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+  }))
+  return (next: boolean) =>
+    act(() => {
+      narrow = next
+      listeners.forEach((listener) => listener())
+    })
+}
+
+test('"Try again" keeps the focus when the screen gets the width of a phone, and back', async () => {
+  const turn = turnable()
+  standIn(() => 503)
+  await open()
+  const before = named('Try again')
+  act(() => before.focus())
+
+  turn(true)
+  expect(named('Try again')).not.toBe(before)
+  expect(document.activeElement).toBe(named('Try again'))
+
+  turn(false)
+  expect(document.activeElement).toBe(named('Try again'))
+})
+
+test('a width that changes gives "Try again" no focus that the reader had taken from it', async () => {
+  const turn = turnable()
+  standIn(() => 503)
+  await open()
+  act(() => named('Try again').focus())
+  act(() => named('Try again').blur())
+
+  turn(true)
+
+  expect(document.activeElement).toBe(document.body)
 })

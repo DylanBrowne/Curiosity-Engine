@@ -11,10 +11,10 @@ import { words } from '../words.ts'
 import type { Notice } from './sets.ts'
 
 /** The chosen place: its name, the reason to go and the way to its page, then its picture. */
-export function Panel({ heading, place, notice, position }: {
+export function Panel({ heading, place, notices, position }: {
   heading: Ref<HTMLHeadingElement>
   place: PlaceCard | null
-  notice: Notice
+  notices: Exclude<Notice, null>[]
   /** Where the reader is, if that is known. */
   position: Point | null
 }) {
@@ -26,7 +26,7 @@ export function Panel({ heading, place, notice, position }: {
   return (
     <section className={image ? 'reading' : 'reading bare'} aria-label={words.places.chosen}>
       <div className="words">
-        {notice && <p className="small notice">{words.places[notice]}</p>}
+        {notices.map((notice) => <p key={notice} className="small notice">{words.places[notice]}</p>)}
         {/* Always the same element, so that the focus stays on it while the places come. */}
         <h1 ref={heading} tabIndex={-1}>
           {place?.label ?? words.explore}

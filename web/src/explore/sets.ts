@@ -17,6 +17,8 @@ export type PlaceSet = {
   section: Section | null
   view: View | null
   notice: Notice
+  /** What is said about the places too, where the notice is about something else. */
+  also?: Notice
   /** The set around the reader: the map goes to it. */
   around?: boolean
 }
@@ -72,6 +74,7 @@ const placeSet = shape({
     }),
   ),
   notice: orNull((value) => NOTICES.some((notice) => notice === value)),
+  also: orMissing(orNull((value) => NOTICES.some((notice) => notice === value))),
   around: orMissing((value) => typeof value === 'boolean'),
 })
 const stored = shape({ sets: listOf(placeSet), shown: listOf(shape({ qid: text, at: point })), last: orMissing(text) })

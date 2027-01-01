@@ -82,10 +82,10 @@ export const words = {
     lesser: 'Lesser known: we have no story for this one yet',
     // Read after the name in the list, where the shape of the sign says it to the eye.
     lesserAfterName: ', lesser known',
-    // What is read out when a set has come, with the sentence about it if there is one.
-    came: (count: number, notice?: string) => {
+    // What is read out when a set has come, with the sentences about it if there are any.
+    came: (count: number, ...notices: (string | undefined)[]) => {
       const places = count === 1 ? '1 new place' : `${count} new places`
-      return notice ? `${places}. ${notice}` : places
+      return [places, ...notices.filter(Boolean)].join('. ')
     },
     photoOf: (place: string) => `Photo of ${place}`,
     open: 'Open',

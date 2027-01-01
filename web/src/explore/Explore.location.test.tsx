@@ -7,7 +7,7 @@ import { pages } from '../item/pages.ts'
 import { settings } from '../settings/settings.ts'
 import { locationStandIn } from '../test-standin-location.ts'
 import { mapStandIn } from '../test-standin-map.ts'
-import { answer, cards, go, mixed, openApp, settle, standIn } from '../test-standin.ts'
+import { answer, cards, go, lastSaid, mixed, openApp, settle, slowAfter, standIn } from '../test-standin.ts'
 import { forgetPosition } from './locate.ts'
 import { sets } from './sets.ts'
 
@@ -24,6 +24,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 const HERE = { lat: 47.652137, lon: -122.350418 }
+const NOWHERE = { lat: 46.123456, lon: -121.234567 }
 const see = () => screen.getByRole('button', { name: 'See what’s around you' })
 const noSee = () => screen.queryByRole('button', { name: 'See what’s around you' })
 const search = () => screen.getByRole('button', { name: 'Search this area' })
@@ -42,6 +43,7 @@ const sidesOf = (at: { lat: number; lon: number }) => Object.values(around(at))
 const world = () => standIn((_, n) => answer(cards(n * 8 + 1, 8)))
 
 const OFFER = 'Your browser asks first. Our server gets the area around you, never the exact spot.'
+const DENIED = 'This app may not use your location. You can allow it in your browser\u2019s settings for this site'
 const OPENS_HERE = 'From now on the app opens at your location. You can change this in Settings'
 
 test('the offer asks nothing until it is taken', async () => {
@@ -601,4 +603,193 @@ test('the offer follows the permission', async () => {
   expect(has(OFFER)).toBe(false)
   await browser.change('prompt')
   expect(has(OFFER)).toBe(true)
+})
+
+test('after a refusal is said, the sign that the reader is looked for does not speak any more', async () => {
+  const browser = locationStandIn('prompt')
+  standIn(() => answer(cards(1, 8)))
+  await openApp('/')
+  vi.useFakeTimers()
+  await act(async () => see().click())
+  slowAfter(DENIED)
+
+  await browser.refuse(1)
+  await settle()
+
+  expect(lastSaid()!.textContent).toBe(DENIED)
+})
+
+
+/** As "Reset all settings" in another tab does: nothing chosen is stored any more. */
+const resetElsewhere = () =>
+  act(() => {
+    localStorage.setItem('curiosity.settings.1', '{}')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'curiosity.settings.1' }))
+  })
+
+test('"Reset all settings" in another tab forgets the position in this one', async () => {
+  const browser = locationStandIn('prompt')
+  world()
+  await openApp('/')
+  await click(see())
+  await browser.come(HERE.lat, HERE.lon)
+  await settle()
+  expect(text()).toContain('from you')
+
+  resetElsewhere()
+
+  expect(text()).not.toContain('from you')
+})
+
+test('a position that is on its way when the settings are reset elsewhere is not kept for distances', async () => {
+  const browser = locationStandIn('prompt')
+  world()
+  await openApp('/')
+  await click(see())
+  await settle()
+
+  resetElsewhere()
+  await browser.come(HERE.lat, HERE.lon)
+  await settle()
+
+  expect(heading()).toBe('Place 9')
+  expect(text()).not.toContain('from you')
+})
+
+test('nothing around at opening: no map is made around the reader, and one sign says that it waits', async () => {
+  settings.set({ location: 'always' })
+  const map = mapStandIn()
+  const browser = locationStandIn('granted')
+  const calls = standIn()
+  vi.useFakeTimers()
+  await openApp('/')
+  await browser.come(HERE.lat, HERE.lon)
+  await act(() => vi.advanceTimersByTimeAsync(300))
+  await settle()
+
+  expect(map.maps).toHaveLength(0)
+  expect(has('Loading places')).toBe(true)
+  await reply(calls, 0, answer([], 0, 0))
+  await reply(calls, 1, answer(cards(1, 8)))
+
+  expect(map.live().options.section).toEqual(around(DOWNTOWN))
+  // Also none that was made and given up: strict mode makes one more than it keeps.
+  expect(map.maps.map((one) => one.options.section)).toEqual(map.maps.map(() => around(DOWNTOWN)))
+})
+
+test.each([
+  ['found, and the answer dropped', (browser: ReturnType<typeof locationStandIn>) => browser.come(HERE.lat, HERE.lon)],
+  ['not found', (browser: ReturnType<typeof locationStandIn>) => browser.refuse(2)],
+  ['refused', (browser: ReturnType<typeof locationStandIn>) => browser.refuse(1)],
+])('"Never" while the app opens, the location %s: downtown, without a word about the location', async (_, ends) => {
+  settings.set({ location: 'always' })
+  const map = mapStandIn()
+  const browser = locationStandIn('granted')
+  const calls = standIn((url, n) => (n === 0 && url.searchParams.get('south') === String(around(HERE).south) ? undefined : answer(cards(9, 8))))
+  await openApp('/')
+
+  otherTab('never')
+  await ends(browser)
+  await settle()
+  await settle()
+
+  expect(sets.lastShown()!.notice).toBe(null)
+  expect(text()).not.toContain('downtown Seattle')
+  expect(map.live().options.section).toEqual(around(DOWNTOWN))
+  expect(calls).toHaveLength(1)
+})
+
+test('"Never" while downtown is asked for, after the location was not found: no word about it', async () => {
+  settings.set({ location: 'always' })
+  const browser = locationStandIn('granted')
+  const calls = standIn()
+  await openApp('/')
+  await browser.refuse(2)
+  await settle()
+
+  otherTab('never')
+  await reply(calls, 0, answer(cards(9, 8)))
+
+  expect(sets.lastShown()!.notice).toBe(null)
+  expect(text()).not.toContain('downtown Seattle')
+})
+
+test('"Never" elsewhere takes "Try again" away while it has the focus: the heading gets it', async () => {
+  const calls = holding(1)
+  await searching(calls)
+  await reply(calls, 1, 503)
+  act(() => retry()!.focus())
+
+  otherTab('never')
+
+  expect(retry()).toBe(null)
+  expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+})
+
+const LAST = 'These are the last new ones here'
+
+test('a first yes with the last new places says both: that the app opens here, and that these are the last', async () => {
+  const browser = locationStandIn('prompt')
+  standIn((_, n) => answer(cards(n * 8 + 1, 8), n === 0 ? 100 : 0))
+  const router = await openApp('/')
+
+  await click(see())
+  await browser.come(HERE.lat, HERE.lon)
+  await settle()
+
+  expect(has(OPENS_HERE)).toBe(true)
+  expect(has(LAST)).toBe(true)
+  expect(screen.getByRole('status').textContent).toContain(`8 new places. ${OPENS_HERE}. ${LAST}`)
+
+  // The promise goes with the setting, what is said about the places stays.
+  await go(router, '/settings')
+  act(() => settings.set({ location: 'ask' }))
+  await go(router, '/')
+  expect(has(OPENS_HERE)).toBe(false)
+  expect(has(LAST)).toBe(true)
+})
+
+test('a search that has waited longer than 10 seconds begins anew with another click', async () => {
+  const browser = locationStandIn('prompt')
+  const calls = world()
+  await openApp('/')
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  await click(see())
+
+  vi.advanceTimersByTime(9_000)
+  await click(see())
+  expect(browser.asked).toHaveLength(1)
+
+  vi.advanceTimersByTime(1_001)
+  await click(see())
+  expect(browser.asked).toHaveLength(2)
+  expect(see().getAttribute('aria-busy')).toBe('true')
+
+  // Only the new search counts.
+  await browser.come(NOWHERE.lat, NOWHERE.lon, 0)
+  await settle()
+  expect(calls).toHaveLength(1)
+  await browser.come(HERE.lat, HERE.lon, 1)
+  await settle()
+  expect(calls).toHaveLength(2)
+  expect(asked(calls, 1)).toEqual(sidesOf(HERE))
+  expect(heading()).toBe('Place 9')
+})
+
+test('once the location is there, a click does not look again while the places are on their way', async () => {
+  const calls = holding(1)
+  const browser = locationStandIn('prompt')
+  await openApp('/')
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  await click(see())
+  // Late, so that 11 seconds have passed while the request is still young enough to be waited for.
+  vi.advanceTimersByTime(9_000)
+  await browser.come(HERE.lat, HERE.lon)
+  await settle()
+
+  vi.advanceTimersByTime(2_000)
+  await click(see())
+
+  expect(browser.asked).toHaveLength(1)
+  expect(calls).toHaveLength(2)
 })

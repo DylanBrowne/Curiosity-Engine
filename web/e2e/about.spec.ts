@@ -81,34 +81,50 @@ for (const width of [1440, 1920]) {
   })
 }
 
-/** Where the parts of the page and the first sources begin. */
+type Box = { left: number; right: number; top: number; bottom: number }
+
+/** Where the parts of the page, the lines of each but the sources, and the sources begin. */
 async function places(page: Page) {
-  const boxes = async (selector: string) =>
+  const boxes = (selector: string) =>
     page.locator(selector).evaluateAll((all) => all.map((one) => {
       const { left, right, top, bottom } = one.getBoundingClientRect()
       return { left, right, top, bottom }
     }))
-  return { parts: await boxes('.about-page section'), sources: await boxes('.about-page li') }
+  const section = (at: number) => `.about-page section:nth-of-type(${at})`
+  return {
+    parts: await boxes('.about-page section'),
+    headings: await boxes('.about-page section > h2'),
+    // What this is, your data, and contact and version.
+    lines: await Promise.all([1, 2, 4].map((at) => boxes(`${section(at)} > :not(h2)`))),
+    sources: await boxes('.about-page li'),
+  }
 }
 
-test('at 1440 px two parts stand side by side and the sources in two columns', async ({ page }) => {
+/** One part after the other, none beside another. */
+function below(column: Box[]) {
+  column.slice(1).forEach((box, before) => {
+    expect(box.left).toBe(column[before]!.left)
+    expect(box.top).toBeGreaterThanOrEqual(column[before]!.bottom)
+  })
+}
+
+test('at 1440 px every part goes across the page, its lines in two columns read row by row', async ({ page }) => {
   await standIn(page)
   await page.goto('/about')
   await expect(heading(page)).toHaveText('About')
 
-  const { parts: [what, data, from, contact], sources } = await places(page)
-  expect(data!.top).toBe(what!.top)
-  expect(data!.left).toBeGreaterThan(what!.right)
-  // Across the page, below the longer of the two.
-  expect(from!.top).toBeGreaterThanOrEqual(Math.max(what!.bottom, data!.bottom))
-  expect(from!.right).toBeCloseTo(data!.right, 0)
-  expect(contact!.top).toBeGreaterThanOrEqual(from!.bottom)
-  // Read row by row: the second source is beside the first, the third below it.
-  const [first, second, third] = sources
-  expect(second!.top).toBe(first!.top)
-  expect(second!.left).toBeCloseTo(data!.left, 0)
-  expect(third!.left).toBe(first!.left)
-  expect(third!.top).toBeGreaterThanOrEqual(Math.max(first!.bottom, second!.bottom))
+  const { parts, headings, lines, sources } = await places(page)
+  below(parts)
+  for (const part of parts) expect(part.right - part.left).toBeCloseTo(parts[2]!.right - parts[2]!.left, 0)
+  for (const [at, all] of [...lines, sources].entries()) {
+    const [first, second, third] = all
+    // The second beside the first, the third below both, and all below the heading of the part.
+    expect(second!.top, `part ${at}`).toBe(first!.top)
+    expect(second!.left).toBeCloseTo(sources[1]!.left, 0)
+    expect(third!.left).toBe(first!.left)
+    expect(third!.top).toBeGreaterThanOrEqual(Math.max(first!.bottom, second!.bottom))
+  }
+  lines.forEach((all, at) => expect(all[0]!.top).toBeGreaterThanOrEqual(headings[at === 2 ? 3 : at]!.bottom))
   expect(await sideways(page)).toBe(0)
   expect(await cutOff(page)).toEqual([])
 })
@@ -119,13 +135,8 @@ test('at 1024 px everything is in one column', async ({ page }) => {
   await page.goto('/about')
   await expect(heading(page)).toHaveText('About')
 
-  const { parts, sources } = await places(page)
-  for (const column of [parts, sources]) {
-    column.slice(1).forEach((box, before) => {
-      expect(box.left).toBe(column[before]!.left)
-      expect(box.top).toBeGreaterThanOrEqual(column[before]!.bottom)
-    })
-  }
+  const { parts, lines, sources } = await places(page)
+  for (const column of [parts, ...lines, sources]) below(column)
   expect(await sideways(page)).toBe(0)
   expect(await cutOff(page)).toEqual([])
 })

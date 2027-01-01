@@ -28,9 +28,9 @@ export function forgetPosition(): void {
   hold(null)
 }
 
-// "Never" forgets what is known, also if it was chosen in another tab.
+// "Never" and "Reset all settings" forget what is known, also if another tab did it.
 settings.subscribe(() => {
-  if (settings.get().location === 'never') forgetPosition()
+  if (settings.get().location === 'never' || settings.untouched()) forgetPosition()
 })
 
 function subscribe(listener: () => void): () => void {

@@ -41,6 +41,8 @@ export async function nextSet(
   const first = firstOf(answer.places, include)
   if (!first) return 'empty'
 
+  const given = typeof notice === 'function' ? notice() : notice
+  const ofPlaces = startsOver ? 'startedOver' : !tooFew && answer.remaining === 0 ? 'last' : null
   const set: PlaceSet = {
     // Not randomUUID, which browsers only offer to pages that come over a secure connection.
     id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
@@ -48,7 +50,9 @@ export async function nextSet(
     selected: first.qid,
     section,
     view: null,
-    notice: (typeof notice === 'function' ? notice() : notice) ?? (startsOver ? 'startedOver' : !tooFew && answer.remaining === 0 ? 'last' : null),
+    notice: given ?? ofPlaces,
+    // The first yes: that the app opens here from now on does not take the place of the other.
+    ...(given === 'opensHere' && ofPlaces && { also: ofPlaces }),
     ...(around && { around }),
   }
   sets.add(set)

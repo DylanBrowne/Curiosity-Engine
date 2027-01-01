@@ -146,7 +146,8 @@ export type StandInOptions = {
   /** All places nearby of an item, for the request for other ones. */
   nearby?: Record<string, Neighbor[]>
   /** `api` names the requests that get a 503, the first being 0. `map` takes the map's style away. */
-  fail?: { api?: number[]; map?: boolean }
+  /** `script` names a part of the app whose script and style are not there until `mend` is called. */
+  fail?: { api?: number[]; map?: boolean; script?: string }
 }
 
 /**
@@ -159,6 +160,7 @@ export async function standIn(tab: Page, { places = EVERYWHERE, pages = {}, near
   const wrong: string[] = []
   // Failures that a test asked for. The browser writes each to the console, which is no error of the app.
   const failed = new Set<string>()
+  let broken = fail.script
   problems.set(tab, wrong)
 
   tab.on('pageerror', (error) => wrong.push(`uncaught: ${error.message}`))
@@ -185,6 +187,7 @@ export async function standIn(tab: Page, { places = EVERYWHERE, pages = {}, near
       return route.abort()
     }
     if (url.origin === own) {
+      if (broken && url.pathname.startsWith(`/assets/${broken}-`)) return fails(route, 404)
       if (!url.pathname.startsWith('/api/')) return route.continue()
       const number = asked.push(url.pathname + url.search) - 1
       if (fail.api?.includes(number)) return fails(route, 503)
@@ -212,7 +215,9 @@ export async function standIn(tab: Page, { places = EVERYWHERE, pages = {}, near
     return unexpected()
   })
 
-  return { asked, ways }
+  const mend = () => void (broken = undefined)
+
+  return { asked, ways, mend }
 }
 
 // A marker's name starts with its number. No name in the list does.

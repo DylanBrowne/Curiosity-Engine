@@ -448,3 +448,16 @@ test('pages work by keyboard alone', async ({ page }) => {
   await page.keyboard.press('Enter')
   await expect(heading(page)).toHaveText('Place 313')
 })
+
+test('a small map whose script could not be loaded comes with the next page', async ({ page }) => {
+  const near = neighbors(2, 2)
+  const { mend } = await standIn(page, { pages: { Q1: itemPage(1, { nearby: near, nearbyTotal: 2 }), Q2: itemPage(2) }, fail: { script: 'SmallMap' } })
+  await page.goto('/items/Q1')
+  await expect(page.getByRole('main').getByText('The map is missing. The places are in the list.').first()).toBeVisible()
+  mend()
+
+  await page.getByRole('list').getByRole('link', { name: 'Place 2', exact: true }).click()
+
+  await expect(heading(page)).toHaveText('Place 2')
+  await expect(page.locator('.small-map .mark')).toHaveCount(1)
+})

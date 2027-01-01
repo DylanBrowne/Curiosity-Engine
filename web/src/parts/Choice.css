@@ -29,7 +29,9 @@ html[data-contrast='more'] .choices-row input:checked + span { border-color: var
   .choices-row span { border: 1px solid ButtonText; }
   /* The chosen one keeps our hands off its colors, so the ring has to name one of the theme. */
   .choices-row input:focus-visible + span { outline-color: CanvasText; outline-offset: 2px; }
-  .choices-row input:checked + span { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; box-shadow: none; }
+  /* The second selector is as strong as the one for high contrast, which would keep our own border color. */
+  .choices-row input:checked + span,
+  html[data-contrast='more'] .choices-row input:checked + span { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; box-shadow: none; }
 }
 
 @media (max-width: 67.5em) {

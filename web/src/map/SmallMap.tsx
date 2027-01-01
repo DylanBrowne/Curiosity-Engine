@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Neighbor } from '../api/client.ts'
 import { around, type Point } from '../geo.ts'
+import { PHONE } from '../parts/phone.ts'
 import { Plate } from '../parts/Plate.tsx'
 import { words } from '../words.ts'
 import { boundsOf } from './bounds.ts'
@@ -14,8 +15,6 @@ import { cleared } from './padding.ts'
 import { mapVariables } from './style.ts'
 import { ZoomButtons } from './ZoomButtons.tsx'
 import './map.css'
-
-const PHONE = '(max-width: 47.4375em)'
 
 // Room for the signs at the edges, the name over the place, and the zoom buttons and credit. The last
 // two grow with the text of the reader, so they are measured.

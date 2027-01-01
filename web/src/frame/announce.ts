@@ -10,10 +10,17 @@ const KEPT = 3
 let said: readonly Announcement[] = []
 let count = 0
 const listeners = new Set<() => void>()
+// For each sign of loading, the number of the last result that made it needless.
+const needless = new Map<string, number>()
 
-export function announce(text: string): void {
+/**
+ * `over` names the signs of loading that this is the result of: none of them speaks after it, also if
+ * the screen has not taken it away yet.
+ */
+export function announce(text: string, ...over: string[]): void {
   // The number tells two announcements with the same words apart.
   count += 1
+  over.forEach((sign) => needless.set(sign, count))
   said = [...said, { text, number: count }].slice(-KEPT)
   listeners.forEach((listener) => listener())
 }
@@ -24,3 +31,9 @@ export function subscribe(listener: () => void): () => void {
 }
 
 export const announcements = () => said
+
+/** The number of the last announcement, for a sign of loading that starts now. */
+export const soFar = () => count
+
+/** Whether the result of this sign has been said since then. */
+export const overtaken = (sign: string, since: number) => (needless.get(sign) ?? 0) > since

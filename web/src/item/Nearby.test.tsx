@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { NearbyPlaces, Neighbor, Page } from '../api/client.ts'
 import { settings } from '../settings/settings.ts'
-import { go, neighbor, neighbors, openApp, page, settle, standIn } from '../test-standin.ts'
+import { go, lastSaid, neighbor, neighbors, openApp, page, settle, slowAfter, standIn } from '../test-standin.ts'
 import { pages } from './pages.ts'
 
 beforeEach(() => {
@@ -18,7 +18,7 @@ const items = () => within(nearby()!).getAllByRole('listitem')
 const names = () => items().map((one) => within(one).getByRole('link').textContent)
 const credit = () => nearby()!.querySelector('.credit')!
 const other = () => screen.queryByRole('button', { name: 'Other places nearby' })
-const said = () => screen.getByRole('status').lastElementChild?.textContent
+const said = () => lastSaid()?.textContent
 const excluded = (url: URL) => url.searchParams.get('exclude')?.split(',') ?? []
 const answer = (places: Neighbor[], remaining = 4, total = 20): NearbyPlaces => ({ places, remaining, total })
 const START_OVER = 'You have seen them all here, so they start over'
@@ -119,7 +119,13 @@ test('nearby: other places leave out all shown before, replace the list, are no 
 })
 
 test('nearby: at most 400 are left out, the newest', async () => {
-  const { calls } = await show({ nearby: neighbors(2, 399), nearbyTotal: 900 })
+  const { calls } = await show({ nearbyTotal: 900 })
+  // Q2 to Q400 have been shown. The held page is told, and two are on the screen: 399 rows there
+  // would take longer than a test may.
+  act(() => {
+    pages.replaceNearby('Q1', neighbors(5, 394))
+    pages.replaceNearby('Q1', neighbors(399, 2))
+  })
   await press()
   calls[1]!.answer(answer(neighbors(401, 8)))
   await settle()
@@ -225,13 +231,13 @@ test('nearby: an answer that comes after the reader has left changes the held pa
   calls[2]!.answer(page(2, { nearby: neighbors(30, 2), nearbyTotal: 20 }))
   await settle()
   // The element, not its words: an earlier test has left the same words there.
-  const before = screen.getByRole('status').lastElementChild
+  const before = lastSaid()
 
   calls[1]!.answer(answer(neighbors(5, 2)))
   await settle()
 
   expect(names()).toEqual(['Place 30', 'Place 31'])
-  expect(screen.getByRole('status').lastElementChild).toBe(before)
+  expect(lastSaid()).toBe(before)
   await go(router, -1)
   expect(names()).toEqual(['Place 5', 'Place 6'])
 })
@@ -260,13 +266,13 @@ test.each([
   await go(router, '/nothing')
   await go(router, -1)
 
-  const before = screen.getByRole('status').lastElementChild
+  const before = lastSaid()
 
   calls[1]!.answer(reply)
   await settle()
 
   // A new announcement, not one that was there with the same words.
-  expect(screen.getByRole('status').lastElementChild).not.toBe(before)
+  expect(lastSaid()).not.toBe(before)
   expect(said()).toBe(words)
 })
 
@@ -278,6 +284,22 @@ test('nearby: the sign of loading comes after 300 ms', async () => {
   act(() => vi.advanceTimersByTime(300))
 
   expect(nearby()!.textContent).toContain('Loading places')
+  vi.useRealTimers()
+})
+
+test.each([
+  ['places', answer(neighbors(5, 2)), '2 new places'],
+  ['a failure', 503, 'This could not be loaded'],
+])('nearby: after %s are said, the sign of loading does not speak any more', async (_, reply, words) => {
+  const { calls } = await show()
+  vi.useFakeTimers()
+  await act(async () => screen.getByRole('button', { name: 'Other places nearby' }).click())
+  slowAfter(words)
+
+  calls[1]!.answer(reply)
+  await settle()
+
+  expect(said()).toBe(words)
   vi.useRealTimers()
 })
 

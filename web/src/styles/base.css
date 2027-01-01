@@ -73,4 +73,6 @@ html[data-contrast='more'] .text-button { border: 1px solid var(--line); border-
 /* Windows' contrast themes take our colors and shadows away. */
 @media (forced-colors: active) {
   .button, .text-button { border: 1px solid ButtonText; }
+  /* The paper is a picture, which the theme would leave standing behind its own colors. */
+  body::before { content: none; }
 }

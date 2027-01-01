@@ -470,3 +470,45 @@ test('with high contrast no paper lies over the map, so that its names keep thei
   await menu(page, 'Explore').click()
   await expect.poll(paper).toBe('none')
 })
+
+// The map keeps its own light colors with a contrast theme, so a color of the theme, which may be made
+// for a dark ground, could hardly be seen on it.
+for (const colorScheme of ['dark', 'light'] as const) {
+  test(`with forced colors, ${colorScheme}, the ring of a marker keeps the map's own color`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme })
+    await standIn(page)
+    await open(page)
+
+    // The chosen one, which is the first, and one that is not chosen.
+    for (const marker of [markers(page).nth(0), markers(page).nth(1)]) {
+      await tabTo(page, marker)
+      expect(await style(marker, 'outline-style')).toBe('solid')
+      // --map-focus of map/style.ts.
+      expect(await style(marker, 'outline-color')).toBe('rgb(10, 34, 51)')
+    }
+    // The sign itself still takes the colors of the theme.
+    expect(await style(markers(page).nth(1).locator('.plate'), 'forced-color-adjust')).toBe('auto')
+  })
+}
+
+test('with forced colors the paper behind the page is not drawn', async ({ page }) => {
+  await standIn(page)
+  await page.goto('/about')
+  const paper = () => style(page.locator('body'), 'content', '::before')
+  expect(await paper()).toBe('""')
+
+  await page.emulateMedia({ forcedColors: 'active' })
+
+  expect(await paper()).toBe('none')
+})
+
+test('with forced colors and high contrast the chosen choice has a border of the theme', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' })
+  await chosenBefore(page, { contrast: 'on' })
+  await standIn(page)
+  await page.goto('/settings')
+
+  const chosen = radio(page, 'Appearance', 'Same as device').locator('+ span')
+
+  expect(await style(chosen, 'border-top-color')).toBe(await system(page, 'Highlight'))
+})

@@ -22,7 +22,14 @@ const never = () => settings.get().location === 'never'
 // A request around the reader, whose sides must not be used or sent once they chose "Never".
 const refused = (request: Request) => request.around === true && never()
 // What runs: a search for the reader with the request around them, or the request of an area.
-type Running = { entry: string; kind: 'area' | 'around'; stop: AbortController }
+// `lookingSince` is set while a search that was asked for with a click has no location yet.
+type Running = { entry: string; kind: 'area' | 'around'; stop: AbortController; lookingSince?: number }
+
+// A browser can leave a search without any answer. After this, another click begins it anew.
+const ANEW_AFTER_MS = 10_000
+
+// The signs of loading that a request of Explore shows. Its result ends them.
+const signs = [words.places.loading, words.places.looking]
 
 const said = {
   failed: words.trouble.notLoaded,
@@ -55,9 +62,14 @@ export function useAsking({ entry, opensAt, answered, came }: {
     setStatus({ ...now, trouble: null })
   }
 
-  /** Null if the same is on its way: a second click does not ask twice. Anything else gives way. */
+  /**
+   * Null if the same is on its way: a second click does not ask twice. Anything else gives way, and
+   * so does a search that has waited too long.
+   */
   function start(kind: Running['kind']): Running | null {
-    if (running.current?.kind === kind) return null
+    const since = running.current?.lookingSince
+    const stuck = since !== undefined && Date.now() - since > ANEW_AFTER_MS
+    if (running.current?.kind === kind && !stuck) return null
     running.current?.stop.abort()
     return (running.current = { entry, kind, stop: new AbortController() })
   }
@@ -78,7 +90,7 @@ export function useAsking({ entry, opensAt, answered, came }: {
   function wentWrong(mine: Running, trouble: Trouble) {
     done()
     setStatus({ entry: mine.entry, asking: false, looking: false, by: null, trouble })
-    announce(said[trouble.what])
+    announce(said[trouble.what], ...signs)
   }
 
   /**
@@ -92,7 +104,8 @@ export function useAsking({ entry, opensAt, answered, came }: {
     let next
     try {
       next = await nextSet(
-        { ...request, notice: () => (firstYes() ? 'opensHere' : request.notice), unwanted: () => refused(request) },
+        // After "Never" nothing is said about the location.
+        { ...request, notice: () => (never() ? undefined : firstYes() ? 'opensHere' : request.notice), unwanted: () => refused(request) },
         mine.stop.signal,
       )
     } catch {
@@ -108,7 +121,8 @@ export function useAsking({ entry, opensAt, answered, came }: {
     if (next.notice === 'opensHere') settings.set({ location: 'always' })
     // The status stays until the new step is there: a button that left before it would hand the
     // focus to a heading that does not have the place's name yet.
-    announce(words.places.came(next.places.length, next.notice ? words.places[next.notice] : undefined))
+    const sentences = [next.notice, next.also].flatMap((one) => (one ? [words.places[one]] : []))
+    announce(words.places.came(next.places.length, ...sentences), ...signs)
     came(next)
     return 'done'
   }
@@ -137,7 +151,9 @@ export function useAsking({ entry, opensAt, answered, came }: {
     const mine = start('around')
     if (!mine) return
     show(mine, 'around', true)
+    mine.lookingSince = Date.now()
     const found = await locate(10_000, mine.stop.signal)
+    delete mine.lookingSince
     if (running.current !== mine) return
     // "Never", chosen meanwhile in another tab.
     if (never()) return withoutReader(mine)
@@ -162,13 +178,19 @@ export function useAsking({ entry, opensAt, answered, came }: {
       mine.kind = 'around'
       show(mine, null, true)
       const found = await locate(3_000, mine.stop.signal)
-      if (typeof found === 'string') request.notice = found === 'denied' ? 'notAllowed' : 'notLocated'
-      else if (!never()) request = { section: around(found), around: true }
+      // "Never", chosen meanwhile in another tab: downtown, and nothing is said about the location.
+      if (!never()) {
+        if (typeof found === 'string') request.notice = found === 'denied' ? 'notAllowed' : 'notLocated'
+        else request = { section: around(found), around: true }
+      }
     }
     if (running.current !== mine) return
-    setOpeningAt(request.section)
+    // Around the reader there may be nothing: the map waits until the places are known, so that it
+    // does not open there and travel to downtown.
+    if (!request.around) setOpeningAt(request.section)
     show(mine, null, false)
     const got = await load(mine, request)
+    if (request.around) setOpeningAt(got === 'done' ? request.section : downtown)
     if (got === 'dropped') await withoutReader(mine)
     if (got !== 'empty') return
     // Nothing around the reader: downtown, which has places, with a second request.

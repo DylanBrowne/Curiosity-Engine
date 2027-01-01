@@ -87,12 +87,10 @@ export type Others = { count: number; startedOver: boolean } | 'failed'
  * Asks for places nearby that the page has not shown, and after the last ones starts from the beginning.
  * Null if it asks already. It goes on if the reader leaves, and then only the held page changes.
  */
-export async function otherNearby(page: Page): Promise<Others | null> {
-  const { qid } = page
-  // A page that was pushed out while it was on the screen is taken in again.
-  if (!held.has(qid)) pages.keep(page)
-  const entry = held.get(qid)!
-  if (entry.asking) return null
+export async function otherNearby(qid: string): Promise<Others | null> {
+  // The button is on the page that is on the screen, which is always held.
+  const entry = held.get(qid)
+  if (!entry || entry.asking) return null
   change(qid, { asking: true })
 
   try {

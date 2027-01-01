@@ -36,11 +36,11 @@ export function AboutPage() {
       <h1 ref={heading} tabIndex={-1}>
         {say.heading}
       </h1>
-      <section>
+      <section className="lines">
         <h2>{say.what.heading}</h2>
         {say.what.lines.map((line) => <p key={line}>{line}</p>)}
       </section>
-      <section>
+      <section className="lines">
         <h2>{say.data.heading}</h2>
         {say.data.lines.map((line) => <p key={line}>{line}</p>)}
       </section>
@@ -67,7 +67,7 @@ export function AboutPage() {
           ))}
         </ul>
       </section>
-      <section>
+      <section className="lines">
         <h2>{say.contact.heading}</h2>
         <p>{say.contact.line}</p>
         <div><Project /></div>

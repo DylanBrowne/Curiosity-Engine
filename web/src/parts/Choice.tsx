@@ -24,7 +24,16 @@ export function Choice<Value extends string>({ title, note, choices, chosen, onC
       <div className="choices-row" role="radiogroup" aria-labelledby={`${id}title`} aria-describedby={`${id}note`}>
         {choices.map(([value, label]) => (
           <label key={value}>
-            <input type="radio" name={id} checked={value === chosen} onChange={() => onChoose(value)} />
+            <input
+              type="radio"
+              name={id}
+              checked={value === chosen}
+              onChange={() => onChoose(value)}
+              // A click on the one that is marked already changes nothing, but it is a choice too.
+              onClick={() => {
+                if (value === chosen) onChoose(value)
+              }}
+            />
             <span>{label}</span>
           </label>
         ))}

@@ -9,7 +9,7 @@ import { createMap } from '../map/create.ts'
 import { routes } from '../routes.tsx'
 import { mapStandIn } from '../test-standin-map.ts'
 import type { Reach } from '../map/Shore.tsx'
-import { answer, card, cards, page, standIn } from '../test-standin.ts'
+import { answer, card, cards, page, slowAfter, standIn } from '../test-standin.ts'
 import { sets } from './sets.ts'
 
 // jsdom lays out nothing, so the shore is never drawn here. A test says when the screen has another size.
@@ -596,4 +596,72 @@ test('without a map, a step that shows a place promises no list while there is n
 
   const said = [...screen.getByRole('status').children].map((one) => one.textContent)
   expect(said.filter((one) => one.startsWith('The map is missing.')).at(-1)).toBe('The map is missing.')
+})
+
+test('after the missing map is said, its sign of loading does not speak any more', async () => {
+  vi.useFakeTimers()
+  let fail = () => {}
+  vi.mocked(createMap).mockImplementation(() => new Promise((resolve) => (fail = () => resolve(null))))
+  standIn(() => answer(cards(1, 8)))
+  await open()
+  slowAfter('The map is missing. The places are in the list.')
+
+  await act(async () => fail())
+
+  expect(screen.getByRole('status').lastElementChild!.textContent).toBe('The map is missing. The places are in the list.')
+  vi.useRealTimers()
+})
+
+test('the name of a marker holds what its button shows and what stands over it', async () => {
+  mapStandIn()
+  standIn(() => answer(places()))
+
+  await open()
+
+  expect(marks()).toHaveLength(2)
+  for (const one of marks()) {
+    const name = one.getAttribute('aria-label')!
+    // As a checker reads it: the texts inside, with nothing between them.
+    expect(name).toContain(one.textContent)
+    // The name tag that shows over the sign stands beside the button.
+    expect(name).toContain(one.nextElementSibling!.textContent)
+  }
+})
+
+/** A map that is `map` pixels high in a window of `window` pixels. */
+function tall(map: number, window: number) {
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('map-ground') ? map : 0
+  })
+  vi.stubGlobal('innerHeight', window)
+}
+
+test.each([
+  ['a phone held sideways', 640, 390, true],
+  ['a low desktop window', 556, 600, true],
+  ['a high window', 612, 900, false],
+])('%s: the map takes two fingers, or Ctrl, only if it leaves the page hardly any room', async (_, map, window, two) => {
+  tall(map, window)
+  const maps = mapStandIn()
+  standIn(() => answer(places()))
+
+  await open()
+
+  expect(maps.live().options.cooperative).toBe(two)
+  expect(maps.live().handle.pad.mock.calls.length).toBeGreaterThan(0)
+  expect(maps.live().handle.pad.mock.calls.every(([, cooperative]) => cooperative === two)).toBe(true)
+  vi.restoreAllMocks()
+})
+
+test('a window that gets lower asks for two fingers from then on', async () => {
+  tall(612, 900)
+  const maps = mapStandIn()
+  standIn(() => answer(places()))
+  await open()
+
+  vi.stubGlobal('innerHeight', 390)
+  act(() => void window.dispatchEvent(new Event('resize')))
+
+  expect(maps.live().handle.pad).toHaveBeenLastCalledWith(expect.anything(), true)
+  vi.restoreAllMocks()
 })

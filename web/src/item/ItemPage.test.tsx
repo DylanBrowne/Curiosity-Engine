@@ -6,7 +6,7 @@ import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { sets } from '../explore/sets.ts'
 import { routes } from '../routes.tsx'
-import { link as step, musicBrainz, neighbor, page, standIn, trail } from '../test-standin.ts'
+import { lastSaid, link as step, musicBrainz, neighbor, page, standIn, trail } from '../test-standin.ts'
 import { pages } from './pages.ts'
 
 beforeEach(() => {
@@ -108,12 +108,12 @@ test('a failure of a page that was left is not said', async () => {
   await go(router, '/items/Q2')
   calls[1]!.answer(page(2))
   await settle()
-  const before = screen.getByRole('status').lastElementChild
+  const before = lastSaid()
 
   calls[0]!.answer(503)
   await settle()
 
-  expect(screen.getByRole('status').lastElementChild).toBe(before)
+  expect(lastSaid()).toBe(before)
   expect(text()).not.toContain('This could not be loaded')
 })
 
@@ -143,7 +143,7 @@ test.each([
   calls[0]!.answer(reply)
   await settle()
 
-  const added = [...screen.getByRole('status').children].filter((one) => !before.includes(one))
+  const added = [...screen.getByRole('status').children].filter((one) => !before.includes(one) && one.textContent !== 'Loading the map')
   expect(added.map((one) => one.textContent)).toEqual([title])
   // The browser starts at the top by itself, so the focus stays.
   expect(document.activeElement).toBe(document.body)
@@ -156,24 +156,24 @@ test.each([
   const calls = standIn()
   const router = await open('/nothing')
   await go(router, '/items/Q1')
-  const before = screen.getByRole('status').lastElementChild
+  const before = lastSaid()
 
   calls[0]!.answer(reply)
   await settle()
 
   expect(document.activeElement).toBe(heading())
-  expect(screen.getByRole('status').lastElementChild).toBe(before)
+  expect(lastSaid()).toBe(before)
 })
 
 test('a page that is held is not said when it is gone back to', async () => {
   standIn((url) => page(Number(url.pathname.split('Q')[1])))
   const router = await open()
   await go(router, '/items/Q2')
-  const before = screen.getByRole('status').lastElementChild
+  const before = lastSaid()
 
   await go(router, -1)
 
-  expect(screen.getByRole('status').lastElementChild).toBe(before)
+  expect(lastSaid()).toBe(before)
 })
 
 test('the heading that comes late leaves the focus where the reader has put it', async () => {
@@ -186,7 +186,7 @@ test('the heading that comes late leaves the focus where the reader has put it',
   await settle()
 
   expect(document.activeElement).toBe(link('Map'))
-  expect(said().at(-1)).toBe('Place 1')
+  expect(lastSaid()!.textContent).toBe('Place 1')
 })
 
 test('a page that was opened with the app takes no focus', async () => {
@@ -338,13 +338,13 @@ test('apiAway: Try again loads the page again', async () => {
 test('apiAway: a second failure is said again', async () => {
   standIn(() => 500)
   await open()
-  const before = screen.getByRole('status').lastElementChild
+  const before = lastSaid()
   const button = screen.getByRole('button', { name: 'Try again' })
 
   await userEvent.click(button)
   await settle()
 
-  expect(screen.getByRole('status').lastElementChild).not.toBe(before)
+  expect(lastSaid()).not.toBe(before)
   expect(button.getAttribute('aria-busy')).toBe('false')
   expect(document.activeElement).toBe(button)
 })
@@ -353,14 +353,14 @@ test('a page that could not be loaded has a heading, which gets the focus and is
   const calls = standIn()
   const router = await open('/nothing')
   await go(router, '/items/Q1')
-  const before = screen.getByRole('status').lastElementChild
+  const before = lastSaid()
 
   calls[0]!.answer(503)
   await settle()
 
   expect(heading()!.textContent).toBe('This could not be loaded')
   expect(document.activeElement).toBe(heading())
-  expect(screen.getByRole('status').lastElementChild).toBe(before)
+  expect(lastSaid()).toBe(before)
   expect(text()!.split('This could not be loaded')).toHaveLength(2)
   expect(screen.getByRole('button', { name: 'Try again' })).not.toBe(null)
 })
@@ -374,7 +374,7 @@ test('a page that was opened with the app and failed has the heading too, and sa
   await settle()
 
   expect(heading()!.textContent).toBe('This could not be loaded')
-  const added = [...screen.getByRole('status').children].filter((one) => !before.includes(one))
+  const added = [...screen.getByRole('status').children].filter((one) => !before.includes(one) && one.textContent !== 'Loading the map')
   expect(added.map((one) => one.textContent)).toEqual(['This could not be loaded'])
 })
 

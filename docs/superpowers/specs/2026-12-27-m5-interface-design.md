@@ -476,6 +476,10 @@ with its setting (section 7).
 - **Two places can lie on the same point** (11 points in the data). Then one marker hides the other, and the list shows both.
 - **Many harmless places have no map on their page,** because nobody has read about them yet and the app cannot tell them from a private home.
 - **A place that closed last month can still be suggested** (ADR 0009). Sending a report comes after accounts.
+- **A map whose script did not load is tried again on the next screen with a map,** as Chromium allows it. Only Chromium was
+  tried: a browser that remembers a failed script keeps the map away until the page is loaded again.
+- **A browser can leave a search for the location without any answer,** and nothing tells the app. It gives up after 5 minutes;
+  after 10 seconds another click on "See what's around you" begins the search anew.
 
 ## Left to the builder
 

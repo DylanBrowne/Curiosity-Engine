@@ -11,7 +11,9 @@ import {
 const HERE = { lat: 47.652137, lon: -122.350418 }
 // Where no places are.
 const NOWHERE = { lat: 46.123456, lon: -121.234567 }
-const TRACES = ['47.6521', '122.3504', '46.1234', '121.2345']
+// A second spot, that a reader moves to, and one a few steps from the first.
+const THERE = { lat: 47.642137, lon: -122.360418 }
+const TRACES = ['47.6521', '122.3504', '46.1234', '121.2345', '47.6421', '122.3604', '47.6524', '122.3502']
 
 const OFFER = 'Your browser asks first. Our server gets the area around you, never the exact spot.'
 const OPENS_HERE = 'From now on the app opens at your location. You can change this in Settings'
@@ -378,7 +380,7 @@ test('the map goes to the places around, also if the old view shows them all', a
   await open(page)
   const before = (await lastSet(page)).view
 
-  await see(page, { lat: 47.642137, lon: -122.360418 })
+  await see(page, THERE)
 
   await expect.poll(async () => (await lastSet(page)).view.center).not.toEqual(before.center)
 })
