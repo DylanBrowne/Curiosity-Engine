@@ -132,6 +132,7 @@ then nothing hints at them.
   has another shape, not only another color.
 - **A place without a picture** gets a card made of text. No gray box and no stand-in picture.
 - **On a phone** the map is on top and the panel below it. The page scrolls with one finger, and the map moves with two.
+  The same holds wherever the map is as high as the window or higher, as on a phone held sideways, and a wheel then needs Ctrl there.
 
 **Which places:**
 
@@ -307,7 +308,7 @@ A long author line is cut after two lines and unfolds. All texts are inserted as
 | Text size | normal, large, larger | normal |
 | Reduced motion | on, off, like the system | like the system |
 | Distances | miles, kilometers | miles for a browser set to US or British English, otherwise kilometers |
-| Location | open the app at my location, only when I click "My location", never. With "never" the button is hidden | only when I click. The first yes changes it to the first choice, and the app says so |
+| Location | open the app at my location, only when I click "See what's around you", never. With "never" the button is hidden | only when I click. The first yes changes it to the first choice, and the app says so |
 | Directions | ask each time, Google Maps, Apple Maps, Waze | ask each time |
 | Reset | puts all settings back and forgets what the tab remembers, after a question | |
 
@@ -325,7 +326,7 @@ A change shows at once, also on the map. Keyboard, screen reader and colors are 
 **The About page:** what the app is, its version, the sources and their licenses, how to get the OpenStreetMap layer (ADR 0004, rule 7),
 that hooks are written by AI, a contact through the project's GitHub page, and the privacy note: the app stores settings only in the
 browser, has no accounts and counts nobody; pictures come from Wikimedia and the map from OpenFreeMap, so both see the reader's IP address
-and what is loaded: the pictures, and the part of the map, which after "My location" is where the reader is.
+and what is loaded: the pictures, and the part of the map, which after "See what's around you" is where the reader is.
 
 ### 8. When something goes wrong
 
@@ -454,24 +455,53 @@ with its setting (section 7).
 
 ## Definition of done
 
-- [ ] Somebody can open the app, see places on the map and read why to go there.
+Ticked where a test shows it. The tests use a stand-in for the API and the map service; paths are below `web/`.
+
+- [x] Somebody can open the app, see places on the map and read why to go there.
+  `e2e/explore.spec.ts`: "opening shows eight places and asks the API once", "afterATranslation: another place shows its own name and hook".
 - [ ] Every item of the graph has a page that opens, also one with nothing but a name.
-- [ ] Links, trails and places nearby lead on, and every page leads back to the map.
-- [ ] Back and forward show what was there before, without a new request (within the limits of section 4).
-- [ ] No page of a place that is not suggested offers a map or directions.
-- [ ] Opening Explore sends exactly one request to the API, and a second one only if there are no places around the person.
-- [ ] Without a yes to the location the app opens on downtown Seattle, with a yes at the person's location.
-- [ ] Loading, empty, failed and "no map" all have their screen.
-- [ ] Every picture, hook, text, address, book and the map show their credit.
-- [ ] It works at 360 and at 1,440 pixels, by keyboard, and passes the automatic accessibility check on every screen.
-- [ ] The app without the map library is at most 150 KB of script, compressed.
+  Needs the live data: shown by the controller's run on it. With the stand-in, a page with nothing but a name opens
+  (`e2e/access.spec.ts`: "axe finds nothing on a page with nothing but a name").
+- [x] Links, trails and places nearby lead on, and every page leads back to the map.
+  `e2e/item.spec.ts`: "Explore, a page, a link, a topic and back again, each as it was and without a request";
+  `src/item/Connected.test.tsx`: "a link leads to the page of the item"; `src/item/ItemPage.test.tsx`: "the way back is there at once,
+  the sign of loading after 300 ms".
+- [x] Back and forward show what was there before, without a new request (within the limits of section 4).
+  `e2e/explore.spec.ts`: "back and forward bring the sets without a request"; `e2e/item.spec.ts`: "Explore, a page, a link, a topic and
+  back again, each as it was and without a request".
+- [x] No page of a place that is not suggested offers a map or directions.
+  `e2e/item.spec.ts`: "a page that is not suggested sends nobody there".
+- [x] Opening Explore sends exactly one request to the API, and a second one only if there are no places around the person.
+  `e2e/explore.spec.ts`: "opening shows eight places and asks the API once"; `e2e/location.spec.ts`: "nothingAround at opening: a second
+  request for downtown, and why".
+- [x] Without a yes to the location the app opens on downtown Seattle, with a yes at the person's location.
+  `e2e/location.spec.ts`: "neverAsksWithoutAClick: \"always\" without a permission opens downtown", "aYesOpensThereFromThenOn: one click,
+  one yes, and the next tab opens there", "opensAtTheLocation: with the browser’s own location, one request and no way from downtown".
+- [x] Loading, empty, failed and "no map" all have their screen.
+  `e2e/access.spec.ts`: "axe finds nothing on Explore while loading", "... with a failure", "... without places", "... without a map".
+- [x] Every picture, hook, text, address, book and the map show their credit.
+  `src/explore/Explore.test.tsx`: "credits", "credits of a music hook and a credit line"; `src/item/About.test.tsx`: "the text of
+  Wikipedia keeps its paragraphs, is never read as HTML and has its credit"; `src/item/GoingThere.test.tsx`: "goingThere: address,
+  website, wheelchair access, the age of the data and the credit"; `src/item/Books.test.tsx`: "books: Open Library is credited, with a
+  link"; `src/item/Music.test.tsx`: "each entry has its link in the one line of credit, a session by its artist";
+  `src/item/Nearby.test.tsx`: "nearby: one line of credits with every article and every music hook"; the map:
+  `src/explore/Explore.map.test.tsx`: "Search this area comes before the credit for the keyboard", `src/map/SmallMap.test.tsx`: "it moves
+  with Ctrl or two fingers, has zoom buttons and its credit, and fits all places".
+- [x] It works at 360 and at 1,440 pixels, by keyboard, and passes the automatic accessibility check on every screen.
+  `e2e/access.spec.ts`: "axe finds nothing on ..." (at 1,440 and, for the main screens, at 360), "nothing is sideways, cut off or out of
+  reach: ..." (at 360 and at 200% zoom), "by keyboard alone, from the opening of the app to Settings and back". The check does not measure
+  contrast on the paper: see Known limits.
+- [x] The app without the map library is at most 150 KB of script, compressed.
+  `scripts/size.mjs` (`npm run size`), which GitHub runs.
 - [ ] All tests, the type check and the production build pass on GitHub.
+  Shown by GitHub on the pull request.
 
 ## Known limits
 
 - **OpenFreeMap promises nothing.** If it is away, the list remains. If it goes for good, approach B is the way out. Its terms ask whoever
   builds with it to be at least 18; Dylan was told so before choosing it.
-- **No test on a real phone yet,** because the API answers this computer only. Narrow screens are tested in the browser of the computer.
+- **No test on a real phone and with no real screen reader yet,** because the API answers this computer only. Narrow screens are tested in
+  the browser of the computer, and what a screen reader would hear only by the names and roles in the page.
 - **Pages in English only,** until the step after M5. The browser's translation is a stopgap.
 - **Two places can lie on the same point** (11 points in the data). Then one marker hides the other, and the list shows both.
 - **Many harmless places have no map on their page,** because nobody has read about them yet and the app cannot tell them from a private home.
@@ -480,6 +510,13 @@ with its setting (section 7).
   tried: a browser that remembers a failed script keeps the map away until the page is loaded again.
 - **A browser can leave a search for the location without any answer,** and nothing tells the app. It gives up after 5 minutes;
   after 10 seconds another click on "See what's around you" begins the search anew.
+- **Only Chromium is tried.** No test in Firefox or Safari.
+- **No test with a browser's real question for the location.** The tests script the answer, or grant the permission before.
+- **Some colors of the picked look are too faint by calculation** (`web/src/styles/contrast.test.ts`, "known to be too faint"). On the
+  map, names on the water have 3.62:1 against the lightest point of the paper and 4.27:1 against the darkest (4.5:1 asked; 5.11:1
+  without paper). Against 3:1 for a mark: the sign of the list on the page in the dark theme (1.54), the chosen sign on the page and on
+  its row in the light theme (1.23 and 1.02), and what is pressed in, as the chosen menu entry, against the page (1.08 dark, 1.20
+  light). The number in the sign and the color of the words still differ, and high contrast adds borders. Not decided yet.
 
 ## Left to the builder
 

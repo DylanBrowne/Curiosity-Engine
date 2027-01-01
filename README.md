@@ -843,6 +843,9 @@ Open <http://127.0.0.1:5173>. The app sends its requests to `/api` there, and th
   there if there is something for it, and each names its source.
 - "Directions" opens Google Maps, Apple Maps or Waze, and can remember the choice.
 - "Show on the map" shows the place again among up to 7 others within about 10 km.
+- By keyboard one reaches everything. A screen reader hears when new places have come. High contrast, less motion
+  and light or dark follow the device until you choose otherwise, and the text follows the size set in the browser.
+- On a phone, and wherever the map is as high as the window, one finger scrolls the page and two move the map.
 - "Settings" has light or dark, the size of the text, high contrast, less motion, the app for directions (also to change a
   remembered one), miles or kilometers, and a way to start over.
 - "About" says what the app is, what happens to your data, where everything comes from and under which license, how to
@@ -862,8 +865,11 @@ no cookies of its own. A link to another site is only followed when clicked.
 ```bash
 npm test                           # logic and components
 npx playwright install chromium    # once: downloads the browser for the next line
-npm run e2e                        # builds the app and tries Explore and the pages in that browser
+npm run e2e                        # builds the app and tries every screen in that browser
 ```
+
+The browser tests include an automatic accessibility check (axe, WCAG 2.2 A and AA) on every screen. It cannot measure
+contrast on the paper, so `npm test` calculates it from the colors (`web/src/styles/contrast.test.ts`).
 
 `npm run lint`, `npm run build`, `npm run size` and `npm run types:check` are the other checks that GitHub runs.
 

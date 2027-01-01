@@ -34,6 +34,28 @@ function luminance([red, green, blue]: Color): number {
 }
 
 /**
+ * The darkest and the lightest point of each scan of paper, as its red, green and blue all have it (they
+ * are grey). Read from every pixel of the picture; e2e/access.spec.ts reads them again and compares.
+ * `calm` lies behind the page and on the buttons, `map` over the canvas of the map.
+ */
+export const PAPER = { calm: [124, 132], map: [83, 169] } as const
+
+/**
+ * A solid color with one point of a scan laid on it in hard light, as the style sheets do. `grey` is
+ * that point of the scan, `opacity` how strongly the paper shows.
+ */
+export function onPaper(color: string, grey: number, opacity: number): string {
+  const [red, green, blue] = parse(color)
+  const paper = grey / 255
+  const blend = (value: number) => {
+    const under = value / 255
+    const hard = paper <= 0.5 ? under * 2 * paper : 1 - (1 - under) * (2 - 2 * paper)
+    return (value + (hard * 255 - value) * opacity).toFixed(2)
+  }
+  return `rgb(${blend(red)} ${blend(green)} ${blend(blue)})`
+}
+
+/**
  * The contrast of a color against what it stands on. `grounds` are the colors under it, the lowest
  * first, which must be solid. Each later one lies on those before.
  */

@@ -370,6 +370,8 @@ declare global {
       asked: number
       come(spot: Spot): void
       refuse(code: number): void
+      /** The reader changes the permission in the browser's settings. */
+      change(state: PermissionState): void
     }
   }
 }
@@ -392,6 +394,7 @@ export async function scriptedLocation(page: Page, permission: PermissionState =
     let latest: { success: PositionCallback; failure: PositionErrorCallback } | undefined
     window.whereabouts = {
       asked: 0,
+      change: answer,
       come({ lat, lon }) {
         answer('granted')
         latest!.success({ coords: { latitude: lat, longitude: lon } } as GeolocationPosition)

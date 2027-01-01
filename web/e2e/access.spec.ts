@@ -1,0 +1,382 @@
+// Is every screen usable by everyone? axe with the rules of WCAG 2.0 to 2.2, A and AA, a translation
+// tool, the keyboard alone, a narrow and a zoomed window, and the scans of paper that the contrast of
+// styles/contrast.test.ts is calculated with.
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Locator, type Page } from '@playwright/test'
+import { PAPER } from '../src/styles/contrast.ts'
+import {
+  chosen, cutOff, grid, heading, inList, itemPage, link, markers, names, neighbor, neighbors, rest, scriptedLocation, sideways,
+  standIn, test, translate, type StandInOptions,
+} from './standin.ts'
+
+const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+
+const HERE = grid(25, 25)[312]!
+const source = (name: string) => ({ name, url: 'https://example.org/1', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' })
+const long = Array.from({ length: 30 }, (_, i) => `Sentence ${i + 1} says something.`).join(' ')
+
+/** A page that has every part. */
+const everything = () =>
+  itemPage(313, {
+    location: HERE.location,
+    summary: { text: long, source: source('Wikipedia') },
+    music: [{ kind: 'session', on: null, text: 'A record was made here.', title: 'Record', artistName: 'Player', artistQid: 'Q900', source: source('MusicBrainz') }],
+    visit: {
+      name: null,
+      address: { houseNumber: '1', street: 'Home Street', unit: '2', city: 'Seattle', state: 'WA', postcode: '98101' },
+      website: 'https://home.example.org', wheelchair: 'yes', snapshotAt: '2026-12-01T00:00:00Z', source: source('© OpenStreetMap contributors'),
+    },
+    nearby: neighbors(2, 8),
+    nearbyTotal: 20,
+    connected: [link('genre', 'out', 900, 'A topic')],
+    connectedTotal: 3,
+    trails: [{ steps: [link('genre', 'out', 900, 'A topic'), link('part_of', 'out', 901, 'Another')] }],
+    books: [{ title: 'A book', authors: ['An author'], firstPublishYear: 1990, relation: 'about_place', source: source('Open Library') }],
+  })
+
+const nothingButAName = () =>
+  itemPage(5, { kind: 'topic', description: null, hook: null, image: null, location: null, suggested: false })
+
+const withPages: StandInOptions = {
+  pages: { Q313: everything(), Q5: nothingButAName(), Q6: 'notFound' },
+  nearby: { Q313: neighbors(2, 20) },
+}
+
+const text = (page: Page, words: string) => page.getByRole('main').getByText(words, { exact: true })
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+
+async function explore(page: Page): Promise<void> {
+  await page.goto('/')
+  await expect(markers(page)).toHaveCount(8)
+  await rest(page)
+}
+
+async function fullPage(page: Page): Promise<void> {
+  await page.goto('/items/Q313')
+  await expect(page.locator('.small-map .mark')).toHaveCount(9)
+  await rest(page, '.small-map .mark')
+}
+
+async function settings(page: Page): Promise<void> {
+  await page.goto('/settings')
+  await expect(page.getByRole('radio')).toHaveCount(21)
+}
+
+type Screen = {
+  name: string
+  /** Also with high contrast, and with the largest text at 360 px. */
+  main?: true
+  options?: StandInOptions
+  /** Opens the screen and waits until it is as it stays. */
+  open: (page: Page) => Promise<void>
+}
+
+const SCREENS: Screen[] = [
+  { name: 'Explore with places', main: true, open: explore },
+  {
+    name: 'Explore while loading',
+    open: async (page) => {
+      // Never answered.
+      await page.route('**/api/v1/suggestions?*', () => {})
+      await page.goto('/')
+      await expect(text(page, 'Loading places')).toBeVisible()
+    },
+  },
+  {
+    name: 'Explore with a failure',
+    options: { fail: { api: [0] } },
+    open: async (page) => {
+      await page.goto('/')
+      await expect(button(page, 'Try again')).toBeVisible()
+    },
+  },
+  {
+    name: 'Explore without places',
+    options: { places: [] },
+    open: async (page) => {
+      await page.goto('/')
+      await expect(button(page, 'Show the whole region')).toBeVisible()
+    },
+  },
+  {
+    name: 'Explore without a map',
+    options: { fail: { map: true } },
+    open: async (page) => {
+      await page.goto('/')
+      await expect(text(page, 'The map is missing. The places are in the list.')).toBeVisible()
+      await names(page)
+    },
+  },
+  { name: 'a page with everything', main: true, open: fullPage },
+  {
+    name: 'a page with nothing but a name',
+    open: async (page) => {
+      await page.goto('/items/Q5')
+      await expect(heading(page)).toHaveText('Place 5')
+    },
+  },
+  {
+    name: 'a page that was not found',
+    open: async (page) => {
+      await page.goto('/items/Q6')
+      await expect(heading(page)).toHaveText('We have no page for this')
+    },
+  },
+  {
+    name: 'Settings with its question open',
+    main: true,
+    open: async (page) => {
+      await settings(page)
+      await button(page, 'Reset all settings').click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+    },
+  },
+  { name: 'Settings', main: true, open: settings },
+  {
+    name: 'Directions with its question open',
+    open: async (page) => {
+      await fullPage(page)
+      await button(page, 'Directions').click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+    },
+  },
+  {
+    name: 'About',
+    main: true,
+    open: async (page) => {
+      await page.goto('/about')
+      await expect(heading(page)).toHaveText('About')
+    },
+  },
+]
+
+/** What axe finds, as one line for each rule and element. */
+async function findings(page: Page, way: string): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page }).withTags(RULES).analyze()
+  return violations.flatMap((one) => one.nodes.map((node) => `${way}: ${one.id} at ${node.target.join(' ')}`))
+}
+
+const root = (page: Page) => page.locator('html')
+
+async function colors(page: Page, colorScheme: 'light' | 'dark', contrast: 'no-preference' | 'more'): Promise<void> {
+  await page.emulateMedia({ colorScheme, contrast, reducedMotion: 'reduce' })
+  await expect(root(page)).toHaveAttribute('data-theme', colorScheme)
+  await expect(root(page)).toHaveAttribute('data-contrast', contrast === 'more' ? 'more' : 'normal')
+}
+
+/** The largest text of the settings, as another tab would set it: the screen stays as it is. */
+const largest = (page: Page) =>
+  page.evaluate(() => {
+    localStorage.setItem('curiosity.settings.1', '{"text":"larger"}')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'curiosity.settings.1' }))
+  })
+
+for (const { name, main, options, open } of SCREENS) {
+  test(`axe finds nothing on ${name}`, async ({ page }) => {
+    await standIn(page, { ...withPages, ...options })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await open(page)
+    const found: string[] = []
+
+    for (const scheme of ['light', 'dark'] as const) {
+      await colors(page, scheme, 'no-preference')
+      found.push(...(await findings(page, scheme)))
+      if (!main) continue
+      await colors(page, scheme, 'more')
+      found.push(...(await findings(page, `${scheme}, high contrast`)))
+    }
+    if (main) {
+      await page.setViewportSize({ width: 360, height: 740 })
+      await largest(page)
+      await expect(root(page)).toHaveAttribute('data-text', 'larger')
+      for (const scheme of ['light', 'dark'] as const) {
+        await colors(page, scheme, 'no-preference')
+        found.push(...(await findings(page, `${scheme}, 360 px, largest text`)))
+      }
+    }
+
+    expect(found).toEqual([])
+  })
+}
+
+/** What can be pressed and cannot be reached: off the side, or under something else once scrolled to. */
+const unreachable = (page: Page) =>
+  page.evaluate(() => {
+    const within = document.querySelector('dialog[open]') ?? document.body
+    const out = [...within.querySelectorAll<HTMLElement>('a[href], button, input')].flatMap((one) => {
+      // What lies on a map can be moved into sight, and the photo beside a link is for the mouse only.
+      if (one.closest('.map-ground') || one.tabIndex < 0 || !one.getClientRects().length) return []
+      one.scrollIntoView({ block: 'center', behavior: 'instant' })
+      // The first line of it: the middle of a link over two lines may be beside both.
+      const { left, right, top, bottom } = one.getClientRects()[0]!
+      const at = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+      const own = at !== null && (one.contains(at) || (one.closest('label')?.contains(at) ?? false))
+      const inside = left >= -1 && right <= document.documentElement.clientWidth + 1
+      return own && inside ? [] : [one.outerHTML.slice(0, 100)]
+    })
+    window.scrollTo(0, 0)
+    return out
+  })
+
+async function fits(page: Page): Promise<void> {
+  expect(await sideways(page), 'sideways').toBe(0)
+  expect(await cutOff(page), 'cut off').toEqual([])
+  expect(await unreachable(page), 'cannot be reached').toEqual([])
+}
+
+// 200% zoom of a window of 1280 by 800 px is half as many CSS pixels, each of two of the screen.
+for (const [what, use] of [
+  ['at 360 px', { viewport: { width: 360, height: 740 } }],
+  ['at 200% zoom', { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 }],
+] as const) {
+  test.describe(what, () => {
+    test.use(use)
+
+    for (const { name, options, open } of SCREENS) {
+      test(`nothing is sideways, cut off or out of reach: ${name}`, async ({ page }) => {
+        await standIn(page, { ...withPages, ...options })
+        await open(page)
+
+        await fits(page)
+      })
+    }
+  })
+}
+
+/** The texts of the screen itself that a translation tool has replaced. */
+const replaced = (page: Page) => page.getByRole('main').locator('font')
+const menu = (page: Page, name: string | RegExp) => page.getByRole('navigation').getByRole('link', { name })
+
+test('afterATranslation: Settings and About still change what they show', async ({ page }) => {
+  await scriptedLocation(page)
+  await standIn(page)
+  await page.goto('/settings')
+  await expect(page.getByRole('radio')).toHaveCount(21)
+  const sentence = page.locator('.option .then')
+  const waits = /This works once your browser allows it/
+  const denied = /This app may not use your location/
+  await translate(page)
+
+  // A choice brings a sentence, and the browser's answer changes it.
+  await page.getByRole('radio', { name: '~Always' }).check()
+  await expect(sentence).toHaveText(waits)
+  await translate(page)
+  await expect(sentence).toHaveText(/^~/)
+  await page.evaluate(() => window.whereabouts.change('denied'))
+  await expect(sentence).toHaveText(denied)
+  await expect(sentence).not.toContainText('~')
+  // And another choice takes it away.
+  await translate(page)
+  await page.getByRole('radio', { name: /~Never$/ }).check()
+  await expect(sentence).toHaveCount(0)
+  await page.getByRole('button', { name: /~Reset all settings$/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await menu(page, /~About$/).click()
+  await expect(heading(page)).toHaveText('About')
+  await expect(replaced(page)).toHaveCount(0)
+  await translate(page)
+  await expect(heading(page)).toHaveText('~About')
+  await menu(page, /~Settings$/).click()
+  await expect(heading(page)).toHaveText('Settings')
+  await expect(replaced(page)).toHaveCount(0)
+})
+
+/** What has the focus and does not show it. A heading that a new screen gives the focus has no ring. */
+const unseen = (page: Page) =>
+  page.evaluate(() => {
+    const at = document.activeElement
+    if (!at || at === document.body) return 'the focus is on nothing'
+    if (at.matches('h1')) return null
+    const ringed = at.matches('input[type="radio"]') ? at.nextElementSibling! : at
+    const { outlineStyle, outlineWidth } = getComputedStyle(ringed)
+    const { top, bottom } = ringed.getBoundingClientRect()
+    if (outlineStyle === 'none' || parseFloat(outlineWidth) < 2) return `no ring: ${at.outerHTML.slice(0, 100)}`
+    return bottom <= 0 || top >= window.innerHeight ? `out of sight: ${at.outerHTML.slice(0, 100)}` : null
+  })
+
+/** Presses Tab, or Shift and Tab, until the element has the focus. Each stop on the way shows it. */
+async function reach(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Tab'): Promise<void> {
+  for (let press = 0; press < 80; press++) {
+    await page.keyboard.press(key)
+    expect(await unseen(page)).toBeNull()
+    if (await target.evaluate((element) => element === document.activeElement)) return
+  }
+  await expect(target).toBeFocused()
+}
+
+test('by keyboard alone, from the opening of the app to Settings and back', async ({ page }) => {
+  const near = [neighbor(3), neighbor(4)]
+  await standIn(page, {
+    places: grid(2, 4),
+    pages: { Q2: itemPage(2, { nearby: near, nearbyTotal: 2 }), Q3: itemPage(3, { nearby: [neighbor(2)], nearbyTotal: 1 }) },
+  })
+  await explore(page)
+  const focusKept = async (title: Locator, words: string) => {
+    await expect(title).toHaveText(words)
+    expect(await unseen(page)).toBeNull()
+  }
+
+  await reach(page, inList(page, 'Place 2'))
+  await page.keyboard.press('Enter')
+  await focusKept(chosen(page).getByRole('heading', { level: 1 }), 'Place 2')
+
+  await reach(page, page.getByRole('link', { name: 'Open', exact: true }), 'Shift+Tab')
+  await page.keyboard.press('Enter')
+  await expect(heading(page)).toHaveText('Place 2')
+  await expect(heading(page)).toBeFocused()
+
+  await reach(page, page.getByRole('main').getByRole('list').getByRole('link', { name: 'Place 3', exact: true }))
+  await page.keyboard.press('Enter')
+  await expect(heading(page)).toHaveText('Place 3')
+  await expect(heading(page)).toBeFocused()
+
+  await reach(page, button(page, 'Show on the map'))
+  await page.keyboard.press('Enter')
+  await focusKept(chosen(page).getByRole('heading', { level: 1 }), 'Place 3')
+  await expect(heading(page)).toBeFocused()
+
+  await reach(page, menu(page, 'Settings'), 'Shift+Tab')
+  await page.keyboard.press('Enter')
+  await expect(heading(page)).toHaveText('Settings')
+  await expect(heading(page)).toBeFocused()
+
+  await reach(page, page.getByRole('radiogroup', { name: 'Distances' }).getByRole('radio', { checked: true }))
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('radio', { name: 'Kilometers' })).toBeChecked()
+  expect(await unseen(page)).toBeNull()
+
+  await reach(page, menu(page, 'Explore'), 'Shift+Tab')
+  await page.keyboard.press('Enter')
+  await focusKept(chosen(page).getByRole('heading', { level: 1 }), 'Place 3')
+})
+
+/** The darkest and the lightest point of the picture that lies over an element. */
+const scan = (of: Locator, part: string) =>
+  of.evaluate(async (element, pseudo) => {
+    const picture = new Image()
+    picture.src = /url\("([^"]+)"\)/.exec(getComputedStyle(element, pseudo).backgroundImage)![1]!
+    await picture.decode()
+    const canvas = new OffscreenCanvas(picture.width, picture.height)
+    const context = canvas.getContext('2d')!
+    context.drawImage(picture, 0, 0)
+    const { data } = context.getImageData(0, 0, picture.width, picture.height)
+    let darkest = 255
+    let lightest = 0
+    for (let at = 0; at < data.length; at += 4) {
+      for (const value of data.subarray(at, at + 3)) {
+        darkest = Math.min(darkest, value)
+        lightest = Math.max(lightest, value)
+      }
+    }
+    return [darkest, lightest]
+  }, part)
+
+test('the scans of paper are as light and as dark as the calculation of the contrast takes them', async ({ page }) => {
+  await standIn(page)
+  await explore(page)
+
+  expect(await scan(page.locator('body'), '::before')).toEqual(PAPER.calm)
+  expect(await scan(page.locator('.map-paper'), '::after')).toEqual(PAPER.map)
+})

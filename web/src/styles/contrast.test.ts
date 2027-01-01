@@ -2,7 +2,7 @@
 // later change of one fails here.
 import { expect, test } from 'vitest'
 import { mapColors, mapVariables, waterTextStrong } from '../map/style.ts'
-import { ratio, themes, type Theme } from './contrast.ts'
+import { onPaper, PAPER, ratio, themes, type Theme } from './contrast.ts'
 import css from './tokens.css?raw'
 
 const all = themes(css)
@@ -112,4 +112,85 @@ test.each(high)('%s: with high contrast a button on the map has an edge of at le
     const edges = [all[theme]['--piece']!, all[theme]['--line']!].map((edge) => ratio(edge, ground))
     expect(Math.max(...edges)).toBeGreaterThanOrEqual(3)
   }
+})
+
+// The paper. Behind the page it shows as strongly as --rough says, on the buttons fully, and over the
+// canvas of the map by half. Each color is held against the darkest and the lightest point of the scan.
+// With high contrast no paper is drawn, so the tests above hold there.
+
+/** What a ground is made of with the paper on it, at one point of the scan. */
+function papered(theme: Theme, ground: keyof typeof GROUNDS, grey: number): [string, ...string[]] {
+  const color = (name: string) => all[theme][name]!
+  const page = () => onPaper(color('--page'), grey, Number(color('--rough')))
+  if (ground === 'page') return [page()]
+  if (ground === 'pressed') return [page(), color('--pressed')]
+  // The signs lie on the paper and have none of their own.
+  if (ground === 'plate' || ground === 'plateChosen') return [color(GROUNDS[ground][0])]
+  return [onPaper(color(GROUNDS[ground][0]), grey, 1)]
+}
+
+/** The lower contrast of the two ends of the scan. */
+const onBoth = (theme: Theme, color: string, ground: keyof typeof GROUNDS) =>
+  Math.min(...PAPER.calm.map((grey) => ratio(all[theme][color]!, ...papered(theme, ground, grey))))
+
+test.each(usual)('%s: all text has at least 4.5:1 on the darkest and the lightest of the paper', (theme) => {
+  const low = TEXTS.filter(([text, ground]) => onBoth(theme, text, ground) < 4.5)
+  expect(low).toEqual([])
+})
+
+// What is seen by its color alone: the focus ring and the signs of the list. The signs differ by theme,
+// and those that are too faint are in the last test of this file.
+const MARKS: Record<'dark' | 'light', [string, keyof typeof GROUNDS][]> = {
+  dark: [['--glow', 'page'], ['--glow', 'piece'], ['--glow', 'pressed'], ['--plate-chosen', 'page'], ['--plate-chosen', 'pressed']],
+  light: [['--glow', 'page'], ['--glow', 'piece'], ['--glow', 'pressed'], ['--plate', 'page']],
+}
+
+test.each(['dark', 'light'] as const)('%s: the focus ring and the signs have at least 3:1 on the paper', (theme) => {
+  expect(MARKS[theme].filter(([mark, ground]) => onBoth(theme, mark, ground) < 3)).toEqual([])
+})
+
+/** A color of the map against its ground, both under the paper that lies over the canvas. */
+const underPaper = (color: string, ground: string) =>
+  Math.min(...PAPER.map.map((grey) => ratio(onPaper(color, grey, 0.5), onPaper(ground, grey, 0.5))))
+
+test('the map: under its paper the names on land have at least 4.5:1', () => {
+  expect(underPaper(mapColors.text, mapColors.land)).toBeGreaterThanOrEqual(4.5)
+  expect(underPaper(mapColors.cityText, mapColors.land)).toBeGreaterThanOrEqual(4.5)
+})
+
+test('the map: its signs and rings have at least 3:1 on land, water and green', () => {
+  for (const ground of [mapColors.land, mapColors.water, mapColors.green]) {
+    // The ring of the canvas lies under the paper.
+    expect(underPaper(mapVariables['--map-focus']!, ground)).toBeGreaterThanOrEqual(3)
+    // Markers and buttons lie over it. The chosen sign is told by its dark rim.
+    for (const mark of ['--map-focus', '--mark', '--map-ink'] as const) {
+      expect(ratio(mapVariables[mark]!, ground)).toBeGreaterThanOrEqual(3)
+    }
+    // A button on the map has a dark and a light line around it.
+    expect(Math.max(ratio(all.dark['--ring-dark']!, ground), ratio(all.dark['--ring-light']!, ground))).toBeGreaterThanOrEqual(3)
+  }
+})
+
+// Too faint by calculation. These are colors of the picked look, so they stay until that is decided.
+// The numbers are here so that none gets fainter unseen. When one is repaired, it moves to the tests above.
+test('known to be too faint', () => {
+  const pressed = (theme: Theme) =>
+    Math.min(...PAPER.calm.map((grey) => ratio(papered(theme, 'page', grey)[0], ...papered(theme, 'pressed', grey))))
+  const found = {
+    'names on the water, under the paper of the map (4.5)': underPaper(mapColors.waterText, mapColors.water),
+    'dark: the sign of the list on the page (3)': onBoth('dark', '--plate', 'page'),
+    'light: the chosen sign of the list on the page (3)': onBoth('light', '--plate-chosen', 'page'),
+    'light: the chosen sign of the list on its pressed row (3)': onBoth('light', '--plate-chosen', 'pressed'),
+    'dark: what is pressed in, against the page (3)': pressed('dark'),
+    'light: what is pressed in, against the page (3)': pressed('light'),
+  }
+
+  expect(Object.fromEntries(Object.entries(found).map(([what, value]) => [what, Number(value.toFixed(2))]))).toEqual({
+    'names on the water, under the paper of the map (4.5)': 3.62,
+    'dark: the sign of the list on the page (3)': 1.54,
+    'light: the chosen sign of the list on the page (3)': 1.23,
+    'light: the chosen sign of the list on its pressed row (3)': 1.02,
+    'dark: what is pressed in, against the page (3)': 1.08,
+    'light: what is pressed in, against the page (3)': 1.2,
+  })
 })
