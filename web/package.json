@@ -1,7 +1,7 @@
 {
   "name": "curiosity-engine-web",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -23,6 +23,7 @@
     "react-router": "~8.5.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "~4.14.1",
     "@playwright/test": "~1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

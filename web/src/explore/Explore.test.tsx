@@ -5,7 +5,7 @@ import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { routes } from '../routes.tsx'
-import { answer, card, cards, page as itemPage, standIn } from '../test-standin.ts'
+import { answer, card, cards, lastSaid, page as itemPage, slowAfter, standIn } from '../test-standin.ts'
 import { pages } from '../item/pages.ts'
 import { around } from '../geo.ts'
 import { sets } from './sets.ts'
@@ -70,7 +70,7 @@ test('aSetIsAStepInTheHistory', async () => {
   const { router } = await open()
   await click(/Place 3$/)
 
-  await click('New places')
+  await click('Search this area')
   expect(heading()).toBe('Place 9')
   expect(calls[1]!.url.searchParams.get('west')).toBe(calls[0]!.url.searchParams.get('west'))
 
@@ -124,7 +124,7 @@ test('selectingIsNoStep', async () => {
 test('twoFastClicksGiveOneSet', async () => {
   const calls = standIn((_, n) => (n === 0 ? answer(cards(1, 8)) : undefined))
   await open()
-  const button = screen.getByRole('button', { name: 'New places' })
+  const button = screen.getByRole('button', { name: 'Search this area' })
 
   await userEvent.click(button)
   expect(button.getAttribute('aria-busy')).toBe('true')
@@ -145,9 +145,9 @@ test('twoFastClicksGiveOneSet', async () => {
 test('a late answer of a canceled request changes nothing', async () => {
   const calls = standIn((_, n) => (n < 2 ? answer(cards(n * 8 + 1, 8)) : undefined))
   const { router } = await open()
-  await click('New places')
+  await click('Search this area')
 
-  await click('New places')
+  await click('Search this area')
   await act(() => router.navigate(-1))
   expect(calls[2]!.signal.aborted).toBe(true)
   calls[2]!.answer(answer(cards(17, 8)))
@@ -155,11 +155,11 @@ test('a late answer of a canceled request changes nothing', async () => {
 
   expect(heading()).toBe('Place 1')
   expect(sets.shown()).not.toContain('Q17')
-  expect(screen.getByRole('button', { name: 'New places' }).getAttribute('aria-busy')).toBe('false')
+  expect(screen.getByRole('button', { name: 'Search this area' }).getAttribute('aria-busy')).toBe('false')
 
   // The way forward again, to the entry the canceled request was made from.
   await act(() => router.navigate(1))
-  expect(screen.getByRole('button', { name: 'New places' }).getAttribute('aria-busy')).toBe('false')
+  expect(screen.getByRole('button', { name: 'Search this area' }).getAttribute('aria-busy')).toBe('false')
   vi.useFakeTimers()
   act(() => vi.advanceTimersByTime(300))
   expect(page()).not.toContain('Loading places')
@@ -171,15 +171,15 @@ test('a request canceled on the way back leaves no status', async () => {
   const router = createMemoryRouter(routes, { initialEntries: ['/'] })
   render(<RouterProvider router={router} />)
   await settle()
-  await act(async () => screen.getByRole('button', { name: 'New places' }).click())
+  await act(async () => screen.getByRole('button', { name: 'Search this area' }).click())
   await settle()
-  await act(async () => screen.getByRole('button', { name: 'New places' }).click())
+  await act(async () => screen.getByRole('button', { name: 'Search this area' }).click())
 
   await act(() => router.navigate(-1))
   await act(() => router.navigate(1))
   act(() => vi.advanceTimersByTime(300))
 
-  expect(screen.getByRole('button', { name: 'New places' }).getAttribute('aria-busy')).toBe('false')
+  expect(screen.getByRole('button', { name: 'Search this area' }).getAttribute('aria-busy')).toBe('false')
   expect(page()).not.toContain('Loading places')
 })
 
@@ -199,7 +199,7 @@ test('says that they start over', async () => {
   standIn((_, n) => [answer(cards(1, 8), 0, 8), answer([], 0, 8), answer(cards(1, 8), 0, 8)][n])
   await open()
 
-  await click('New places')
+  await click('Search this area')
 
   expect(page()).toContain('You have seen them all here, so they start over')
   expect(page()).not.toContain('These are the last new ones here')
@@ -340,7 +340,7 @@ test('nothingHere', async () => {
   const calls = standIn((_, n) => (n === 0 ? answer([], 0, 0) : answer(cards(1, 8))))
   await open()
   expect(page()).toContain('We have no places in this part of the map')
-  expect(screen.queryByRole('button', { name: 'New places' })).toBe(null)
+  expect(screen.queryByRole('button', { name: 'Search this area' })).toBe(null)
 
   await click('Show the whole region')
 
@@ -367,7 +367,7 @@ test('apiAway keeps the places that are there', async () => {
   const calls = standIn((_, n) => (n === 1 ? 503 : answer(cards(n * 8 + 1, 8))))
   const { router } = await open()
 
-  await click('New places')
+  await click('Search this area')
   expect(heading()).toBe('Place 1')
   expect(page()).toContain('This could not be loaded')
 
@@ -389,9 +389,7 @@ test('loading shows after 300 ms', async () => {
   expect(page()).toContain('Loading places')
 })
 
-// The latest announcement. That the map is loading comes on its own here, as this map never gets ready.
-const said = () =>
-  [...screen.getByRole('status').children].map((one) => one.textContent).filter((one) => one !== 'Loading the map').at(-1) ?? ''
+const said = () => lastSaid()?.textContent ?? ''
 const title = () => screen.getByRole('heading', { level: 1 })
 const named = (name: string) => screen.getByRole('button', { name })
 
@@ -412,13 +410,13 @@ test.each([
     await userEvent.click(button)
     expect(calls).toHaveLength(n + 1)
 
-    const before = screen.getByRole('status').lastElementChild
+    const before = lastSaid()
     calls[n]!.answer(n <= again ? 500 : answer(cards(1, 8)))
     await settle()
     if (n <= again) {
       // Said again, and the button stays where the reader is.
       expect(said()).toBe('This could not be loaded')
-      expect(screen.getByRole('status').lastElementChild).not.toBe(before)
+      expect(lastSaid()).not.toBe(before)
       expect(document.activeElement).toBe(button)
       expect(button.getAttribute('aria-busy')).toBe('false')
     }
@@ -474,6 +472,22 @@ test('loading is said when it shows', async () => {
   expect(said()).toBe('Loading places')
 })
 
+test.each([
+  ['places', answer(cards(1, 8)), '8 new places'],
+  ['a failure', 503, 'This could not be loaded'],
+  ['no places', answer([], 0, 0), 'We have no places in this part of the map'],
+])('after %s are said, no sign of loading speaks any more', async (_, reply, result) => {
+  vi.useFakeTimers()
+  const calls = standIn()
+  await open()
+  slowAfter(result)
+
+  calls[0]!.answer(reply)
+  await settle()
+
+  expect(said()).toBe(result)
+})
+
 /** Where the heading lies when a place is chosen in the list. */
 function headingAt(top: number) {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, top, 300, 50))
@@ -511,12 +525,12 @@ test('a choice in the list scrolls nothing if the heading is visible', async () 
 test('only the clicked button is busy', async () => {
   standIn((_, n) => (n === 0 ? answer(cards(1, 8)) : n === 1 ? 503 : undefined))
   await open()
-  await click('New places')
+  await click('Search this area')
 
   await click('Try again')
 
   expect(named('Try again').getAttribute('aria-busy')).toBe('true')
-  expect(named('New places').getAttribute('aria-busy')).toBe('false')
+  expect(named('Search this area').getAttribute('aria-busy')).toBe('false')
 })
 
 test('show the whole region that fails can be tried again', async () => {
@@ -561,7 +575,7 @@ test('Open leads to the page of the chosen place, and so does the photo for the 
 test('going back to an earlier set says which place is chosen and keeps the focus on the screen', async () => {
   standIn((_, n) => answer(cards(n * 8 + 1, 8)))
   const { router } = await open()
-  await click('New places')
+  await click('Search this area')
   await click(/Place 11$/)
   expect(document.activeElement).toBe(chosen())
 
@@ -577,7 +591,7 @@ test('going back to an earlier set says which place is chosen and keeps the focu
 test('going back leaves a focus that stays where it is', async () => {
   standIn((_, n) => answer(cards(n * 8 + 1, 8)))
   const { router } = await open()
-  await click('New places')
+  await click('Search this area')
   const menu = screen.getByRole('link', { name: 'Explore' })
   act(() => menu.focus())
 
@@ -591,10 +605,10 @@ test('a new set that came by a click is only said to have come', async () => {
   standIn((_, n) => answer(cards(n * 8 + 1, 8)))
   await open()
   // The element too: the first set was said in the same words.
-  const before = screen.getByRole('status').lastElementChild
-  await click('New places')
+  const before = lastSaid()
+  await click('Search this area')
 
-  expect(screen.getByRole('status').lastElementChild).not.toBe(before)
+  expect(lastSaid()).not.toBe(before)
   expect(said()).toBe('8 new places')
 })
 
@@ -660,7 +674,7 @@ test('showOnTheMap: while the answer is on its way, the last set is not shown as
   expect(heading()).toBe('Explore')
   expect(screen.queryByRole('list')).toBe(null)
   expect(page()).not.toContain('Reason 1.')
-  expect(screen.queryByRole('button', { name: 'New places' })).toBe(null)
+  expect(screen.queryByRole('button', { name: 'Search this area' })).toBe(null)
 
   places(calls)[1]!.answer(answer(withWanted()))
   await settle()
@@ -674,7 +688,7 @@ test('showOnTheMap: the focus goes to the heading once it has the name, so the p
   }
   const { calls } = await showOnTheMap((n) => (n === 0 ? answer(cards(1, 8)) : undefined))
   document.addEventListener('focusin', listen)
-  const before = screen.getByRole('status').lastElementChild
+  const before = lastSaid()
 
   places(calls)[1]!.answer(answer(withWanted()))
   await settle()
@@ -683,7 +697,7 @@ test('showOnTheMap: the focus goes to the heading once it has the name, so the p
   expect(document.activeElement).toBe(title())
   expect(heard).toEqual(['Place 42'])
   // The set of before the page was said in the same words, so a new element.
-  expect(screen.getByRole('status').lastElementChild).not.toBe(before)
+  expect(lastSaid()).not.toBe(before)
   expect(said()).toBe('8 new places')
 })
 
@@ -834,12 +848,71 @@ test('showOnTheMap: a "Show the whole region" that fails hands the focus to the 
 test('a new set leaves nothing busy on the step it was asked from', async () => {
   standIn((_, n) => answer(cards(n * 8 + 1, 8)))
   const { router } = await open()
-  await click('New places')
+  await click('Search this area')
   vi.useFakeTimers()
 
   await act(() => router.navigate(-1))
   act(() => vi.advanceTimersByTime(300))
 
-  expect(named('New places').getAttribute('aria-busy')).toBe('false')
+  expect(named('Search this area').getAttribute('aria-busy')).toBe('false')
   expect(page()).not.toContain('Loading places')
+})
+
+/** A screen whose width a test can change, as a reader who turns a phone or zooms does. */
+function turnable() {
+  let narrow = false
+  const listeners = new Set<() => void>()
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() {
+      return query.includes('max-width') && narrow
+    },
+    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+  }))
+  return (next: boolean) =>
+    act(() => {
+      narrow = next
+      listeners.forEach((listener) => listener())
+    })
+}
+
+test('"Try again" keeps the focus when the screen gets the width of a phone, and back', async () => {
+  const turn = turnable()
+  standIn(() => 503)
+  await open()
+  const before = named('Try again')
+  act(() => before.focus())
+
+  turn(true)
+  expect(named('Try again')).not.toBe(before)
+  expect(document.activeElement).toBe(named('Try again'))
+
+  turn(false)
+  expect(document.activeElement).toBe(named('Try again'))
+})
+
+test('a width that changes gives "Try again" no focus that the reader had taken from it', async () => {
+  const turn = turnable()
+  standIn(() => 503)
+  await open()
+  act(() => named('Try again').focus())
+  act(() => named('Try again').blur())
+
+  turn(true)
+
+  expect(document.activeElement).toBe(document.body)
+})
+
+test('a width that changes gives "Try again" no focus that the reader had taken to the menu and then put nowhere', async () => {
+  const turn = turnable()
+  standIn(() => 503)
+  await open()
+  const menu = screen.getByRole('link', { name: 'About' })
+  act(() => named('Try again').focus())
+  act(() => menu.focus())
+  act(() => menu.blur())
+
+  turn(true)
+
+  expect(document.activeElement).toBe(document.body)
 })

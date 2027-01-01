@@ -90,8 +90,12 @@ window.addEventListener('storage', (event) => {
 
 export const settings = {
   get,
+  /** Whether the reader has chosen this one, also if it equals its first value. */
+  chose: (key: keyof Settings) => key in (chosen ?? load()),
   set: (change: Partial<Settings>) => save(usable({ ...(chosen ?? load()), ...change })),
   reset: () => save({}),
+  /** Whether nothing is chosen: at first, and after "Reset all settings", also in another tab. */
+  untouched: () => Object.keys(chosen ?? load()).length === 0,
   subscribe,
 }
 

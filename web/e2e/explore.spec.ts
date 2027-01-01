@@ -88,7 +88,7 @@ test('a place can be chosen on the map and in the list, and the other follows', 
   await expect(onMap(page, second!)).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('"New places" shows eight that were not shown yet', async ({ page }) => {
+test('"Search this area" shows eight that were not shown yet', async ({ page }) => {
   const { asked } = await standIn(page)
   await open(page)
   const before = await names(page)
@@ -189,7 +189,8 @@ test('without the map, the list does everything', async ({ page }) => {
   await expect(markers(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Zoom in' })).toHaveCount(0)
 
-  await newPlaces(page).click()
+  // There is no area to see, so the button keeps its older name.
+  await page.getByRole('button', { name: 'New places' }).click()
   await after(page, before)
   // With no map to look at, the same part is asked for again.
   expect(asked[1]!.startsWith(`${asked[0]}&exclude=`)).toBe(true)
@@ -234,7 +235,7 @@ test('at 360 px nothing scrolls sideways', async ({ page }) => {
 })
 
 for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]] as const) {
-  test(`no marker lies below a button after "New places", ${width}x${height}`, async ({ page }) => {
+  test(`no marker lies below a button after "Search this area", ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await standIn(page)
     await open(page)
@@ -511,6 +512,22 @@ test('twoPlacesAtOneSpot: both come, and both can be chosen in the list', async 
   }
 })
 
+test('on a phone held sideways the wheel over the map scrolls the page, as one finger does', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await standIn(page)
+  await open(page)
+
+  const box = (await page.locator('.map-ground').boundingBox())!
+  // Taller than the window: there is no room beside it to grab the page by.
+  expect(box.height).toBeGreaterThan(390)
+  await page.mouse.move(box.x + box.width / 2, 300)
+  await page.mouse.wheel(0, 300)
+
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  // How MapLibre marks a map that wants two fingers, which is what keeps one finger for the page.
+  await expect(page.locator('.map-ground .maplibregl-cooperative-gestures')).toHaveCount(1)
+})
+
 test('aVeryLongName: it stays inside its boxes', async ({ page }) => {
   const long = 'Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogochdonaudampfschifffahrtsgesellschaft Hall'
   const other = card(2, { location: { lat: 47.62, lon: -122.35 } })
@@ -519,7 +536,7 @@ test('aVeryLongName: it stays inside its boxes', async ({ page }) => {
 
   // The label on the map, which a phone does not show.
   await inList(page, long).click()
-  const tag = onMap(page, long).locator('.tag')
+  const tag = onMap(page, long).locator('xpath=following-sibling::span')
   expect(await tag.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
 
   await page.setViewportSize({ width: 360, height: 740 })
@@ -591,3 +608,31 @@ for (const { width, height, dense } of [
     })
   })
 }
+
+test('a map whose script could not be loaded comes with the next screen that has one', async ({ page }) => {
+  const { mend } = await standIn(page, { fail: { script: 'MapView' } })
+  await page.goto('/')
+  await expect(page.getByRole('main').getByText('The map is missing. The places are in the list.').first()).toBeVisible()
+  mend()
+
+  await page.getByRole('navigation').getByRole('link', { name: 'About', exact: true }).click()
+  await expect(heading(page)).toHaveText('About')
+  await page.getByRole('navigation').getByRole('link', { name: 'Explore', exact: true }).click()
+
+  await expect(markers(page)).toHaveCount(8)
+  // Its style came too: without it the paper would not lie over the map.
+  await expect(page.locator('.map-paper')).toHaveCSS('position', 'absolute')
+})
+
+
+test('"Try again" keeps the focus when a phone is turned or the page zoomed', async ({ page }) => {
+  await standIn(page, { fail: { api: [0] } })
+  await page.goto('/')
+  const retry = page.getByRole('button', { name: 'Try again' })
+  await tabTo(page, retry)
+
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(retry).toBeFocused()
+  }
+})

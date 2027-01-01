@@ -1,11 +1,14 @@
 // The API as the tests see it: no network, and each answer comes when the test says so.
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { createElement, StrictMode } from 'react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { vi } from 'vitest'
 import type { Book, Link, NearbyPlaces, Neighbor, Page, PlaceCard, Places, Source, Trail } from './api/client.ts'
+import { announcements, subscribe } from './frame/announce.ts'
 import { routes } from './routes.tsx'
+import { stillOpen } from './test-open-requests.ts'
+import { words } from './words.ts'
 
 type Reply = Places | Page | NearbyPlaces | number
 
@@ -24,6 +27,8 @@ export function standIn(auto: (url: URL, number: number) => Reply | undefined = 
       const url = new URL(address, 'http://app.test')
       init.signal.addEventListener('abort', () => reject(init.signal.reason))
       calls.push({ url, signal: init.signal, answer })
+      // Nothing to one that is answered already.
+      stillOpen(() => reject(new Error('the test has ended')))
       const reply = auto(url, calls.length - 1)
       if (reply !== undefined) answer(reply)
     })
@@ -115,6 +120,25 @@ export function mixed(within: Element): string[] {
     .map((one) => one.outerHTML)
 }
 
+/**
+ * The latest announcement. That a map is loading comes on its own, whenever 300 ms have passed, as
+ * the map of the tests never gets ready.
+ */
+export const lastSaid = () =>
+  [...screen.getByRole('status').children].filter((one) => one.textContent !== words.map.loading).at(-1)
+
+/**
+ * As on a slow machine: the time of the signs of loading runs out right when `result` is said, before
+ * the screen has taken them away. Call it with fake timers that were there before the signs.
+ */
+export function slowAfter(result: string) {
+  const stop = subscribe(() => {
+    if (announcements().at(-1)?.text !== result) return
+    stop()
+    vi.advanceTimersByTime(300)
+  })
+}
+
 /** Lets answers arrive and the screen take them in. */
 export const settle = () => act(async () => {})
 
@@ -126,7 +150,11 @@ export async function openApp(address = '/items/Q1') {
   return router
 }
 
-export async function go(router: Awaited<ReturnType<typeof openApp>>, to: string | number) {
-  await act(() => (typeof to === 'number' ? router.navigate(to) : router.navigate(to)))
+export async function go(router: Awaited<ReturnType<typeof openApp>>, to: string | number | { pathname: string; state: unknown }) {
+  await act(() => {
+    if (typeof to === 'number') return router.navigate(to)
+    if (typeof to === 'string') return router.navigate(to)
+    return router.navigate(to.pathname, { state: to.state })
+  })
   await settle()
 }

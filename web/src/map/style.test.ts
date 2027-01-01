@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { StyleSpecification } from './create.ts'
-import { mapColors, recolor } from './style.ts'
+import { mapColors, recolor, waterTextStrong } from './style.ts'
 
 const source = 'openmaptiles'
 // A small copy of the layers of the style Bright, one for each kind that is treated on its own.
@@ -75,4 +75,12 @@ test('only the source of the map stays', () => {
 
 test('no icons are loaded, since the look has none', () => {
   expect(made.sprite).toBeUndefined()
+})
+
+test('with high contrast only the names on the water are darker', () => {
+  const strong = recolor(bright, '/national-park.woff2', true)
+  const rest = (style: StyleSpecification) => style.layers.filter((one) => one.id !== 'water-name')
+
+  expect(strong.layers.find((one) => one.id === 'water-name')?.paint).toEqual({ 'text-color': waterTextStrong, 'text-halo-color': mapColors.water, 'text-halo-width': 1.4 })
+  expect(rest(strong)).toEqual(rest(made))
 })

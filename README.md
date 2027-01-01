@@ -34,9 +34,9 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
 - A read-only web API answers four requests: the page of a place or topic, other places near a place, places worth
   suggesting in a part of the map, and a random one, within a distance if asked. It runs on this computer only, there is
   no hosting yet.
-- A web app in `web/`: a map with up to 8 places and the reason to go to the chosen one, and a page for every place and
-  topic. Your location, settings and About are not built yet. It runs on this computer only, see
-  [The web app](#the-web-app).
+- A web app in `web/`: a map with up to 8 places and the reason to go to the chosen one, a page for every place and
+  topic, your location if you want it, settings, and an About page with the sources and what happens to your data. It runs
+  on this computer only, see [The web app](#the-web-app).
 - It is tested against real PostGIS with Testcontainers and a local fake server for Wikidata,
   Wikipedia, Commons, MusicBrainz, Open Library and the OpenStreetMap download.
 
@@ -798,8 +798,11 @@ and headers gets a plain 400 page from the web server.
 **Your position is private.** The API neither stores nor logs it. The same is true for the sides of a part of the map, because
 whoever asks may be in the middle of it. That holds for the log levels as they are set. **Set
 no logger to `debug` or `trace` where others use the API,** also not with `debug: true`: whole addresses or the values
-of a query then go to the log, position or sides included. The web app will never send the position itself. But it will send
+of a query then go to the log, position or sides included. The web app never sends the position itself. But it sends
 the sides of the part of the map around it, so that part does leave the browser.
+
+**For the decision about hosting:** whatever serves the app in public may write the address of a request, with its four
+sides, to its log, and must be told not to. Vite's server here does so while the API is down.
 
 **When to restart it.** Not after an ordinary `build-graph`: that replaces rows in one transaction, and the next request
 reads the new graph. A migration that changes a column the API reads does not require one either, but a restart avoids
@@ -832,12 +835,22 @@ Open <http://127.0.0.1:5173>. The app sends its requests to `/api` there, and th
 
 **What you can do:**
 
-- On the map: choose one of the places, ask for "New places", and go back to earlier ones.
+- On the map: choose one of the places, move the map anywhere and ask for "Search this area", and go back to earlier ones.
+- "See what's around you" shows places near you and how far each is, after your browser has asked you. From your first
+  yes on the app opens there, if your browser allows it; "Settings" can change that. The exact position stays in your
+  browser.
 - "Open" leads to the page of the chosen place: why to go, music that happened there, the introduction from Wikipedia, a
   small map with address, website and wheelchair access, places nearby, connections to follow, and books. A part is only
   there if there is something for it, and each names its source.
 - "Directions" opens Google Maps, Apple Maps or Waze, and can remember the choice.
 - "Show on the map" shows the place again among up to 7 others within about 10 km.
+- By keyboard one reaches everything. A screen reader hears when new places have come. High contrast, less motion
+  and light or dark follow the device until you choose otherwise, and the text follows the size set in the browser.
+- On a phone, and wherever the map is as high as the window, one finger scrolls the page and two move the map.
+- "Settings" has light or dark, the size of the text, high contrast, less motion, the app for directions (also to change a
+  remembered one), miles or kilometers, and a way to start over.
+- "About" says what the app is, what happens to your data, where everything comes from and under which license, how to
+  get the OpenStreetMap data, and which version this is.
 
 A place that is not suggested has a page too, because links lead there, but no map, no directions, no address and no
 website: it may be private or closed. Each page has its own address, such as `http://127.0.0.1:5173/items/Q5317` (the
@@ -845,15 +858,19 @@ Q number is the item's ID on Wikidata).
 
 **What the app contacts:** the API; `tiles.openfreemap.org` for the map; `upload.wikimedia.org` and `thumb.wikimedia.org`
 for pictures. The map service and Wikimedia see the reader's IP address and what is loaded, so roughly which part of the
-map is on the screen. The app has no accounts and counts nobody. A link to another site is only followed when clicked.
+map is on the screen. Wikimedia can set cookies of its own with a picture. The app has no accounts, counts nobody and sets
+no cookies of its own. A link to another site is only followed when clicked.
 
 **Its tests** need neither the API nor the network:
 
 ```bash
 npm test                           # logic and components
 npx playwright install chromium    # once: downloads the browser for the next line
-npm run e2e                        # builds the app and tries Explore and the pages in that browser
+npm run e2e                        # builds the app and tries every screen in that browser
 ```
+
+The browser tests include an automatic accessibility check (axe, WCAG 2.2 A and AA) on every screen. It cannot measure
+contrast on the paper, so `npm test` calculates it from the colors (`web/src/styles/contrast.test.ts`).
 
 `npm run lint`, `npm run build`, `npm run size` and `npm run types:check` are the other checks that GitHub runs.
 

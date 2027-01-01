@@ -76,3 +76,9 @@
   .near { grid-template-columns: minmax(0, 1fr); gap: 1.625rem; }
   .more { justify-content: flex-start; }
 }
+
+html[data-contrast='more'] .back { border: 1px solid var(--line); border-radius: 3px; margin-left: -.625rem; padding-inline: calc(.625rem - 1px); }
+
+@media (forced-colors: active) {
+  .back { border: 1px solid LinkText; border-radius: 3px; margin-left: -.625rem; padding-inline: calc(.625rem - 1px); }
+}

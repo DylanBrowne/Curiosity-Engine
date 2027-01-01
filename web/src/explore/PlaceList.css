@@ -13,3 +13,17 @@
   .legend { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .legend button { min-height: 2.875rem; }
 }
+
+html[data-contrast='more'] .legend button { border: 1px solid var(--line); padding: calc(.3125rem - 1px) calc(.75rem - 1px) calc(.375rem - 1px) calc(.625rem - 1px); }
+html[data-contrast='more'] .legend [aria-pressed='true'] { border: 2px solid var(--chosen); padding: calc(.3125rem - 2px) calc(.75rem - 2px) calc(.375rem - 2px) calc(.625rem - 2px); }
+
+@media (forced-colors: active) {
+  .legend button { border: 1px solid ButtonText; }
+  /* The second selector is as strong as the one for high contrast, which would keep our own border color. */
+  .legend [aria-pressed='true'],
+  html[data-contrast='more'] .legend [aria-pressed='true'] { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; box-shadow: none; }
+  .legend [aria-pressed='true'] .plate::before { border-color: HighlightText; background: Highlight; }
+  .legend [aria-pressed='true'] .plate { color: HighlightText; }
+  /* Without this the ring keeps the app's color, which knows nothing of the contrast theme. */
+  .legend [aria-pressed='true']:focus-visible { outline-color: CanvasText; }
+}

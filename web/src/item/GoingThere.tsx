@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { useState } from 'react'
 import type { Address, Neighbor, Page, Visit } from '../api/client.ts'
 import { announce } from '../frame/announce.ts'
 import { Wait } from '../frame/Wait.tsx'
@@ -30,7 +30,7 @@ function Where({ label, location, near }: { label: string; location: Point; near
   // Stable, as the stand-in for a map that did not load asks for.
   const [noMap] = useState(() => () => {
     setMissing(true)
-    announce(line)
+    announce(line, words.map.loading)
   })
   const [onReady] = useState(() => () => setReady(true))
   if (missing) return <p className="small">{line}</p>
@@ -39,9 +39,7 @@ function Where({ label, location, near }: { label: string; location: Point; near
     // Its room is there before the map, so that going back finds the page at its height.
     <div className="small-map well">
       <MapBoundary onBroken={noMap}>
-        <Suspense fallback={null}>
-          <SmallMap place={{ label, location }} near={near} onMissing={noMap} onReady={onReady} />
-        </Suspense>
+        <SmallMap place={{ label, location }} near={near} onMissing={noMap} onReady={onReady} />
       </MapBoundary>
       {!ready && (
         <div className="map-wait">

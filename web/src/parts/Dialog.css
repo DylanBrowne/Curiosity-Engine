@@ -1,0 +1,17 @@
+/* A question over the page. */
+.question { width: min(27.5rem, 100% - 2rem); padding: 1.75rem; border: 0; border-radius: 3px; color: var(--ink); background: var(--page); box-shadow: var(--lie-far); overflow-wrap: anywhere; }
+.question::backdrop { background: var(--behind); }
+.question h2 { font-size: 1.75rem; }
+.question h2 + p { margin-top: 1rem; }
+.question .choices { display: grid; gap: .75rem; margin: 1.5rem 0; }
+.question .choices:last-child { margin-bottom: 0; }
+.question .choices .button { justify-content: flex-start; min-height: 3.25rem; text-decoration: none; }
+.question .close { display: block; min-height: 2.75rem; margin-top: .75rem; font-size: 1.0625rem; font-weight: 550; color: var(--quiet); }
+
+html[data-contrast='more'] .question { border: 1px solid var(--line); }
+html[data-contrast='more'] .question .close { border: 1px solid var(--line); border-radius: 3px; padding-inline: .75rem; }
+
+@media (forced-colors: active) {
+  .question { border: 1px solid CanvasText; }
+  .question .close { border: 1px solid ButtonText; border-radius: 3px; padding-inline: .75rem; }
+}

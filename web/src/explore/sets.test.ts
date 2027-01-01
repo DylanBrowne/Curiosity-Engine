@@ -149,3 +149,13 @@ test('what was stored without it is still read', async () => {
 
   expect((await load()).lastShown()?.id).toBe('set2')
 })
+
+test.each(['last', 'startedOver', 'opensHere', 'notLocated', 'notAllowed', 'nothingAround'] as const)(
+  'a set keeps the sentence "%s" over a reload',
+  async (notice) => {
+    const before = await load()
+    before.add({ ...set(1), notice, around: true })
+
+    expect((await load()).lastShown()).toMatchObject({ notice, around: true })
+  },
+)

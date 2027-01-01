@@ -2,7 +2,7 @@ import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { pages } from '../item/pages.ts'
-import { go, neighbor, neighbors, openApp, page, settle, standIn } from '../test-standin.ts'
+import { go, neighbor, neighbors, openApp, page, settle, slowAfter, standIn } from '../test-standin.ts'
 import { mapStandIn } from '../test-standin-map.ts'
 import { createMap } from './create.ts'
 
@@ -184,4 +184,19 @@ test('a place without places nearby is shown with what is around it, not as clos
   expect(north - south).toBeGreaterThan(0.01)
   expect(east - west).toBeGreaterThan(0.01)
   expect((north + south) / 2).toBeCloseTo(47.6, 2)
+})
+
+test('after the missing map is said, its sign of loading does not speak any more', async () => {
+  vi.useFakeTimers()
+  let fail = () => {}
+  vi.mocked(createMap).mockImplementation(() => new Promise((resolve) => (fail = () => resolve(null))))
+  standIn(() => page(1, { nearby: near, nearbyTotal: 2 }))
+  await openApp()
+  await settle()
+  slowAfter('The map is missing. The places are in the list.')
+
+  await act(async () => fail())
+
+  expect(screen.getByRole('status').lastElementChild!.textContent).toBe('The map is missing. The places are in the list.')
+  vi.useRealTimers()
 })

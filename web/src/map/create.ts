@@ -43,6 +43,7 @@ export type MapHandle = {
 }
 
 const still = () => document.documentElement.dataset.motion === 'less'
+const strong = () => document.documentElement.dataset.contrast === 'more'
 const bounds = (s: Section): [[number, number], [number, number]] => [[s.west, s.south], [s.east, s.north]]
 
 /** The style, once the worker is there too: without it the map would stay empty and nobody would be told. */
@@ -96,7 +97,7 @@ export async function createMap(
     const { view, section } = options
     map = new MapLibre({
       container: box,
-      style: recolor(read, font),
+      style: recolor(read, font, strong()),
       ...(view
         ? { center: [view.center.lon, view.center.lat], zoom: view.zoom }
         : { bounds: bounds(section), fitBoundsOptions: { padding: covered() } }),

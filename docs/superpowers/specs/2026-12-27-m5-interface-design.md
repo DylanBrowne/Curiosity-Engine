@@ -38,8 +38,9 @@ hook stands next to it, because points alone give no reason to go.
 | Content categories and Discovery Style. Categories need a pipeline job that sorts the kinds of places | M6 |
 | A language menu and translated hooks | Its own step right after M5 |
 | Sending places, reports or photos | After accounts, see "What visitors send and keep" |
-| Terms of service, the full privacy policy, hosting, rate limits | Before the app goes public |
+| Terms of service, the full privacy policy, hosting, rate limits, the license notices of what the app ships (MapLibre, React, React Router and the text of the OFL for the fonts) | Before the app goes public |
 | 2FA, notifications, data collection preferences | Only if a need appears |
+| The other suggested places as quiet dots on the map, off at first | Its own step after the merge of M5 (Dylan, 2027-01-01). The 8 signs stay the main thing: no names, no counting, and a dot does not change once it was opened |
 | Search, a filter, a list of all places | Not planned |
 
 ## Anti-goals
@@ -119,7 +120,7 @@ then nothing hints at them.
 │ hook credit               │     •          •               │
 │ [Open]                    │                    ◇           │
 │ ───────────────────────── │                                │
-│ Also on the map           │  [New places]  [My location]   │
+│ Also on the map           │ [Search this area] [Around you]│
 │ • Freeway Park            │                                │
 │ ◇ Soul Pole               │                    map credit  │
 └───────────────────────────┴────────────────────────────────┘
@@ -132,13 +133,15 @@ then nothing hints at them.
   has another shape, not only another color.
 - **A place without a picture** gets a card made of text. No gray box and no stand-in picture.
 - **On a phone** the map is on top and the panel below it. The page scrolls with one finger, and the map moves with two.
+  The same holds wherever the map is as high as the window or higher, as on a phone held sideways, and a wheel then needs Ctrl there.
 
 **Which places:**
 
 - **The app opens at the person's location if they have given it, otherwise on downtown Seattle** (Dylan, 2026-12-27), each with about 10 km
   around it. Half of all suggested places are in the section around downtown.
-- **"New places"** fetches 8 from the visible part of the map. Moving the map never changes the places by itself, so nobody loses the
-  hook they are reading (my call).
+- **"Search this area"** fetches 8 from the visible part of the map (it was called "New places" until Dylan, 2026-12-29,
+  renamed it: the name says that one can move the map anywhere and search there; without a map it is still "New places").
+  Moving the map never changes the places by itself, so nobody loses the hook they are reading (my call).
 - They are spread over the visible part, see section 5.
 - They do not repeat until all in that part have been shown. The last set may have fewer than 8, and then the panel says "These are the
   last new ones here". The next click starts over and says so. The app remembers the last 400 places it has shown, which is 50 sets.
@@ -150,12 +153,14 @@ then nothing hints at them.
 
 **Your location:**
 
-- **The first time** the app opens on downtown Seattle and offers "See what's around you" at the top of the panel. A click on it, or on "My
-  location", makes the browser ask for permission. The app never asks without a click (my call): people refuse a question that comes before
+- **The first time** the app opens on downtown Seattle and offers "See what's around you", a button on the map next to "Search this
+  area". A click on it makes the browser ask for permission. The app never asks without a click (my call): people refuse a question that comes before
   they know what it is for, and a browser remembers the no.
-- **After a yes the app opens there from then on.** It says so once, and the setting turns it off. If the location does not come within 3
-  seconds, or there are no places around it, the app opens on downtown Seattle and says why. Going back or loading the page again keeps the
-  places that were there.
+- **After a yes the app opens there from then on, if the browser allows it.** It says so once, and the setting turns it off. A yes can hold
+  for one visit only ("Allow this time" in Chrome; by their documents Firefox and Safari too, unless a box is ticked). The app does not make
+  the browser ask when it opens: it opens on downtown Seattle and says that the browser wants to ask again, and a click on "See what's around
+  you" asks. If the location is refused, does not come within 3 seconds, or there are no places around it, the app opens on downtown Seattle
+  and says why. Going back or loading the page again keeps the places that were there.
 - With the location the app asks for 8 places within about 10 km around the person. After a click the map moves there and shows them as a
   new set. If there are none, the map stays, and the app says that it has nothing there yet and offers "Show the whole region".
 - Only the yes is stored for longer, in the browser. The position is not. The part of the map around it is kept until the tab closes, for
@@ -306,7 +311,7 @@ A long author line is cut after two lines and unfolds. All texts are inserted as
 | Text size | normal, large, larger | normal |
 | Reduced motion | on, off, like the system | like the system |
 | Distances | miles, kilometers | miles for a browser set to US or British English, otherwise kilometers |
-| Location | open the app at my location, only when I click "My location", never. With "never" the button is hidden | only when I click. The first yes changes it to the first choice, and the app says so |
+| Location | open the app at my location, only when I click "See what's around you", never. With "never" the button is hidden | only when I click. The first yes changes it to the first choice, and the app says so |
 | Directions | ask each time, Google Maps, Apple Maps, Waze | ask each time |
 | Reset | puts all settings back and forgets what the tab remembers, after a question | |
 
@@ -324,7 +329,7 @@ A change shows at once, also on the map. Keyboard, screen reader and colors are 
 **The About page:** what the app is, its version, the sources and their licenses, how to get the OpenStreetMap layer (ADR 0004, rule 7),
 that hooks are written by AI, a contact through the project's GitHub page, and the privacy note: the app stores settings only in the
 browser, has no accounts and counts nobody; pictures come from Wikimedia and the map from OpenFreeMap, so both see the reader's IP address
-and what is loaded: the pictures, and the part of the map, which after "My location" is where the reader is.
+and what is loaded: the pictures, and the part of the map, which after "See what's around you" is where the reader is.
 
 ### 8. When something goes wrong
 
@@ -333,7 +338,7 @@ and what is loaded: the pictures, and the part of the map, which after "My locat
 | Loading | The frame of the page at once, and a sign of loading after 300 ms |
 | The API does not answer, or 503 | What failed in a sentence, and "Try again". The places that are there stay |
 | Unknown item (404) | "We have no page for this", with a link to Explore |
-| No WebGL2, or the map does not load | The panel and the list take the whole width, with one line that the map is missing. "New places" then uses the last part of the map, or the opening one |
+| No WebGL2, or the map does not load | The panel and the list take the whole width, with one line that the map is missing. The button for new places, here called "New places" and not "Search this area" (Dylan, 2026-12-29: there is no area to see), then uses the last part of the map, or the opening one |
 | A picture does not load | The card without a picture |
 | Location denied or not found | A sentence, and everything else works |
 
@@ -415,9 +420,14 @@ appears before it works, but the pages leave room for them.
 | Save a place (a star) and a list of saved places | Next to "Open" and "Directions"; the list in the menu | An account (M6). Keeping it only in the browser was offered, and Dylan chose to wait (2026-12-28) |
 | Share a place | Next to the star | The app at a public address |
 | Report a place: closed, no way in, wrong position, out of place | At the end of a place's page | Storage, protection from spam, somebody who reads the reports |
-| Suggest a new place, with a description and photos | On Explore and on the About page | The same, and a rule for places that Wikidata does not have |
+| Suggest a new place, with a description and photos | On Explore and on the About page | The same, a rule for places that Wikidata does not have, and a check whether the place is there already (see below) |
 | Add a photo | Where a place has none | A free license and the photographer's credit (Dylan, 2026-12-26). Wikimedia Commons first, an own upload later |
 | "Could you get in?" or ratings | A place's page | Open. Dylan asked whether ratings should exist |
+
+**Is the place there already?** (Dylan asked on 2027-01-01.) The dots help whoever looks at the map, but they show suggested places only: 1,736 of
+the 8,253 places in the data on that day. The other 6,517 have a page and are not suggested. So the form itself has to look, by name and by
+distance, among all places, and say what it found before anything is sent. For a place that is not suggested it says so without showing where
+it is, because it may be somebody's home.
 
 Everything that is sent has to be written somewhere, and the API only reads (ADR 0008). So the first step is a decision of its own about
 writing.
@@ -453,28 +463,81 @@ with its setting (section 7).
 
 ## Definition of done
 
-- [ ] Somebody can open the app, see places on the map and read why to go there.
-- [ ] Every item of the graph has a page that opens, also one with nothing but a name.
-- [ ] Links, trails and places nearby lead on, and every page leads back to the map.
-- [ ] Back and forward show what was there before, without a new request (within the limits of section 4).
-- [ ] No page of a place that is not suggested offers a map or directions.
-- [ ] Opening Explore sends exactly one request to the API, and a second one only if there are no places around the person.
-- [ ] Without a yes to the location the app opens on downtown Seattle, with a yes at the person's location.
-- [ ] Loading, empty, failed and "no map" all have their screen.
-- [ ] Every picture, hook, text, address, book and the map show their credit.
-- [ ] It works at 360 and at 1,440 pixels, by keyboard, and passes the automatic accessibility check on every screen.
-- [ ] The app without the map library is at most 150 KB of script, compressed.
+Ticked where a test shows it. The tests use a stand-in for the API and the map service; paths are below `web/`.
+
+- [x] Somebody can open the app, see places on the map and read why to go there.
+  `e2e/explore.spec.ts`: "opening shows eight places and asks the API once", "afterATranslation: another place shows its own name and hook".
+- [x] Every item of the graph has a page that opens, also one with nothing but a name.
+  Shown by a run by hand over the live data on 2027-01-01, not by a test that repeats itself: all 8,789 items were asked from the API
+  (each answer 200) and drawn with the app's own code in jsdom, without the map (6,517 places that are not suggested, 1,736 suggested
+  places, 536 topics), with no error, no missing word, no broken sentence and no source without a link. With the stand-in, a page with
+  nothing but a name opens (`e2e/access.spec.ts`: "axe finds nothing on a page with nothing but a name").
+- [x] Links, trails and places nearby lead on, and every page leads back to the map.
+  `e2e/item.spec.ts`: "Explore, a page, a link, a topic and back again, each as it was and without a request";
+  `src/item/Connected.test.tsx`: "a link leads to the page of the item", "trailsContinueALink: the second step stands below its link,
+  with \"Also\" if it is the first turned around"; `src/item/Nearby.test.tsx`: "nearby: a link is a new step, and going back shows the
+  same places without a request"; `src/item/ItemPage.test.tsx`: "the way back is there at once, the sign of loading after 300 ms".
+- [x] Back and forward show what was there before, without a new request (within the limits of section 4).
+  `e2e/explore.spec.ts`: "back and forward bring the sets without a request"; `e2e/item.spec.ts`: "Explore, a page, a link, a topic and
+  back again, each as it was and without a request".
+- [x] No page of a place that is not suggested offers a map or directions.
+  `e2e/item.spec.ts`: "a page that is not suggested sends nobody there".
+- [x] Opening Explore sends exactly one request to the API, and a second one only if there are no places around the person.
+  `e2e/explore.spec.ts`: "opening shows eight places and asks the API once"; `e2e/location.spec.ts`: "nothingAround at opening: a second
+  request for downtown, and why".
+- [x] Without a yes to the location the app opens on downtown Seattle, with a yes at the person's location.
+  `e2e/location.spec.ts`: "neverAsksWithoutAClick: \"always\" without a permission opens downtown", "aYesOpensThereFromThenOn: one click,
+  one yes, and the next tab opens there", "opensAtTheLocation: with the browser’s own location, one request and no way from downtown",
+  "a yes for one visit only: the next visit opens downtown without asking, and says why".
+- [x] Loading, empty, failed and "no map" all have their screen.
+  `e2e/access.spec.ts`: "axe finds nothing on Explore while loading", "... with a failure", "... without places", "... without a map".
+- [x] Every picture, hook, text, address, book and the map show their credit.
+  `src/explore/Explore.test.tsx`: "credits", "credits of a music hook and a credit line"; the picture and the hook on a page:
+  `src/item/ItemPage.test.tsx`: "threeKindsOfPlace: with a hook"; `src/item/About.test.tsx`: "the text of
+  Wikipedia keeps its paragraphs, is never read as HTML and has its credit"; `src/item/GoingThere.test.tsx`: "goingThere: address,
+  website, wheelchair access, the age of the data and the credit"; `src/item/Books.test.tsx`: "books: Open Library is credited, with a
+  link"; `src/item/Music.test.tsx`: "each entry has its link in the one line of credit, a session by its artist";
+  `src/item/Nearby.test.tsx`: "nearby: one line of credits with every article and every music hook"; the map:
+  `src/explore/Explore.map.test.tsx`: "Search this area comes before the credit for the keyboard", `src/map/SmallMap.test.tsx`: "it moves
+  with Ctrl or two fingers, has zoom buttons and its credit, and fits all places".
+- [x] It works at 360 and at 1,440 pixels, by keyboard, and passes the automatic accessibility check on every screen.
+  `e2e/access.spec.ts`: "axe finds nothing on ..." (each at 1,440, also with high contrast, and at 360 with the largest text), "nothing is
+  sideways, cut off or out of reach: ..." (at 360 and at 200% zoom), "by keyboard alone, from the opening of the app to Settings and back".
+  The check does not measure contrast on the paper: see Known limits.
+- [x] The app without the map library is at most 150 KB of script, compressed.
+  `scripts/size.mjs` (`npm run size`), which GitHub runs.
 - [ ] All tests, the type check and the production build pass on GitHub.
+  Shown by GitHub on the pull request.
 
 ## Known limits
 
 - **OpenFreeMap promises nothing.** If it is away, the list remains. If it goes for good, approach B is the way out. Its terms ask whoever
   builds with it to be at least 18; Dylan was told so before choosing it.
-- **No test on a real phone yet,** because the API answers this computer only. Narrow screens are tested in the browser of the computer.
+- **No test on a real phone and with no real screen reader yet,** because the API answers this computer only. Narrow screens are tested in
+  the browser of the computer, and what a screen reader would hear only by the names and roles in the page.
 - **Pages in English only,** until the step after M5. The browser's translation is a stopgap.
 - **Two places can lie on the same point** (11 points in the data). Then one marker hides the other, and the list shows both.
 - **Many harmless places have no map on their page,** because nobody has read about them yet and the app cannot tell them from a private home.
 - **A place that closed last month can still be suggested** (ADR 0009). Sending a report comes after accounts.
+- **A map whose script did not load is tried again on the next screen with a map,** as Chromium allows it. Only Chromium was
+  tried: a browser that remembers a failed script keeps the map away until the page is loaded again.
+- **A browser can leave a search for the location without any answer,** and nothing tells the app. It gives up after 5 minutes;
+  after 10 seconds another click on "See what's around you" begins the search anew.
+- **Only Chromium is tried.** No test in Firefox or Safari.
+- **No test with a browser's real question for the location.** The tests script the answer, or grant the permission before. Dylan tried it
+  by hand in their own browser on 2027-01-01 and it worked. A yes for one visit only was not tried in Firefox or Safari.
+- **A position is not looked for again by itself.** Who travels with an open tab reads distances from the old spot until the next click on
+  "See what's around you".
+- **Some colors of the picked look are too faint by calculation, in the normal look** (`web/src/styles/contrast.test.ts`, "known to be
+  too faint"). High contrast repairs them: no paper, darker names on the water, and a border around each sign of a list and around what
+  is pressed in or chosen. On the
+  map, names on the water have 3.62:1 against the lightest point of the paper and 4.27:1 against the darkest (4.5:1 asked; 5.11:1
+  without paper). Against 3:1 for a mark: the sign of the list on the page in the dark theme (1.54), the chosen sign on the page and on
+  its row in the light theme (1.23 and 1.02), and what is pressed in, as the chosen menu entry, against the page (1.08 dark, 1.20
+  light). The number in the sign and the color of the words still differ. The shape that says "lesser known" is the sign itself, so in
+  the dark theme it is as faint as the sign (1.54). Not decided yet.
+- **On the small map of a page at phone width, places that lie close together can cover each other's numbers** (live data at 390 px:
+  1 to 3 of 8 on three of the closest pages). The list below the map has them all with their distance, and the map can be zoomed.
 
 ## Left to the builder
 

@@ -3,21 +3,30 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useSt
 import { createPortal } from 'react-dom'
 import { contains, outward, type Point, type Section } from '../geo.ts'
 import type { PlaceSet, Size, View } from '../explore/sets.ts'
+import { PHONE } from '../parts/phone.ts'
 import { Plate } from '../parts/Plate.tsx'
 import { words } from '../words.ts'
 import { boundsOf } from './bounds.ts'
+import { coversIn, measure } from './covers.ts'
 import { createMap, type MapHandle, type PaddingOptions } from './create.ts'
 import { MapCredit } from './MapCredit.tsx'
 import { covered } from './padding.ts'
-import { Shore } from './Shore.tsx'
+import { Shore, type Reach } from './Shore.tsx'
 import { mapVariables } from './style.ts'
 import { ZoomButtons } from './ZoomButtons.tsx'
 import './map.css'
 import './MapView.css'
 
-const PHONE = '(max-width: 47.4375em)'
 // Within this the screen has the same size: a scrollbar, or a name on two lines in the list, change no more.
 const sameSize = (a: Size, b: Size) => Math.abs(a.width - b.width) <= 20 && Math.abs(a.height - b.height) <= 48
+
+/**
+ * Whether one finger, and a wheel without Ctrl, should scroll the page and not move the map: on a
+ * phone, and wherever the map is as high as the window or higher, as on a phone held sideways: there
+ * the page can hardly be grabbed beside it.
+ */
+const leavesThePage = (ground: Element | null) =>
+  window.matchMedia(PHONE).matches || (ground?.clientHeight ?? 0) >= window.innerHeight
 
 /** Moves only if the point is under something or off the map, and keeps the zoom. */
 function reveal(map: MapHandle, point: Point) {
@@ -55,6 +64,8 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
   const [lying, setLying] = useState(() => window.matchMedia(PHONE).matches)
   const box = useRef<HTMLDivElement>(null)
   const padding = useRef<PaddingOptions>({ top: 0, bottom: 0, left: 0, right: 0 })
+  // What the shore last told, with the width of the map then.
+  const reach = useRef<{ shore: Reach; width: number; lying: boolean } | null>(null)
   // The set the map was made for, and the last one that was brought onto it.
   const made = useRef<string | null>(null)
   const shown = useRef<string | null>(null)
@@ -70,12 +81,54 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
 
   const keep = (view: View) => latest.current.onView({ ...view, moved: moved.current })
 
+  /** Measures anew what covers the map: whether the room it keeps free is another, or larger on a side. */
+  function makeRoom(): { other: boolean; more: boolean } {
+    const ground = box.current
+    // The shore's parent holds the map and all that lies on it.
+    const stage = ground?.closest('.map-paper')?.parentElement
+    if (!ground || !stage || !reach.current) return { other: false, more: false }
+    const { covers, rem } = measure(ground, stage)
+    // On a phone the credit is at the top, and the zoom buttons start below it.
+    stage.style.setProperty('--covered-top', `${covers.top}px`)
+    const { shore, width, lying: atFoot } = reach.current
+    const before = padding.current
+    const next = covered(atFoot, width, window.innerWidth, shore, covers, rem)
+    padding.current = next
+    const sides = ['top', 'bottom', 'left', 'right'] as const
+    return { other: sides.some((side) => next[side] !== before[side]), more: sides.some((side) => (next[side] ?? 0) > (before[side] ?? 0)) }
+  }
+
+  /** For another size of the screen, or another room that what lies on the map takes. */
+  function follow(map: MapHandle) {
+    // Less room to keep free hides nothing, so nothing moves for it, as when the offer of the location goes.
+    const { more } = makeRoom()
+    map.pad(padding.current, leavesThePage(box.current))
+    const { size } = map.view()
+    const was = sized.current
+    const now = latest.current.set
+    const atFoot = reach.current?.lying ?? false
+    if (!was || !now || (!more && sameSize(was.size, size) && was.lying === atFoot)) return
+    sized.current = { size, lying: atFoot }
+    // A drag just let go may still glide. It ends first, so that it counts.
+    map.stay()
+    adapt(map, now, moved.current)
+    if (moved.current) keep(map.view())
+  }
+
   useEffect(() => {
     const phone = window.matchMedia(PHONE)
-    const follow = () => setLying(phone.matches)
-    phone.addEventListener('change', follow)
-    return () => phone.removeEventListener('change', follow)
+    const turned = () => setLying(phone.matches)
+    phone.addEventListener('change', turned)
+    return () => phone.removeEventListener('change', turned)
   }, [])
+
+  // The window can get lower while the map keeps its size.
+  useEffect(() => {
+    if (!map) return
+    const resized = () => map.pad(padding.current, leavesThePage(box.current))
+    window.addEventListener('resize', resized)
+    return () => window.removeEventListener('resize', resized)
+  }, [map])
 
   useEffect(() => {
     // A box of its own: removing a map also takes the classes off the box it was in.
@@ -91,7 +144,7 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
       section: first ? (first.section ?? boundsOf(first.places.map((place) => place.location))) : latest.current.opening,
       view: first?.view ?? null,
       label: words.map.label,
-      cooperative: window.matchMedia(PHONE).matches,
+      cooperative: leavesThePage(box.current),
       padding: padding.current,
       onView: (view) => {
         moved.current ||= view.moved === true
@@ -106,7 +159,8 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
       if (stop.signal.aborted) return ready?.remove()
       if (!ready) return latest.current.onMissing()
       // The screen may have changed its size while the map loaded.
-      ready.pad(padding.current, window.matchMedia(PHONE).matches)
+      makeRoom()
+      ready.pad(padding.current, leavesThePage(box.current))
       created = ready
       setMap(ready)
       latest.current.onReady()
@@ -158,6 +212,10 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
     const first = shown.current === null
     shown.current = set.id
     chosen.current = set.selected
+    // What lies on the map may be there only now, such as the buttons for places.
+    const { other: otherRoom } = makeRoom()
+    // Only then: this also takes the box's new size, which the comparison below must not see yet.
+    if (otherRoom) map.pad(padding.current, leavesThePage(box.current))
     // A move that still runs ends here, before `moved` is set for the new set: ending a move of the
     // reader marks the map as moved, which must not carry over to this set. It counts for no set.
     map.stay()
@@ -168,7 +226,8 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
     moved.current = kept?.moved ?? false
     // The map was made with this set in sight.
     if (first && made.current === set.id) {
-      if (other) adapt(map, set, moved.current)
+      // A view that was kept stays, also if the room is another one.
+      if (other || (otherRoom && !kept)) adapt(map, set, moved.current)
       if (other && moved.current) keep(map.view())
       if (!kept) keep(map.view())
     } else if (kept && !other) map.show(kept, false)
@@ -180,14 +239,26 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
     } else if (kept) adapt(map, set, false)
     else if (first) map.fit(set.section ?? boundsOf(set.places.map((place) => place.location)))
     else if (!set.section) map.fit(boundsOf(set.places.map((place) => place.location)))
+    // The reader asked to see what is around them: the map goes there.
+    else if (set.around) map.fit(set.section)
     else {
-      // "New places" asked for what was in sight then. The map stays if that still shows every place,
+      // "Search this area" asked for what was in sight then. The map stays if that still shows every place,
       // compared as the API got it, rounded outward. Kept for going back.
       const seen = outward(map.section())
       if (set.places.every((place) => contains(seen, place.location))) keep(map.view())
       else map.fit(set.section)
     }
   }, [map, set])
+
+  // A credit can get another number of lines, and a button another height, while the map keeps its size.
+  useEffect(() => {
+    const stage = box.current?.closest('.map-paper')?.parentElement
+    if (!map || !stage) return
+    const sizes = new ResizeObserver(() => follow(map))
+    coversIn(stage).forEach((cover) => sizes.observe(cover))
+    return () => sizes.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `follow` reads only refs.
+  }, [map, set?.id, creditPlace])
 
   useEffect(() => {
     if (!map || !set || chosen.current === set.selected) return
@@ -201,18 +272,9 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
       <Shore
         lying={lying}
         onReach={(shore, width) => {
-          padding.current = covered(lying, width, window.innerWidth, shore)
-          if (!map) return
-          map.pad(padding.current, lying)
-          const { size } = map.view()
-          const was = sized.current
-          const now = latest.current.set
-          if (!was || !now || (sameSize(was.size, size) && was.lying === lying)) return
-          sized.current = { size, lying }
-          // A drag just let go may still glide. It ends first, so that it counts.
-          map.stay()
-          adapt(map, now, moved.current)
-          if (moved.current) keep(map.view())
+          reach.current = { shore, width, lying }
+          if (map) follow(map)
+          else makeRoom()
         }}
       >
         <div ref={box} className="map-ground" style={mapVariables} />
@@ -221,22 +283,25 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
         const element = elements.get(place.qid)
         if (!element) return null
         return createPortal(
-          <button
-            type="button"
-            className="mark"
-            aria-pressed={place.qid === set.selected}
-            aria-label={words.map.mark(index + 1, place.label, !place.hook)}
-            onClick={() => onSelect(place.qid)}
-            // By keyboard one can reach a marker that is out of sight.
-            onFocus={(event) => {
-              if (map && event.currentTarget.matches(':focus-visible')) reveal(map, place.location)
-            }}
-          >
-            <Plate number={index + 1} lesser={!place.hook} chosen={place.qid === set.selected} />
+          <>
+            <button
+              type="button"
+              className="mark"
+              aria-pressed={place.qid === set.selected}
+              aria-label={words.map.mark(index + 1, place.label, !place.hook)}
+              onClick={() => onSelect(place.qid)}
+              // By keyboard one can reach a marker that is out of sight.
+              onFocus={(event) => {
+                if (map && event.currentTarget.matches(':focus-visible')) reveal(map, place.location)
+              }}
+            >
+              <Plate number={index + 1} lesser={!place.hook} chosen={place.qid === set.selected} />
+            </button>
+            {/* Beside the button: inside, a checker reads it as one word with the number. */}
             <span className="tag" aria-hidden="true">
               {place.label}
             </span>
-          </button>,
+          </>,
           element,
           `${set.id} ${place.qid}`,
         )

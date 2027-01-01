@@ -4,6 +4,7 @@ import type { Point } from '../geo.ts'
 import { settings, useSettings } from '../settings/settings.ts'
 import { words } from '../words.ts'
 import { directionsTo, type App } from './directionsTo.ts'
+import '../parts/Dialog.css'
 import './Directions.css'
 
 const APPS: readonly App[] = ['google', 'apple', 'waze']
@@ -68,7 +69,7 @@ function Ask({ point, onClose }: { point: Point; onClose: () => void }) {
   }, [])
 
   return (
-    <dialog ref={dialog} className="ways" aria-labelledby={title} onClose={onClose}>
+    <dialog ref={dialog} className="question" aria-labelledby={title} onClose={onClose}>
       <h2 id={title}>{words.directions.ask}</h2>
       <div className="choices">
         {APPS.map((app) => (

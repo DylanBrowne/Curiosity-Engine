@@ -146,7 +146,8 @@ export type StandInOptions = {
   /** All places nearby of an item, for the request for other ones. */
   nearby?: Record<string, Neighbor[]>
   /** `api` names the requests that get a 503, the first being 0. `map` takes the map's style away. */
-  fail?: { api?: number[]; map?: boolean }
+  /** `script` names a part of the app whose script and style are not there until `mend` is called. */
+  fail?: { api?: number[]; map?: boolean; script?: string }
 }
 
 /**
@@ -159,6 +160,7 @@ export async function standIn(tab: Page, { places = EVERYWHERE, pages = {}, near
   const wrong: string[] = []
   // Failures that a test asked for. The browser writes each to the console, which is no error of the app.
   const failed = new Set<string>()
+  let broken = fail.script
   problems.set(tab, wrong)
 
   tab.on('pageerror', (error) => wrong.push(`uncaught: ${error.message}`))
@@ -185,6 +187,7 @@ export async function standIn(tab: Page, { places = EVERYWHERE, pages = {}, near
       return route.abort()
     }
     if (url.origin === own) {
+      if (broken && url.pathname.startsWith(`/assets/${broken}-`)) return fails(route, 404)
       if (!url.pathname.startsWith('/api/')) return route.continue()
       const number = asked.push(url.pathname + url.search) - 1
       if (fail.api?.includes(number)) return fails(route, 503)
@@ -212,7 +215,9 @@ export async function standIn(tab: Page, { places = EVERYWHERE, pages = {}, near
     return unexpected()
   })
 
-  return { asked, ways }
+  const mend = () => void (broken = undefined)
+
+  return { asked, ways, mend }
 }
 
 // A marker's name starts with its number. No name in the list does.
@@ -220,7 +225,7 @@ export const markers = (page: Page) => page.getByRole('button', { name: /^\d+ / 
 export const chosen = (page: Page) => page.getByRole('region', { name: 'The chosen place' })
 export const heading = (page: Page) => page.getByRole('heading', { level: 1 })
 export const list = (page: Page) => page.getByRole('region', { name: 'The places' }).getByRole('listitem')
-export const newPlaces = (page: Page) => page.getByRole('button', { name: 'New places' })
+export const newPlaces = (page: Page) => page.getByRole('button', { name: 'Search this area' })
 export const inList = (page: Page, place: string) =>
   page.getByRole('region', { name: 'The places' }).getByRole('button', { name: new RegExp(`^${place}( ?,|$)`) })
 export const onMap = (page: Page, place: string) => page.getByRole('button', { name: new RegExp(`^\\d+ ${place}(,|$)`) })
@@ -296,3 +301,133 @@ export async function translate(page: Page): Promise<void> {
     }
   })
 }
+
+/** The size of text that the reader has set in the browser itself, as Chromium's settings do it. */
+export async function browserFont(page: Page, size: number): Promise<void> {
+  const session = await page.context().newCDPSession(page)
+  await session.send('Page.enable')
+  await session.send('Page.setFontSizes', { fontSizes: { standard: size } })
+}
+
+/** Stores settings before the app is opened, as an earlier visit did. */
+export async function chosenBefore(page: Page, chosen: Record<string, string>): Promise<void> {
+  await page.addInitScript((value) => {
+    if (!sessionStorage.getItem('stored')) localStorage.setItem('curiosity.settings.1', value)
+    sessionStorage.setItem('stored', 'yes')
+  }, JSON.stringify(chosen))
+}
+
+/** The signs of a small map that lie under its buttons or its credit, or reach off the map. */
+export async function hiddenSigns(page: Page, count: number): Promise<string[]> {
+  const signs = page.locator('.small-map .mark')
+  await expect(signs).toHaveCount(count)
+  await rest(page, '.small-map .mark')
+  return signs.evaluateAll((all) => {
+    const small = document.querySelector('.small-map')!
+    const map = small.getBoundingClientRect()
+    const covers = [...small.querySelectorAll('.zoom, .map-credit')].map((one) => one.getBoundingClientRect())
+    return all.flatMap((mark) => {
+      const plate = mark.querySelector('.plate')!.getBoundingClientRect()
+      const x = plate.x + plate.width / 2
+      const y = plate.y + plate.height / 2
+      // The middle of the sign and a little to each side, as for the markers of Explore.
+      const bad = [[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]].some(([dx = 0, dy = 0]) => {
+        const at = { x: x + dx, y: y + dy }
+        const off = at.x < map.left || at.x > map.right || at.y < map.top || at.y > map.bottom
+        return off || covers.some((one) => at.x >= one.left && at.x <= one.right && at.y >= one.top && at.y <= one.bottom)
+      })
+      return bad ? [mark.textContent || 'the place'] : []
+    })
+  })
+}
+
+/**
+ * The texts that reach past the sides of the window. The page clips there, so it would show no sideways
+ * scroll. What lies on a map may be out of sight.
+ */
+export const cutOff = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const text = walker.currentNode
+      const parent = text.parentElement
+      if (!text.textContent?.trim() || !parent || parent.closest('.map-ground, .visually-hidden, script')) continue
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const past = [...range.getClientRects()].some(({ left, right }) => left < -1 || right > document.documentElement.clientWidth + 1)
+      if (past) out.push(text.textContent)
+    }
+    return out
+  })
+
+type Spot = { lat: number; lon: number }
+
+declare global {
+  interface Window {
+    /** The reader's location, as a test scripts it. */
+    whereabouts: {
+      asked: number
+      come(spot: Spot): void
+      refuse(code: number): void
+      /** The reader changes the permission in the browser's settings. */
+      change(state: PermissionState): void
+    }
+  }
+}
+
+/**
+ * A location that the test scripts: whether the browser still has to ask, and when a position or a
+ * refusal comes. Playwright's own cannot leave the question open. A yes is kept over a reload, as a
+ * browser does, unless it is for `once`: then the next load asks again, as the next visit does after
+ * "Allow this time". Call it before the page is opened.
+ */
+export async function scriptedLocation(page: Page, permission: PermissionState = 'prompt', once = false): Promise<void> {
+  await page.addInitScript(({ first, once }) => {
+    const kept = () => (sessionStorage.getItem('permission') as PermissionState | null) ?? first
+    const status = Object.assign(new EventTarget(), { state: kept() })
+    const answer = (state: PermissionState) => {
+      if (!once) sessionStorage.setItem('permission', state)
+      if (status.state === state) return
+      status.state = state
+      status.dispatchEvent(new Event('change'))
+    }
+    let latest: { success: PositionCallback; failure: PositionErrorCallback } | undefined
+    window.whereabouts = {
+      asked: 0,
+      change: answer,
+      come({ lat, lon }) {
+        answer('granted')
+        latest!.success({ coords: { latitude: lat, longitude: lon } } as GeolocationPosition)
+      },
+      refuse(code) {
+        if (code === 1) answer('denied')
+        latest!.failure({ code } as GeolocationPositionError)
+      },
+    }
+    Object.defineProperty(navigator.permissions, 'query', { value: () => Promise.resolve(status) })
+    Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
+      value: (success: PositionCallback, failure: PositionErrorCallback) => {
+        window.whereabouts.asked += 1
+        latest = { success, failure }
+      },
+    })
+  }, { first: permission, once })
+}
+
+/** How often the app has looked for the location since the page was loaded. */
+export const looked = (page: Page) => page.evaluate(() => window.whereabouts.asked)
+
+/** The browser gives the position that was asked for. Waits until it was asked for. */
+export async function comes(page: Page, spot: Spot, times = 1): Promise<void> {
+  await expect.poll(() => looked(page)).toBe(times)
+  await page.evaluate((at) => window.whereabouts.come(at), spot)
+}
+
+export async function refuses(page: Page, code: 1 | 2, times = 1): Promise<void> {
+  await expect.poll(() => looked(page)).toBe(times)
+  await page.evaluate((error) => window.whereabouts.refuse(error), code)
+}
+
+export const around = (page: Page) => page.getByRole('button', { name: 'See what’s around you' })
+export const map = (page: Page) => page.getByRole('region', { name: 'Map of the places' })

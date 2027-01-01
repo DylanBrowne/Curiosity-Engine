@@ -10,7 +10,7 @@ beforeEach(() => sets.clear())
 
 async function next(ask: Parameters<typeof nextSet>[0] = { section }) {
   const set = await nextSet(ask)
-  if (set === 'empty') throw new Error('expected a set')
+  if (typeof set === 'string') throw new Error(`expected a set, got '${set}'`)
   return set
 }
 
@@ -147,7 +147,7 @@ test('include: too few are asked for again, leaving out only what was shown else
   expect(set.places).toHaveLength(8)
   expect(set.selected).toBe('Q1')
   expect(set.notice).toBe(null)
-  // Nothing is forgotten: "New places" goes on by its own rule.
+  // Nothing is forgotten: "Search this area" goes on by its own rule.
   expect(sets.shown()).toEqual(['Q99', 'Q1', ...cards(501, 7).map((one) => one.qid)])
 })
 
@@ -184,4 +184,40 @@ test('include: 8 at once ask once, and may say that they are the last', async ()
 
   expect((await next({ section, include: 'Q1' })).notice).toBe('last')
   expect(calls).toHaveLength(1)
+})
+
+test('a sentence that is given goes with the set, before the one about the last places', async () => {
+  standIn(() => answer(cards(1, 8), 0))
+
+  expect((await next({ section, notice: 'nothingAround' })).notice).toBe('nothingAround')
+  expect(sets.lastShown()!.notice).toBe('nothingAround')
+})
+
+test('a set around the reader is marked so', async () => {
+  standIn((_, n) => answer(cards(n * 8 + 1, 8)))
+
+  expect((await next({ section, around: true })).around).toBe(true)
+  expect((await next()).around).toBeUndefined()
+})
+
+test('an answer that is no longer wanted is dropped: nothing is stored and nothing more is asked', async () => {
+  // As the last of a part that starts over, which would ask a second time.
+  const calls = standIn(() => answer([], 0, 2))
+
+  expect(await nextSet({ section, unwanted: () => true })).toBe('dropped')
+
+  expect(calls).toHaveLength(1)
+  expect(sets.lastShown()).toBe(null)
+  expect(sets.shown()).toEqual([])
+})
+
+test('a sentence can be chosen once the answer is there', async () => {
+  const calls = standIn()
+  let notice: 'opensHere' | undefined = 'opensHere'
+  const coming = nextSet({ section, notice: () => notice })
+
+  notice = undefined
+  calls[0]!.answer(answer(cards(1, 8)))
+
+  expect(await coming).toMatchObject({ notice: null })
 })

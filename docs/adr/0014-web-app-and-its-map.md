@@ -1,13 +1,13 @@
 # ADR 0014: The web app uses a free map service, and tells the API what it has shown
 
-- Status: Proposed, 2026-12-27. Dylan chose the map and approved the design with the rest. The requests of the API are built,
-  and so are the app's map and pages. Settings and your location are not built.
+- Status: Accepted, 2027-01-01. Dylan chose the map and approved the design with the rest. Built: the requests of the API, and
+  the app with its map, its pages, your location, settings and the About page.
 - Date: 2026-12-27
 - Builds on [ADR 0008](0008-separate-read-only-api.md) (the API only reads, and a position is private) and
   [ADR 0012](0012-nearby-and-little-known-places.md) (which places the app leads to, and in which mix)
 - Answers open question 3 of [ADR 0004](0004-osm-odbl-boundary.md): the map does not come from OpenStreetMap's own servers
 - Spec: `docs/superpowers/specs/2026-12-27-m5-interface-design.md`
-- Plan: `docs/superpowers/plans/2026-12-27-m5a-look-and-api.md`
+- Plans: `docs/superpowers/plans/2026-12-27-m5a-look-and-api.md`, `docs/superpowers/plans/2026-12-28-m5b-web-app.md`
 
 ## Decision
 
@@ -18,6 +18,16 @@
 | How do the app's types stay right? | They are generated from a file with the description of the API, `web/src/api/openapi.json`. A test of the API fails if the file and the code differ. |
 
 The look of the app is not decided here.
+
+## What was built differently from this text
+
+- **The map has one look, by day and by night.** Option A counts light and dark styles of OpenFreeMap among its merits. The app
+  takes the shapes of the style Bright and colors them itself, the same in both themes (`web/src/map/style.ts`). The map also shows
+  fewer names than the style does: no road names and no places of business.
+- **A page that is not suggested leaves out more than the map and directions:** also the address and the website.
+- **The app's own pictures of paper and shore** lie under and over the map. The shore is cut from public-domain terrain data, and
+  the About page names it.
+- **The tab also remembers opened pages,** not only the places that were shown.
 
 ## Context
 

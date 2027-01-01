@@ -59,7 +59,24 @@ export const words = {
   places: {
     chosen: 'The chosen place',
     all: 'The places',
-    new: 'New places',
+    new: 'Search this area',
+    // Without a map there is no area to see.
+    newWithoutMap: 'New places',
+    around: 'See what\u2019s around you',
+    offer: 'Your browser asks first. Our server gets the area around you, never the exact spot.',
+    looking: 'Looking for your location',
+    denied: 'This app may not use your location. You can allow it in your browser\u2019s settings for this site',
+    notShared: 'Your browser did not share your location',
+    notFound: 'Your location could not be found',
+    noneAround: 'We have nothing around you yet',
+    // What came with a set.
+    opensHere: 'From now on the app opens at your location, if your browser allows it. You can change this in Settings',
+    notLocated: 'Your location could not be found, so this is downtown Seattle',
+    notAllowed: 'This app may not use your location, so this is downtown Seattle. You can allow it in your browser\u2019s settings for this site',
+    notSharedAtOpening: 'Your browser did not share your location, so this is downtown Seattle',
+    askAgain: 'Your browser wants to ask again before it shares your location, so this is downtown Seattle',
+    nothingAround: 'We have nothing around you yet, so this is downtown Seattle',
+    fromYou: (distance: string) => `${distance} from you`,
     loading: 'Loading places',
     none: 'We have no places in this part of the map',
     region: 'Show the whole region',
@@ -68,10 +85,10 @@ export const words = {
     lesser: 'Lesser known: we have no story for this one yet',
     // Read after the name in the list, where the shape of the sign says it to the eye.
     lesserAfterName: ', lesser known',
-    // What is read out when a set has come, with the sentence about it if there is one.
-    came: (count: number, notice?: string) => {
+    // What is read out when a set has come, with the sentences about it if there are any.
+    came: (count: number, ...notices: (string | undefined)[]) => {
       const places = count === 1 ? '1 new place' : `${count} new places`
-      return notice ? `${places}. ${notice}` : places
+      return [places, ...notices.filter(Boolean)].join('. ')
     },
     photoOf: (place: string) => `Photo of ${place}`,
     open: 'Open',
@@ -122,6 +139,90 @@ export const words = {
     later,
     start: (word: string) => `${word} `,
     next: (word: string) => `, ${word} `,
+  },
+  about: {
+    heading: 'About',
+    what: {
+      heading: 'What this is',
+      lines: [
+        'Curiosity Engine gives you reasons to go outside. A map shows up to 8 places around Seattle at a time, most of them with a reason to go.',
+        'Most of these reasons are written by AI from Wikipedia articles. They can be wrong. Each one names its article, so you can check it.',
+        'A few are about music instead. They come from MusicBrainz and say so.',
+      ],
+    },
+    data: {
+      heading: 'Your data',
+      lines: [
+        'The app has no accounts and counts nobody. It sets no cookies of its own.',
+        'Your settings are kept in this browser.',
+        'This tab remembers the places it has shown and pages you have opened, so that you can go back. It forgets the places when you close it, and the pages when you reload it. \u201cReset all settings\u201d makes it forget both.',
+        'The app looks for your location when you click \u201cSee what\u2019s around you\u201d. From the first time on it also looks when it opens, if your browser allows it, unless you choose otherwise in Settings. Your exact position is never stored, and the app never sends it. This tab does keep the part of the map around you until you close it.',
+        'To find places, the app asks our server. It sends the sides of a part of the map and which places it has already shown, and gets back places in that part. The sides are rounded to about 100 meters. Around your location, you are in the middle of them. Our server also sees your IP address and which pages you open.',
+        'The map comes from OpenFreeMap. It sees your IP address and which part of the map is loaded. When the map shows what is around you, that is where you are.',
+        'The pictures come from Wikimedia. It sees your IP address and which pictures are loaded. It can set cookies of its own in your browser.',
+        'Links and \u201cDirections\u201d lead to other sites. Nothing goes to them until you click. A directions app then gets the position of the place, not yours.',
+      ],
+    },
+    sources: {
+      heading: 'Where it comes from',
+      wikidata: { name: 'Wikidata', use: 'Names, short descriptions, positions and connections.', license: 'CC0 1.0' },
+      wikipedia: { name: 'Wikipedia', use: 'The introductions, and the articles the reasons to go are written from. Those reasons are under the same license.', license: 'CC BY-SA 4.0' },
+      commons: { name: 'Wikimedia Commons', use: 'The pictures. Each is shown with its author and license.', license: 'Each picture has its own license' },
+      musicBrainz: { name: 'MusicBrainz', use: 'Music that happened at a place.', license: 'CC0 1.0' },
+      openLibrary: { name: 'Open Library', use: 'Books about an area or by a person.', license: 'Names no license for its data' },
+      osm: { name: 'OpenStreetMap', use: '\u00a9 OpenStreetMap contributors. Addresses, websites, wheelchair access and the data of the map.', license: 'Open Database License 1.0' },
+      openFreeMap: { name: 'OpenFreeMap', use: 'The service that sends the map.', license: 'MIT' },
+      openMapTiles: { name: 'OpenMapTiles', use: '\u00a9 OpenMapTiles. How the map is built up and drawn, here in our own colors.', license: 'CC BY 4.0' },
+      terrain: { name: 'Terrain Tiles (USGS and others)', use: 'The shore that the paper layers are cut from, on Hood Canal.', license: 'Public domain' },
+      ambientCg: { name: 'ambientCG', use: 'The paper.', license: 'CC0 1.0' },
+      monaSans: { name: 'Mona Sans', use: 'The typeface of the app.', license: 'SIL Open Font License 1.1' },
+      nationalPark: { name: 'National Park', use: 'The typeface of the names on the map.', license: 'SIL Open Font License 1.1' },
+    },
+    // The words that the providers of the terrain data ask for, exactly.
+    terrainCredit: [
+      'United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey',
+      'Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration',
+    ],
+    osmExport: 'Whoever wants the OpenStreetMap data that this app uses gets an export on request.',
+    contact: {
+      heading: 'Contact and version',
+      line: 'To ask something, or to say what is wrong, go to the project\u2019s page on GitHub.',
+      project: 'The project on GitHub',
+      version: (version: string) => `Version ${version}`,
+    },
+  },
+  settings: {
+    heading: 'Settings',
+    display: 'Display',
+    goingPlaces: 'Going places',
+    // For the settings that can follow the device.
+    sameAsDevice: 'Same as device',
+    on: 'On',
+    off: 'Off',
+    appearance: { title: 'Appearance', note: 'Light for the day, dark for the evening.', dark: 'Dark', light: 'Light' },
+    textSize: { title: 'Text size', note: 'Changes the words on every page.', normal: 'Normal', large: 'Large', larger: 'Larger' },
+    contrast: { title: 'High contrast', note: 'Stronger letters and lines.' },
+    motion: { title: 'Less motion', note: 'The map jumps to a place instead of gliding there.' },
+    directions: { title: 'Open directions in', note: 'Ask me shows the choice each time.', ask: 'Ask me', google: 'Google', apple: 'Apple', waze: 'Waze' },
+    distances: { title: 'Distances', note: 'As the crow flies, not by road.', mi: 'Miles', km: 'Kilometers' },
+    location: {
+      title: 'Open at my location',
+      note: 'Your exact position stays in this browser. The map service sees which part of the map is loaded.',
+      always: 'Always',
+      ask: 'When I ask',
+      never: 'Never',
+      notAllowedYet: 'This works once your browser allows it. It asks after a click on \u201cSee what\u2019s around you\u201d on the map.',
+    },
+    reset: {
+      title: 'Start over',
+      note: 'Puts every setting back to how it was.',
+      button: 'Reset all settings',
+      ask: 'Reset all settings?',
+      what: 'All settings go back to how they were at first, and the places start over.',
+      cancel: 'Cancel',
+      // What is read out after it.
+      done: 'Settings reset. The places start over.',
+    },
   },
   directions: {
     open: 'Directions',

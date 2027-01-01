@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatch } from 'react-router'
 import { words } from '../words.ts'
 import { announcements, subscribe } from './announce.ts'
 import { ScreenChanged } from './screenChanged.ts'
@@ -7,7 +7,9 @@ import './Frame.css'
 
 /** What is on every screen: the name, the menu and the place where announcements are read out. */
 export function Frame() {
-  const { key } = useLocation()
+  const { key, pathname } = useLocation()
+  // A page of a place or topic is a part of Explore, though not the screen itself.
+  const onItem = useMatch('/items/:qid') !== null
   const [firstKey] = useState(key)
   const [changed, setChanged] = useState(false)
   // Set while rendering, so that the new screen already knows it when its effects run.
@@ -22,9 +24,12 @@ export function Frame() {
           <Link to="/">{words.name}</Link>
         </strong>
         <nav className="site-nav" aria-label={words.menu}>
-          <NavLink to="/" end>
+          {/* Not a NavLink, which marks its own screen only. */}
+          <Link to="/" aria-current={pathname === '/' ? 'page' : onItem ? 'true' : undefined}>
             {words.explore}
-          </NavLink>
+          </Link>
+          <NavLink to="/settings">{words.settings.heading}</NavLink>
+          <NavLink to="/about">{words.about.heading}</NavLink>
         </nav>
       </header>
       <main className="wrap">

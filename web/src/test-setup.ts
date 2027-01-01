@@ -1,5 +1,6 @@
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
+import { hangUpAll } from './test-open-requests.ts'
 
 // Tests never use the network. A request that no stand-in answers is kept, so the test fails
 // even if the app catches the error.
@@ -42,6 +43,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  // After the screen is gone, so that nothing is told of it.
+  hangUpAll()
   vi.unstubAllGlobals()
   expect(unanswered.splice(0), 'requests without a stand-in').toEqual([])
 })
