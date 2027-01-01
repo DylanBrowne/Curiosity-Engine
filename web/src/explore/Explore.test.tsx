@@ -902,3 +902,17 @@ test('a width that changes gives "Try again" no focus that the reader had taken 
 
   expect(document.activeElement).toBe(document.body)
 })
+
+test('a width that changes gives "Try again" no focus that the reader had taken to the menu and then put nowhere', async () => {
+  const turn = turnable()
+  standIn(() => 503)
+  await open()
+  const menu = screen.getByRole('link', { name: 'About' })
+  act(() => named('Try again').focus())
+  act(() => menu.focus())
+  act(() => menu.blur())
+
+  turn(true)
+
+  expect(document.activeElement).toBe(document.body)
+})

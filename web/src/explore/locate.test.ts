@@ -169,3 +169,14 @@ test('what a screen is told follows the permission', async () => {
     expect(result.current).toBe(next)
   }
 })
+
+test('a refusal that leaves the permission as it was is not a block', async () => {
+  const browser = locationStandIn('prompt')
+  const got = watch(10_000)
+  await settle()
+
+  await browser.dismiss()
+  await settle()
+
+  expect(got.found).toBe('notShared')
+})

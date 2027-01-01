@@ -27,6 +27,13 @@ export function locationStandIn(permission: PermissionState | 'unknown' = 'promp
     change: (state: PermissionState) => act(async () => change(state)),
     come: (lat: number, lon: number, which = asked.length - 1) =>
       act(async () => asked[which]!.success({ coords: { latitude: lat, longitude: lon } })),
-    refuse: (code: 1 | 2 | 3, which = asked.length - 1) => act(async () => asked[which]!.failure({ code })),
+    /** A refusal with code 1 is a block: the permission is then "denied". */
+    refuse: (code: 1 | 2 | 3, which = asked.length - 1) =>
+      act(async () => {
+        if (code === 1) change('denied')
+        asked[which]!.failure({ code })
+      }),
+    /** The reader closes the browser's question: refused, and it may be asked again. */
+    dismiss: (which = asked.length - 1) => act(async () => asked[which]!.failure({ code: 1 })),
   }
 }

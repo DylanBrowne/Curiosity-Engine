@@ -4,7 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { Point } from '../geo.ts'
 import { settings } from '../settings/settings.ts'
 
-export type Found = Point | 'denied' | 'notFound'
+// 'notShared': refused, but not for good, as when the browser's question is closed without an answer.
+export type Found = Point | 'denied' | 'notShared' | 'notFound'
 
 // A position this old is as good as a new one for what is around someone.
 const OLDEST = 5 * 60_000
@@ -111,7 +112,12 @@ export async function locate(patience: 3_000 | 10_000, signal?: AbortSignal): Pr
     startClock()
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => done({ lat: coords.latitude, lon: coords.longitude }),
-      (error) => done(error.code === PERMISSION_DENIED ? 'denied' : 'notFound'),
+      (error) => {
+        if (error.code !== PERMISSION_DENIED) return done('notFound')
+        // The answer is there: only what kind it is has still to be asked.
+        clearTimeout(clock)
+        void permission().then((now) => done(now?.state === 'denied' ? 'denied' : 'notShared'))
+      },
       { enableHighAccuracy: false, maximumAge: OLDEST, timeout: status ? STUCK : patience },
     )
   })

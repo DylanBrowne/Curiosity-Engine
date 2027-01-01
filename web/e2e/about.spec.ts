@@ -94,8 +94,10 @@ async function places(page: Page) {
   return {
     parts: await boxes('.about-page section'),
     headings: await boxes('.about-page section > h2'),
-    // What this is, your data, and contact and version.
-    lines: await Promise.all([1, 2, 4].map((at) => boxes(`${section(at)} > :not(h2)`))),
+    // What this is and your data.
+    lines: await Promise.all([1, 2].map((at) => boxes(`${section(at)} > :not(h2)`))),
+    // Contact and version.
+    contact: await boxes(`${section(4)} > :not(h2)`),
     sources: await boxes('.about-page li'),
   }
 }
@@ -113,7 +115,7 @@ test('at 1440 px every part goes across the page, its lines in two columns read 
   await page.goto('/about')
   await expect(heading(page)).toHaveText('About')
 
-  const { parts, headings, lines, sources } = await places(page)
+  const { parts, headings, lines, contact, sources } = await places(page)
   below(parts)
   for (const part of parts) expect(part.right - part.left).toBeCloseTo(parts[2]!.right - parts[2]!.left, 0)
   for (const [at, all] of [...lines, sources].entries()) {
@@ -124,7 +126,10 @@ test('at 1440 px every part goes across the page, its lines in two columns read 
     expect(third!.left).toBe(first!.left)
     expect(third!.top).toBeGreaterThanOrEqual(Math.max(first!.bottom, second!.bottom))
   }
-  lines.forEach((all, at) => expect(all[0]!.top).toBeGreaterThanOrEqual(headings[at === 2 ? 3 : at]!.bottom))
+  lines.forEach((all, at) => expect(all[0]!.top).toBeGreaterThanOrEqual(headings[at]!.bottom))
+  // Contact and version is one block: the link right below its sentence, then the version.
+  below(contact)
+  expect(contact[1]!.top - contact[0]!.bottom).toBeLessThan(1)
   expect(await sideways(page)).toBe(0)
   expect(await cutOff(page)).toEqual([])
 })
@@ -135,8 +140,8 @@ test('at 1024 px everything is in one column', async ({ page }) => {
   await page.goto('/about')
   await expect(heading(page)).toHaveText('About')
 
-  const { parts, lines, sources } = await places(page)
-  for (const column of [parts, ...lines, sources]) below(column)
+  const { parts, lines, contact, sources } = await places(page)
+  for (const column of [parts, ...lines, contact, sources]) below(column)
   expect(await sideways(page)).toBe(0)
   expect(await cutOff(page)).toEqual([])
 })

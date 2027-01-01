@@ -638,7 +638,8 @@ function tall(map: number, window: number) {
 
 test.each([
   ['a phone held sideways', 640, 390, true],
-  ['a low desktop window', 556, 600, true],
+  ['a map as high as the window', 600, 600, true],
+  ['a low desktop window', 556, 600, false],
   ['a high window', 612, 900, false],
 ])('%s: the map takes two fingers, or Ctrl, only if it leaves the page hardly any room', async (_, map, window, two) => {
   tall(map, window)

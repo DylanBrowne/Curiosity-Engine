@@ -67,7 +67,7 @@ export function AboutPage() {
           ))}
         </ul>
       </section>
-      <section className="lines">
+      <section>
         <h2>{say.contact.heading}</h2>
         <p>{say.contact.line}</p>
         <div><Project /></div>

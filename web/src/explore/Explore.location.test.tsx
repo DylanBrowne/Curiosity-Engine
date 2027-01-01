@@ -7,9 +7,10 @@ import { pages } from '../item/pages.ts'
 import { settings } from '../settings/settings.ts'
 import { locationStandIn } from '../test-standin-location.ts'
 import { mapStandIn } from '../test-standin-map.ts'
-import { answer, cards, go, lastSaid, mixed, openApp, settle, slowAfter, standIn } from '../test-standin.ts'
+import { answer, card, cards, go, lastSaid, mixed, openApp, settle, slowAfter, standIn } from '../test-standin.ts'
 import { forgetPosition } from './locate.ts'
 import { sets } from './sets.ts'
+import { showState } from './show.ts'
 
 beforeAll(() => import('../map/MapView.tsx'))
 beforeEach(() => {
@@ -792,4 +793,73 @@ test('once the location is there, a click does not look again while the places a
 
   expect(browser.asked).toHaveLength(1)
   expect(calls).toHaveLength(2)
+})
+
+const NOT_SHARED = 'Your browser did not share your location'
+
+test.each(['prompt', 'unknown'] as const)('a question that is closed without an answer, permission "%s": the browser did not share', async (permission) => {
+  const browser = locationStandIn(permission)
+  world()
+  await openApp('/')
+  await click(see())
+
+  await browser.dismiss()
+  await settle()
+
+  expect(has(NOT_SHARED)).toBe(true)
+  expect(has(DENIED)).toBe(false)
+  expect(screen.getByRole('status').textContent).toContain(NOT_SHARED)
+  expect(settings.chose('location')).toBe(false)
+  await click(search())
+  expect(has(NOT_SHARED)).toBe(false)
+})
+
+test('the same where the app opens at the location: downtown, and that the browser did not share', async () => {
+  settings.set({ location: 'always' })
+  const browser = locationStandIn('granted')
+  const calls = world()
+  await openApp('/')
+
+  await browser.dismiss()
+  await settle()
+
+  expect(asked(calls, 0)).toEqual(sidesOf(DOWNTOWN))
+  expect(has(`${NOT_SHARED}, so this is downtown Seattle`)).toBe(true)
+  expect(text()).not.toContain('may not use your location')
+})
+
+test('an opening that "Explore" replaced does not say where the map opens', async () => {
+  settings.set({ location: 'always' })
+  const map = mapStandIn()
+  const browser = locationStandIn('granted')
+  const calls = holding(0, 1)
+  await openApp('/')
+  await browser.come(HERE.lat, HERE.lon)
+  await settle()
+
+  await click(screen.getByRole('link', { name: 'Explore' }))
+
+  expect(map.maps).toHaveLength(0)
+  await browser.come(NOWHERE.lat, NOWHERE.lon)
+  await settle()
+  await reply(calls, 1, answer([], 0, 0))
+  expect(map.maps.map((one) => one.options.section)).toEqual(map.maps.map(() => around(DOWNTOWN)))
+  expect(map.maps.length).toBeGreaterThan(0)
+})
+
+test.each(['the reader is looked for', 'the places are on their way'])('"Show on the map" takes over an opening while %s: the map still comes', async (when) => {
+  settings.set({ location: 'always' })
+  const map = mapStandIn()
+  const browser = locationStandIn('granted')
+  const calls = holding(0, 1)
+  const router = await openApp('/')
+  if (when === 'the places are on their way') {
+    await browser.come(HERE.lat, HERE.lon)
+    await settle()
+  }
+
+  await go(router, { pathname: '/', state: showState('Q500', HERE) })
+  await reply(calls, calls.length - 1, answer([card(500), ...cards(1, 7)]))
+
+  expect(map.maps.length).toBeGreaterThan(0)
 })

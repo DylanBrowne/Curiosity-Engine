@@ -620,8 +620,8 @@ test('a map whose script could not be loaded comes with the next screen that has
   await page.getByRole('navigation').getByRole('link', { name: 'Explore', exact: true }).click()
 
   await expect(markers(page)).toHaveCount(8)
-  // Its style came too: without it the markers would not lie on the map.
-  await expect(page.locator('.maplibregl-marker').first()).toHaveCSS('position', 'absolute')
+  // Its style came too: without it the paper would not lie over the map.
+  await expect(page.locator('.map-paper')).toHaveCSS('position', 'absolute')
 })
 
 

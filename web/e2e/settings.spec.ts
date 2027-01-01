@@ -512,3 +512,12 @@ test('with forced colors and high contrast the chosen choice has a border of the
 
   expect(await style(chosen, 'border-top-color')).toBe(await system(page, 'Highlight'))
 })
+
+test('with forced colors and high contrast the chosen entry of the menu has a border of the theme', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' })
+  await chosenBefore(page, { contrast: 'on' })
+  await standIn(page)
+  await page.goto('/about')
+
+  expect(await style(menu(page, 'About'), 'border-top-color')).toBe(await system(page, 'Highlight'))
+})

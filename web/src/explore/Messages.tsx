@@ -23,6 +23,7 @@ export function Messages({ now, ask }: Pick<Asking, 'now' | 'ask'>) {
         </div>
       )}
       {trouble?.what === 'denied' && <p>{words.places.denied}</p>}
+      {trouble?.what === 'notShared' && <p>{words.places.notShared}</p>}
       {trouble?.what === 'notFound' && <p>{words.places.notFound}</p>}
     </>
   )

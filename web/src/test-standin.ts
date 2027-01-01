@@ -150,7 +150,11 @@ export async function openApp(address = '/items/Q1') {
   return router
 }
 
-export async function go(router: Awaited<ReturnType<typeof openApp>>, to: string | number) {
-  await act(() => (typeof to === 'number' ? router.navigate(to) : router.navigate(to)))
+export async function go(router: Awaited<ReturnType<typeof openApp>>, to: string | number | { pathname: string; state: unknown }) {
+  await act(() => {
+    if (typeof to === 'number') return router.navigate(to)
+    if (typeof to === 'string') return router.navigate(to)
+    return router.navigate(to.pathname, { state: to.state })
+  })
   await settle()
 }

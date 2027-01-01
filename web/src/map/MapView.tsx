@@ -20,15 +20,13 @@ import './MapView.css'
 // Within this the screen has the same size: a scrollbar, or a name on two lines in the list, change no more.
 const sameSize = (a: Size, b: Size) => Math.abs(a.width - b.width) <= 20 && Math.abs(a.height - b.height) <= 48
 
-// A map that takes more of the window's height than this leaves the page hardly anywhere to be grabbed.
-const TALL = 0.8
-
 /**
  * Whether one finger, and a wheel without Ctrl, should scroll the page and not move the map: on a
- * phone, and wherever the map takes nearly the whole height, as on a phone held sideways.
+ * phone, and wherever the map is as high as the window or higher, as on a phone held sideways: there
+ * the page can hardly be grabbed beside it.
  */
 const leavesThePage = (ground: Element | null) =>
-  window.matchMedia(PHONE).matches || (ground?.clientHeight ?? 0) > window.innerHeight * TALL
+  window.matchMedia(PHONE).matches || (ground?.clientHeight ?? 0) >= window.innerHeight
 
 /** Moves only if the point is under something or off the map, and keeps the zoom. */
 function reveal(map: MapHandle, point: Point) {

@@ -15,7 +15,7 @@ type Button = 'new' | 'retry' | 'region' | 'around'
 export type Trouble =
   // With what was asked, for another try.
   | { what: 'failed'; request: Request }
-  | { what: 'empty' | 'emptyAround' | 'denied' | 'notFound' }
+  | { what: 'empty' | 'emptyAround' | 'denied' | 'notShared' | 'notFound' }
 // What became of the last request made from a step in the history.
 type Status = { entry: string; asking: boolean; looking: boolean; by: Button | null; trouble: Trouble | null }
 const never = () => settings.get().location === 'never'
@@ -28,6 +28,9 @@ type Running = { entry: string; kind: 'area' | 'around'; stop: AbortController; 
 // A browser can leave a search without any answer. After this, another click begins it anew.
 const ANEW_AFTER_MS = 10_000
 
+// What the set says if the app could not open at the location.
+const atOpening = { denied: 'notAllowed', notShared: 'notSharedAtOpening', notFound: 'notLocated' } as const
+
 // The signs of loading that a request of Explore shows. Its result ends them.
 const signs = [words.places.loading, words.places.looking]
 
@@ -36,6 +39,7 @@ const said = {
   empty: words.places.none,
   emptyAround: words.places.noneAround,
   denied: words.places.denied,
+  notShared: words.places.notShared,
   notFound: words.places.notFound,
 }
 
@@ -52,6 +56,8 @@ export function useAsking({ entry, opensAt, answered, came }: {
   const [status, setStatus] = useState<Status | null>(null)
   const [openingAt, setOpeningAt] = useState(opensAt)
   const running = useRef<Running | null>(null)
+  // How often the screen has begun to open: only the latest opening says where the map opens.
+  const openings = useRef(0)
   const mounted = useRef(false)
 
   const now = status?.entry === entry ? status : null
@@ -78,7 +84,8 @@ export function useAsking({ entry, opensAt, answered, came }: {
     // What could not be loaded stays, with its button, while the next request is on its way. A word
     // about the location does not.
     const before = now?.trouble
-    const lasting = before && before.what !== 'denied' && before.what !== 'notFound' ? before : null
+    const aboutLocation = before?.what === 'denied' || before?.what === 'notShared' || before?.what === 'notFound'
+    const lasting = before && !aboutLocation ? before : null
     setStatus({ entry: mine.entry, asking: true, looking, by, trouble: lasting })
   }
 
@@ -171,6 +178,8 @@ export function useAsking({ entry, opensAt, answered, came }: {
   async function open() {
     const mine = start('area')
     if (!mine) return
+    const opening = ++openings.current
+    const latest = () => opening === openings.current
     show(mine, null, false)
     const downtown = around(DOWNTOWN)
     let request: Request = { section: downtown }
@@ -180,17 +189,21 @@ export function useAsking({ entry, opensAt, answered, came }: {
       const found = await locate(3_000, mine.stop.signal)
       // "Never", chosen meanwhile in another tab: downtown, and nothing is said about the location.
       if (!never()) {
-        if (typeof found === 'string') request.notice = found === 'denied' ? 'notAllowed' : 'notLocated'
+        if (typeof found === 'string') request.notice = atOpening[found]
         else request = { section: around(found), around: true }
       }
     }
-    if (running.current !== mine) return
+    if (running.current !== mine) {
+      // Something else took over, such as "Show on the map": nothing else says where the map opens.
+      if (latest()) setOpeningAt(downtown)
+      return
+    }
     // Around the reader there may be nothing: the map waits until the places are known, so that it
     // does not open there and travel to downtown.
     if (!request.around) setOpeningAt(request.section)
     show(mine, null, false)
     const got = await load(mine, request)
-    if (request.around) setOpeningAt(got === 'done' ? request.section : downtown)
+    if (request.around && latest()) setOpeningAt(got === 'done' ? request.section : downtown)
     if (got === 'dropped') await withoutReader(mine)
     if (got !== 'empty') return
     // Nothing around the reader: downtown, which has places, with a second request.

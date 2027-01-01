@@ -145,8 +145,6 @@ export function Explore() {
     brought.current = null
     if (!before || !place || set?.id === before || set?.id === byClick) return
     announce(words.places.chosenNow(place.label))
-    const lost = lastFocus.current && !lastFocus.current.isConnected && document.activeElement === document.body
-    if (lost) heading.current?.focus({ preventScroll: true })
   }
 
   useEffect(() => {
@@ -168,8 +166,10 @@ export function Explore() {
         lastFocus.current = event.target
       }}
       onBlur={(event) => {
-        // The reader has put the focus nowhere. Not said when the screen takes the element away.
-        if (!event.relatedTarget && document.activeElement !== event.target) lastFocus.current = null
+        // The reader has put the focus nowhere, or outside this screen, as on the menu. Neither is
+        // said when the screen takes the element away.
+        const to = event.relatedTarget
+        if (to ? !event.currentTarget.contains(to) : document.activeElement !== event.target) lastFocus.current = null
       }}
     >
       <Panel heading={heading} place={place} notices={notices} position={position} />
