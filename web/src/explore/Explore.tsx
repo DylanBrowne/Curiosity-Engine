@@ -18,8 +18,8 @@ import { Messages } from './Messages.tsx'
 import { Panel } from './Panel.tsx'
 import { PlaceList } from './PlaceList.tsx'
 import { placeToShow } from './show.ts'
-import { sets } from './sets.ts'
-import { useAsking } from './useAsking.ts'
+import { sets, type PlaceSet } from './sets.ts'
+import { useAsking, type Request } from './useAsking.ts'
 import './Explore.css'
 
 const MapView = lazyMap<MapViewProps>(() => import('../map/MapView.tsx'))
@@ -83,8 +83,9 @@ export function Explore() {
   // the browser will not ask, because it was refused.
   const asks = permission === 'prompt' || permission === 'unknown'
   const note = set && offered && !position && asks && <p className="offer-note">{words.places.offer}</p>
-  // The promise to open here holds only while the setting says so.
-  const broken = set?.notice === 'opensHere' && chosenSettings.location !== 'always'
+  // The promise to open here, and that the browser wants to ask before the app can, hold only while
+  // the setting says so.
+  const broken = (set?.notice === 'opensHere' || set?.notice === 'askAgain') && chosenSettings.location !== 'always'
   const notices = [broken ? null : set?.notice, set?.also].flatMap((one) => one ?? [])
   // With the map still held back, its sign of loading says that the reader is looked for.
   const messages = openingAt ? <Messages now={now} ask={ask} /> : null
@@ -97,6 +98,19 @@ export function Explore() {
     announce(listed.current ? words.map.missingWithList : words.map.missing, words.map.loading)
   })
   const [onReady] = useState(() => () => setMapReady(true))
+
+  /** What is searched without a map to see: the last part that was asked for. */
+  function lastAsked(last: PlaceSet): Request {
+    if (!last.around) return { section: last.section }
+    // "Never" stops asking for the area around the reader: downtown, as opening does.
+    return settings.get().location === 'never' ? { section: around(DOWNTOWN) } : { section: last.section, stillAround: true }
+  }
+
+  /** "Search this area": what is in sight of the map, or the last part if there is none yet. */
+  function searchHere(last: PlaceSet) {
+    const seen = map.current?.section()
+    void ask(seen ? { section: seen } : lastAsked(last), 'new')
+  }
 
   function select(qid: string) {
     if (!set) return
@@ -212,8 +226,7 @@ export function Explore() {
                 type="button"
                 className="button"
                 aria-busy={now?.by === 'new'}
-                // With a map: what is in sight of it. Without one: the last part that was asked for.
-                onClick={() => void ask({ section: map.current?.section() ?? set.section }, 'new')}
+                onClick={() => searchHere(set)}
               >
                 {missing ? words.places.newWithoutMap : words.places.new}
               </button>

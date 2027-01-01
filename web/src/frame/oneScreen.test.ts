@@ -48,3 +48,30 @@ test('a new first click starts over, and the keyboard is never held back', () =>
 
   expect(clicks).toEqual(['taken', 'taken', 'taken', 'taken'])
 })
+
+const openDialog = () => document.body.appendChild(Object.assign(document.createElement('dialog'), { open: true }))
+
+test('a dialog that the first click opened is another screen', () => {
+  click(1)
+  openDialog()
+
+  expect(click(2)).toBe(false)
+  expect(clicks).toEqual(['taken'])
+})
+
+test('so is the page behind a dialog that the first click closed', () => {
+  const dialog = openDialog()
+  click(1)
+  dialog.open = false
+
+  expect(click(2)).toBe(false)
+  expect(clicks).toEqual(['taken'])
+})
+
+test('quick clicks inside the same dialog count one by one', () => {
+  openDialog()
+  click(1)
+  click(2)
+
+  expect(clicks).toEqual(['taken', 'taken'])
+})

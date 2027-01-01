@@ -521,3 +521,32 @@ test('with forced colors and high contrast the chosen entry of the menu has a bo
 
   expect(await style(menu(page, 'About'), 'border-top-color')).toBe(await system(page, 'Highlight'))
 })
+
+test('with forced colors and high contrast the chosen row of the list has a border of the theme', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' })
+  await chosenBefore(page, { contrast: 'on' })
+  await standIn(page)
+  await open(page)
+  const [first] = await names(page)
+
+  expect(await style(inList(page, first!), 'border-top-color')).toBe(await system(page, 'Highlight'))
+})
+
+// The two "Reset all settings" do not lie on each other here: the page ends below its opener, which can
+// not be scrolled up to the dialog's. So the second click of the double click is moved there.
+test('a second click after "Reset all settings" at 360 px does not reset, wherever it lands', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await chosenBefore(page, { distances: 'km' })
+  await standIn(page)
+  await page.goto('/settings')
+  const opener = button(page, 'Reset all settings').first()
+
+  await opener.click()
+  const yes = (await dialog(page).getByRole('button', { name: 'Reset all settings' }).boundingBox())!
+  await page.mouse.move(yes.x + yes.width / 2, yes.y + yes.height / 2)
+  await page.mouse.down({ clickCount: 2 })
+  await page.mouse.up({ clickCount: 2 })
+
+  await expect(dialog(page)).toBeVisible()
+  await expect(radio(page, 'Distances', 'Kilometers')).toBeChecked()
+})

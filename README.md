@@ -837,7 +837,8 @@ Open <http://127.0.0.1:5173>. The app sends its requests to `/api` there, and th
 
 - On the map: choose one of the places, move the map anywhere and ask for "Search this area", and go back to earlier ones.
 - "See what's around you" shows places near you and how far each is, after your browser has asked you. From your first
-  yes on the app opens there; "Settings" can change that. The exact position stays in your browser.
+  yes on the app opens there, if your browser allows it; "Settings" can change that. The exact position stays in your
+  browser.
 - "Open" leads to the page of the chosen place: why to go, music that happened there, the introduction from Wikipedia, a
   small map with address, website and wheelchair access, places nearby, connections to follow, and books. A part is only
   there if there is something for it, and each names its source.

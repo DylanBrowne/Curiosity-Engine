@@ -45,7 +45,10 @@ const world = () => standIn((_, n) => answer(cards(n * 8 + 1, 8)))
 
 const OFFER = 'Your browser asks first. Our server gets the area around you, never the exact spot.'
 const DENIED = 'This app may not use your location. You can allow it in your browser\u2019s settings for this site'
-const OPENS_HERE = 'From now on the app opens at your location. You can change this in Settings'
+const OPENS_HERE = 'From now on the app opens at your location, if your browser allows it. You can change this in Settings'
+const ASKS_AGAIN = 'Your browser wants to ask again before it shares your location, so this is downtown Seattle'
+const NOT_ALLOWED =
+  'This app may not use your location, so this is downtown Seattle. You can allow it in your browser\u2019s settings for this site'
 
 test('the offer asks nothing until it is taken', async () => {
   const browser = locationStandIn('prompt')
@@ -69,6 +72,112 @@ test('neverAsksWithoutAClick: "always" without a granted permission opens downto
   expect(browser.asked).toHaveLength(0)
   expect(calls).toHaveLength(1)
   expect(asked(calls, 0)).toEqual(sidesOf(DOWNTOWN))
+  expect(has(ASKS_AGAIN)).toBe(true)
+  expect(screen.getByRole('status').textContent).toContain(`8 new places. ${ASKS_AGAIN}`)
+  expect(sets.lastShown()!.notice).toBe('askAgain')
+})
+
+test.each([
+  ['denied', NOT_ALLOWED],
+  ['unknown', ASKS_AGAIN],
+] as const)('"always" with a permission that is %s opens downtown and says why, and a click asks', async (permission, why) => {
+  settings.set({ location: 'always' })
+  const browser = locationStandIn(permission)
+  const calls = world()
+
+  await openApp('/')
+
+  expect(browser.asked).toHaveLength(0)
+  expect(calls).toHaveLength(1)
+  expect(asked(calls, 0)).toEqual(sidesOf(DOWNTOWN))
+  expect(has(why)).toBe(true)
+  expect(screen.getByRole('status').textContent).toContain(why)
+  await click(see())
+  expect(browser.asked).toHaveLength(1)
+})
+
+test.each([
+  [undefined, 'prompt'],
+  ['ask', 'denied'],
+  ['ask', 'unknown'],
+  ['never', 'prompt'],
+] as const)('without "always" (%s, permission %s) nothing is said about it', async (chosen, permission) => {
+  if (chosen) settings.set({ location: chosen })
+  locationStandIn(permission)
+  world()
+
+  await openApp('/')
+
+  expect(text()).not.toContain('downtown Seattle')
+  expect(sets.lastShown()!.notice).toBe(null)
+})
+
+test.each(['ask', 'never'] as const)('that the browser wants to ask again goes with "%s", and stays gone after a reset', async (chosen) => {
+  settings.set({ location: 'always' })
+  locationStandIn('prompt')
+  world()
+  await openApp('/')
+  expect(has(ASKS_AGAIN)).toBe(true)
+
+  otherTab(chosen)
+  expect(has(ASKS_AGAIN)).toBe(false)
+  resetElsewhere()
+  expect(has(ASKS_AGAIN)).toBe(false)
+})
+
+test('"Never", chosen while the browser is asked about the permission: nothing is said', async () => {
+  settings.set({ location: 'always' })
+  const answers: (() => void)[] = []
+  locationStandIn('prompt')
+  const status = Object.assign(new EventTarget(), { state: 'prompt' })
+  Object.assign(navigator, { permissions: { query: () => new Promise((resolve) => answers.push(() => resolve(status))) } })
+  world()
+  await openApp('/')
+
+  otherTab('never')
+  await act(async () => answers.forEach((answer) => answer()))
+  await settle()
+
+  expect(sets.lastShown()!.notice).toBe(null)
+  expect(text()).not.toContain('downtown Seattle')
+})
+
+test.each([
+  ['there is no map', 'New places'],
+  ['the map loads', 'Search this area'],
+])('"Never" while %s: "%s" asks for downtown, not for the area around the reader again', async (when, name) => {
+  if (when === 'there is no map') vi.mocked(createMap).mockResolvedValue(null)
+  const browser = locationStandIn('prompt')
+  const calls = world()
+  await openApp('/')
+  await click(see())
+  await browser.come(HERE.lat, HERE.lon)
+  await settle()
+  // Still around the reader after one more request for the same part.
+  await click(screen.getByRole('button', { name }))
+  expect(asked(calls, 2)).toEqual(sidesOf(HERE))
+
+  otherTab('never')
+  await click(screen.getByRole('button', { name }))
+
+  expect(asked(calls, 3)).toEqual(sidesOf(DOWNTOWN))
+  expect(sets.lastShown()!.around).toBeUndefined()
+})
+
+test('asking again for the part around the reader is no yes to the location', async () => {
+  vi.mocked(createMap).mockResolvedValue(null)
+  const browser = locationStandIn('prompt')
+  world()
+  await openApp('/')
+  await click(see())
+  await browser.come(HERE.lat, HERE.lon)
+  await settle()
+
+  resetElsewhere()
+  await click(screen.getByRole('button', { name: 'New places' }))
+
+  expect(settings.chose('location')).toBe(false)
+  expect(sets.lastShown()!.notice).toBe(null)
 })
 
 test('aYesOpensThereFromThenOn: the first one changes the setting and says so', async () => {

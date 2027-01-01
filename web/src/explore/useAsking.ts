@@ -5,11 +5,13 @@ import { announce } from '../frame/announce.ts'
 import { around, DOWNTOWN, type Section } from '../geo.ts'
 import { settings } from '../settings/settings.ts'
 import { words } from '../words.ts'
-import { locate, mayAskSilently } from './locate.ts'
+import { locate, permissionState } from './locate.ts'
 import { nextSet } from './next.ts'
 import { sets, type Notice, type PlaceSet } from './sets.ts'
 
-export type Request = { section: Section | null; include?: string; notice?: Notice; around?: boolean }
+// `around`: a request around the reader, whose answer counts as a yes. `stillAround`: the same part
+// asked again, which is no new yes. The sides of both are those around the reader.
+export type Request = { section: Section | null; include?: string; notice?: Notice; around?: boolean; stillAround?: boolean }
 // The button that was clicked, null if the screen asked by itself.
 type Button = 'new' | 'retry' | 'region' | 'around'
 export type Trouble =
@@ -20,7 +22,8 @@ export type Trouble =
 type Status = { entry: string; asking: boolean; looking: boolean; by: Button | null; trouble: Trouble | null }
 const never = () => settings.get().location === 'never'
 // A request around the reader, whose sides must not be used or sent once they chose "Never".
-const refused = (request: Request) => request.around === true && never()
+const ofReader = (request: Request) => request.around === true || request.stillAround === true
+const refused = (request: Request) => ofReader(request) && never()
 // What runs: a search for the reader with the request around them, or the request of an area.
 // `lookingSince` is set while a search that was asked for with a click has no location yet.
 type Running = { entry: string; kind: 'area' | 'around'; stop: AbortController; lookingSince?: number }
@@ -112,7 +115,12 @@ export function useAsking({ entry, opensAt, answered, came }: {
     try {
       next = await nextSet(
         // After "Never" nothing is said about the location.
-        { ...request, notice: () => (never() ? undefined : firstYes() ? 'opensHere' : request.notice), unwanted: () => refused(request) },
+        {
+          ...request,
+          around: ofReader(request),
+          notice: () => (never() ? undefined : firstYes() ? 'opensHere' : request.notice),
+          unwanted: () => refused(request),
+        },
         mine.stop.signal,
       )
     } catch {
@@ -183,7 +191,8 @@ export function useAsking({ entry, opensAt, answered, came }: {
     show(mine, null, false)
     const downtown = around(DOWNTOWN)
     let request: Request = { section: downtown }
-    if (settings.get().location === 'always' && (await mayAskSilently()) && running.current === mine) {
+    const may = settings.get().location === 'always' ? await permissionState() : null
+    if (may === 'granted' && running.current === mine) {
       mine.kind = 'around'
       show(mine, null, true)
       const found = await locate(3_000, mine.stop.signal)
@@ -192,6 +201,10 @@ export function useAsking({ entry, opensAt, answered, came }: {
         if (typeof found === 'string') request.notice = atOpening[found]
         else request = { section: around(found), around: true }
       }
+    } else if (may && may !== 'granted') {
+      // The app opens downtown without making the browser ask, and says why. `load` drops the
+      // sentence after "Never".
+      request.notice = may === 'denied' ? 'notAllowed' : 'askAgain'
     }
     if (running.current !== mine) {
       // Something else took over, such as "Show on the map": nothing else says where the map opens.

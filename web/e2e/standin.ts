@@ -379,14 +379,15 @@ declare global {
 /**
  * A location that the test scripts: whether the browser still has to ask, and when a position or a
  * refusal comes. Playwright's own cannot leave the question open. A yes is kept over a reload, as a
- * browser does. Call it before the page is opened.
+ * browser does, unless it is for `once`: then the next load asks again, as the next visit does after
+ * "Allow this time". Call it before the page is opened.
  */
-export async function scriptedLocation(page: Page, permission: PermissionState = 'prompt'): Promise<void> {
-  await page.addInitScript((first) => {
+export async function scriptedLocation(page: Page, permission: PermissionState = 'prompt', once = false): Promise<void> {
+  await page.addInitScript(({ first, once }) => {
     const kept = () => (sessionStorage.getItem('permission') as PermissionState | null) ?? first
     const status = Object.assign(new EventTarget(), { state: kept() })
     const answer = (state: PermissionState) => {
-      sessionStorage.setItem('permission', state)
+      if (!once) sessionStorage.setItem('permission', state)
       if (status.state === state) return
       status.state = state
       status.dispatchEvent(new Event('change'))
@@ -411,7 +412,7 @@ export async function scriptedLocation(page: Page, permission: PermissionState =
         latest = { success, failure }
       },
     })
-  }, permission)
+  }, { first: permission, once })
 }
 
 /** How often the app has looked for the location since the page was loaded. */

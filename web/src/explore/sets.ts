@@ -8,7 +8,7 @@ export type Size = { width: number; height: number }
 // `size` is that of the map's box when it was stored, `moved` whether the reader moved the map.
 export type View = { center: Point; zoom: number; size?: Size; moved?: boolean }
 // The sentence that came with a set: about its places, or about where it is.
-const NOTICES = ['last', 'startedOver', 'opensHere', 'notLocated', 'notAllowed', 'notSharedAtOpening', 'nothingAround'] as const
+const NOTICES = ['last', 'startedOver', 'opensHere', 'notLocated', 'notAllowed', 'notSharedAtOpening', 'askAgain', 'nothingAround'] as const
 export type Notice = (typeof NOTICES)[number] | null
 export type PlaceSet = {
   id: string

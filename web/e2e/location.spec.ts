@@ -16,7 +16,8 @@ const THERE = { lat: 47.642137, lon: -122.360418 }
 const TRACES = ['47.6521', '122.3504', '46.1234', '121.2345', '47.6421', '122.3604', '47.6524', '122.3502']
 
 const OFFER = 'Your browser asks first. Our server gets the area around you, never the exact spot.'
-const OPENS_HERE = 'From now on the app opens at your location. You can change this in Settings'
+const OPENS_HERE = 'From now on the app opens at your location, if your browser allows it. You can change this in Settings'
+const ASKS_AGAIN = 'Your browser wants to ask again before it shares your location, so this is downtown Seattle'
 const DENIED = 'This app may not use your location. You can allow it in your browser’s settings for this site'
 const NOT_FOUND = 'Your location could not be found'
 const NONE_AROUND = 'We have nothing around you yet'
@@ -110,6 +111,31 @@ test('neverAsksWithoutAClick: "always" without a permission opens downtown', asy
   expect(asked).toHaveLength(1)
   expect(sidesOf(asked[0]!).south).toBe(47.518)
   expect(await looked(page)).toBe(0)
+  await expect(sentence(page, ASKS_AGAIN)).toBeVisible()
+  await expect(page.getByRole('status')).toContainText(ASKS_AGAIN)
+})
+
+test('a yes for one visit only: the next visit opens downtown without asking, and says why', async ({ page }) => {
+  await scriptedLocation(page, 'prompt', true)
+  const { asked } = await standIn(page)
+  await open(page)
+  await see(page)
+  await expect(sentence(page, OPENS_HERE)).toBeVisible()
+
+  await page.evaluate(() => sessionStorage.removeItem('curiosity.sets.1'))
+  await page.reload()
+
+  await expect(sentence(page, ASKS_AGAIN)).toBeVisible()
+  await expect(markers(page)).toHaveCount(8)
+  expect(await looked(page)).toBe(0)
+  expect(asked).toHaveLength(3)
+  expect(sidesOf(asked[2]!).south).toBe(47.518)
+  await expect(around(page)).toBeVisible()
+  await expect(sentence(page, OFFER)).toBeVisible()
+  await rest(page)
+  expect(await hidden(page)).toEqual([])
+  await around(page).click()
+  await expect.poll(() => looked(page)).toBe(1)
 })
 
 test('aYesOpensThereFromThenOn: one click, one yes, and the next tab opens there', async ({ page }) => {

@@ -19,7 +19,9 @@ html[data-contrast='more'] .legend [aria-pressed='true'] { border: 2px solid var
 
 @media (forced-colors: active) {
   .legend button { border: 1px solid ButtonText; }
-  .legend [aria-pressed='true'] { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; box-shadow: none; }
+  /* The second selector is as strong as the one for high contrast, which would keep our own border color. */
+  .legend [aria-pressed='true'],
+  html[data-contrast='more'] .legend [aria-pressed='true'] { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; box-shadow: none; }
   .legend [aria-pressed='true'] .plate::before { border-color: HighlightText; background: Highlight; }
   .legend [aria-pressed='true'] .plate { color: HighlightText; }
   /* Without this the ring keeps the app's color, which knows nothing of the contrast theme. */

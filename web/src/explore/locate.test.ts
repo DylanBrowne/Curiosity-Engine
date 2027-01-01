@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { settings } from '../settings/settings.ts'
 import { locationStandIn } from '../test-standin-location.ts'
-import { forgetPosition, locate, mayAskSilently, usePermission, usePosition } from './locate.ts'
+import { forgetPosition, locate, permissionState, usePermission, usePosition } from './locate.ts'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -99,7 +99,7 @@ test('a browser without a location finds none', async () => {
   await settle()
 
   expect(got.found).toBe('notFound')
-  expect(await mayAskSilently()).toBe(false)
+  expect(await permissionState()).toBe('unknown')
 })
 
 test('a search that was given up asks nothing more and keeps nothing', async () => {
@@ -137,15 +137,10 @@ test('"Never" forgets the position', async () => {
   expect(position.current).toBe(null)
 })
 
-test.each([
-  ['granted', true],
-  ['prompt', false],
-  ['denied', false],
-  ['unknown', false],
-] as const)('a permission that is %s may be used silently: %s', async (permission, may) => {
+test.each(['granted', 'prompt', 'denied', 'unknown'] as const)('a permission that is %s is told without asking the reader', async (permission) => {
   const browser = locationStandIn(permission)
 
-  expect(await mayAskSilently()).toBe(may)
+  expect(await permissionState()).toBe(permission)
   expect(browser.asked).toHaveLength(0)
 })
 

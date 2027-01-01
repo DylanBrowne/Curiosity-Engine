@@ -461,3 +461,30 @@ test('a small map whose script could not be loaded comes with the next page', as
   await expect(heading(page)).toHaveText('Place 2')
   await expect(page.locator('.small-map .mark')).toHaveCount(1)
 })
+
+test('a double click on "Directions" at 360 px asks, and opens no app', async ({ page, context }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  const { ways } = await standIn(page, { pages: { Q313: itemPage(313) } })
+  await page.goto('/items/Q313')
+  const opener = page.getByRole('button', { name: 'Directions' })
+  const app = page.getByRole('dialog').getByRole('link', { name: 'Google Maps' })
+  const middle = async (of: Locator) => {
+    const box = (await of.boundingBox())!
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+
+  // The opener is scrolled under the spot where the dialog will have "Google Maps".
+  await opener.click()
+  const target = await middle(app)
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await page.evaluate((by) => window.scrollBy(0, by), (await middle(opener)).y - target.y)
+  const box = (await opener.boundingBox())!
+  const x = Math.min(Math.max(target.x, box.x + 5), box.x + box.width - 5)
+  expect(Math.abs((await middle(opener)).y - target.y), 'the two lie on each other').toBeLessThan(10)
+
+  await page.mouse.dblclick(x, target.y)
+
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(context.pages()).toHaveLength(1)
+  expect(ways).toEqual([])
+})

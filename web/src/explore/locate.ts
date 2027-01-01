@@ -51,9 +51,9 @@ async function permission(): Promise<PermissionStatus | null> {
   }
 }
 
-/** Whether looking for the location asks the reader nothing. */
-export async function mayAskSilently(): Promise<boolean> {
-  return (await permission())?.state === 'granted'
+/** The permission as the browser has it now, 'unknown' if it cannot say. The reader is not asked. */
+export async function permissionState(): Promise<PermissionState | 'unknown'> {
+  return (await permission())?.state ?? 'unknown'
 }
 
 /**
