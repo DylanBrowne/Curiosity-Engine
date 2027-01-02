@@ -159,7 +159,14 @@ then nothing hints at them.
 - The 8 signs stay the main thing. A dot has no name and no number, is less than half as wide as a sign, and lies under the signs and the
   names of the map. It has to be clearly visible on both maps (Dylan's condition): at least 3:1 against land, water, parks, buildings and
   small streets, and a rim sets it apart from the lines it lies on.
-- A click on a dot opens its page, and "back" returns to the same map. The nearest dot within 12 px counts, for a finger within 22 px.
+- **A click on a dot shows its place beside the map, like one of the 8** (Dylan, 2027-01-01; at first it opened the page): name, hook,
+  picture and "Open". The dot becomes a chosen sign with its name and without a number, as it is none of the 8. They stay, and in their
+  list none is chosen. The map does not move. With another choice the sign is the same dot again. "Back" from the page returns to the same
+  map with that place beside it. The nearest dot within 12 px counts, for a finger within 22 px.
+- The app asks for the page of the place, which holds all that is shown. Until the answer is there, the place before stays, after 0.3
+  seconds with a sign of loading. The newest choice wins, but new places that come, also those
+  that were asked for before, take its place. If the answer does not come, a sentence above the name says so.
+- "Search this area" takes that place away with the 8, and it counts as shown.
 - **A dot does not change once it was opened.** Nothing is counted and nothing is uncovered.
 - The switch stays as it is in the browser tab. "Reset all settings" turns it off. Without a map there is none.
 - If the dots cannot be loaded, the switch goes back to off, and a sentence above the name of the chosen place says so.
@@ -252,7 +259,7 @@ lower case; four would not make a sentence that way and read "of the genre" (`ge
 
 | What | Where | How long |
 |---|---|---|
-| The sets of places, with selection and part of the map | the tab's `sessionStorage`, up to 20 sets | until the tab closes |
+| The sets of places, with selection, the place of a dot if that is chosen, and part of the map | the tab's `sessionStorage`, up to 20 sets | until the tab closes |
 | The IDs already shown | the same, up to 400 | the same |
 | Pages already opened, with their places nearby | memory, up to 30 | until a reload |
 | Whether "All places" is on | the tab's `sessionStorage` | until the tab closes, or "Reset" |
@@ -540,8 +547,10 @@ Ticked where a test shows it. The tests use a stand-in for the API and the map s
   on the same point only one can be clicked.
 - **The dots cannot be reached by keyboard or with a screen reader.** Several hundred stops for the Tab key would bury everything else. The
   same places can be reached by moving the map with the arrow keys and using "Search this area".
-- **Downtown the dots lie close together** at the zoom the app opens with, and some cover each other. Zooming in separates them. The buttons and the
-  wheel do that; the first click of a double click opens the dot under it, if there is one.
+- **Downtown the dots lie close together** at the zoom the app opens with, and some cover each other. Zooming in separates them. A double click
+  zooms too, but its first click also chooses the dot under it, if there is one.
+- **The sign of a clicked dot can cover a sign beside it,** as the chosen one of two places that lie close together always does. The list
+  below the map has all 8.
 - **The name over the chosen sign can lie partly under the switch "All places",** if that sign is right below it (at 1,180 px in 3 of 24
   sets of the live data, at 1,440 px in none). The name also stands beside the map.
 - **Many harmless places have no map on their page,** because nobody has read about them yet and the app cannot tell them from a private home.

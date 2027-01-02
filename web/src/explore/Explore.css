@@ -7,7 +7,8 @@
 .reading .hook { max-width: 40rem; margin-top: .875rem; font-size: 1.4375rem; line-height: 1.42; text-wrap: pretty; }
 .reading.bare .hook { font-size: 1.75rem; line-height: 1.38; }
 .reading .small { margin-top: .625rem; }
-.reading .notice { margin: 0 0 .625rem; }
+/* What stands above the name: a sentence, or the sign of loading, which comes first. */
+.reading .notice, .reading .words > .small:first-child { margin: 0 0 .625rem; }
 .reading .button { margin-top: 1.375rem; text-decoration: none; }
 .photo { display: block; width: 100%; aspect-ratio: 420 / 252; margin-top: 1.625rem; overflow: hidden; background: var(--s0); box-shadow: var(--lie-far); }
 .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }

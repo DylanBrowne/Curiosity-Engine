@@ -20,9 +20,10 @@ import { Messages } from './Messages.tsx'
 import { Panel } from './Panel.tsx'
 import { PlaceList } from './PlaceList.tsx'
 import { placeToShow } from './show.ts'
-import { sets, type PlaceSet } from './sets.ts'
+import { chosenIn, sets, type PlaceSet } from './sets.ts'
 import { useAsking, type Request } from './useAsking.ts'
 import { useKeptFocus } from './useKeptFocus.ts'
+import { usePreview } from './usePreview.ts'
 import './Explore.css'
 
 const MapView = lazyMap<MapViewProps>(() => import('../map/MapView.tsx'))
@@ -54,13 +55,17 @@ export function Explore() {
   const below = narrow && !missing
   const { answerCame, onScreen } = useKeptFocus(below)
   const dots = useDots(!missing)
+  const preview = usePreview(() => {
+    chosen.current = true
+    redraw()
+  })
 
   const id = setIn(location.state)
   const own = id === null ? null : sets.get(id)
   // A step that asks to show a place has no set yet, and another one must not pose as its answer.
   const toShow = placeToShow(location.state)
   const set = own ?? (toShow ? null : sets.lastShown())
-  const place = set ? (set.places.find((one) => one.qid === set.selected) ?? null) : null
+  const place = set && chosenIn(set)
 
   const { now, openingAt, ask, seeAround, open, leave } = useAsking({
     entry: location.key,
@@ -89,10 +94,24 @@ export function Explore() {
   const broken =
     (set?.notice === 'opensHere' && chosenSettings.location !== 'always') ||
     (set?.notice === 'askAgain' && (chosenSettings.location !== 'always' || answered))
-  const notices = [broken ? null : set?.notice, set?.also, !missing && dots.failed ? 'othersNotLoaded' as const : null].flatMap((one) => one ?? [])
+  const notices = [
+    broken ? null : set?.notice,
+    set?.also,
+    !missing && dots.failed ? 'othersNotLoaded' as const : null,
+    preview.failed ? 'placeNotLoaded' as const : null,
+  ].flatMap((one) => one ?? [])
   // With the map still held back, its sign of loading says that the reader is looked for.
   const messages = openingAt ? <Messages now={now} ask={ask} /> : null
-  const allPlaces = set && !missing && <AllPlaces on={dots.on} busy={dots.busy} turn={dots.turn} />
+  const allPlaces = set && !missing && (
+    <AllPlaces
+      on={dots.on}
+      busy={dots.busy}
+      turn={(on) => {
+        preview.leave()
+        dots.turn(on)
+      }}
+    />
+  )
   // Until then the heading has not got the place's name, which a screen reader should hear only once.
   const heading = useHeading(words.name, !toShow || now?.trouble != null)
 
@@ -118,6 +137,7 @@ export function Explore() {
 
   function select(qid: string) {
     if (!set) return
+    preview.leave()
     sets.select(set.id, qid)
     chosen.current = true
     redraw()
@@ -154,6 +174,7 @@ export function Explore() {
   useEffect(() => {
     toldWhatChanged()
     leave()
+    preview.leave()
     if (own) return sets.see(own.id)
     if (toShow) return void ask({ section: around(toShow.at), include: toShow.qid }, null)
     const last = sets.lastShown()
@@ -164,7 +185,7 @@ export function Explore() {
 
   return (
     <div className={missing ? 'explore' : 'explore mapped'} {...onScreen}>
-      <Panel heading={heading} place={place} notices={notices} position={position} />
+      <Panel heading={heading} place={place} waiting={preview.waiting} notices={notices} position={position} />
 
       <div className="stage">
         {missing ? (
@@ -180,8 +201,11 @@ export function Explore() {
                 onView={(view) => {
                   if (set) sets.look(set.id, view)
                 }}
-                dots={dots.places}
-                onDot={(qid) => void navigate(`/items/${qid}`)}
+                // Without a set there is nothing that the place of a dot could stand beside, and no switch either.
+                dots={set && dots.places}
+                onDot={(qid) => {
+                  if (set) void preview.open(set.id, qid)
+                }}
                 onReady={onReady}
                 onMissing={noMap}
                 creditPlace={creditPlace}

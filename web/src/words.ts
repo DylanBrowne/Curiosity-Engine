@@ -66,6 +66,9 @@ export const words = {
     // The switch for the dots on the map, and what is said if they cannot come.
     others: 'All places',
     othersNotLoaded: 'The other places could not be loaded',
+    // The same for the place of one dot.
+    loadingPlace: 'Loading the place',
+    placeNotLoaded: 'This place could not be loaded',
     offer: 'Your browser asks first. Our server gets the area around you, never the exact spot.',
     looking: 'Looking for your location',
     denied: 'This app may not use your location. You can allow it in your browser\u2019s settings for this site',
@@ -95,7 +98,7 @@ export const words = {
     },
     photoOf: (place: string) => `Photo of ${place}`,
     open: 'Open',
-    // What is read out when going back has brought another set.
+    // What is read out when going back has brought another set, and when a dot has brought its place.
     chosenNow: (place: string) => `${place} is chosen`,
     data: 'Names, descriptions and positions from ',
     wikidata: 'Wikidata',
@@ -244,7 +247,8 @@ export const words = {
     missingWithList: 'The map is missing. The places are in the list.',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
-    mark: (number: number, place: string, lesser: boolean) => `${number} ${place}${lesser ? ', lesser known' : ''}`,
+    // The place of a dot has no number.
+    mark: (number: number | null, place: string, lesser: boolean) => `${number ? `${number} ` : ''}${place}${lesser ? ', lesser known' : ''}`,
     // Shown over the map when one tries to move it the way that scrolls the page.
     gestures: {
       windows: 'Use Ctrl and scroll to zoom the map',

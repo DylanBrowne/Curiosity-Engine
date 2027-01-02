@@ -837,7 +837,8 @@ Open <http://127.0.0.1:5173>. The app sends its requests to `/api` there, and th
 **What you can do:**
 
 - On the map: choose one of the places, move the map anywhere and ask for "Search this area", and go back to earlier ones.
-- "All places" on the map shows every other suggested place as a small dot. It is off at first. A click on a dot opens its page.
+- "All places" on the map shows every other suggested place as a small dot. It is off at first. A click on a dot shows
+  its place beside the map, like one of the 8.
 - "See what's around you" shows places near you and how far each is, after your browser has asked you. From your first
   yes on the app opens there, if your browser allows it; "Settings" can change that. The exact position stays in your
   browser.

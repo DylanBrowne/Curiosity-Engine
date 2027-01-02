@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { card } from '../test-standin.ts'
-import type { PlaceSet } from './sets.ts'
+import { chosenIn, onMap, type PlaceSet } from './sets.ts'
 
 const KEY = 'curiosity.sets.1'
 const set = (number: number): PlaceSet => ({
@@ -36,6 +36,27 @@ test('keeps sets, selection and view until the tab closes', async () => {
   expect(after.shown()).toEqual(['Q1', 'Q1001', 'Q2', 'Q1002'])
 })
 
+test('a place beside the 8 is kept with its set and counts as shown, until another one is chosen', async () => {
+  const sets = await load()
+  sets.add(set(1))
+  sets.preview('set1', card(7))
+
+  const after = await load()
+  const found = after.get('set1')!
+  expect(onMap(found).map((place) => place.qid)).toEqual(['Q1', 'Q1001', 'Q7'])
+  expect(chosenIn(found)?.label).toBe('Place 7')
+  expect(after.shown()).toEqual(['Q1', 'Q1001', 'Q7'])
+
+  // A click on its own sign changes nothing.
+  after.select('set1', 'Q7')
+  expect(chosenIn(after.get('set1')!)?.qid).toBe('Q7')
+  after.preview('set1', card(8))
+  expect(onMap(after.get('set1')!).map((place) => place.qid)).toEqual(['Q1', 'Q1001', 'Q8'])
+  after.select('set1', 'Q1')
+  expect(onMap(after.get('set1')!).map((place) => place.qid)).toEqual(['Q1', 'Q1001'])
+  expect(chosenIn(after.get('set1')!)?.qid).toBe('Q1')
+})
+
 test('20 sets at most, the oldest go first', async () => {
   const sets = await load()
   for (let i = 1; i <= 21; i++) sets.add(set(i))
@@ -59,6 +80,7 @@ test.each([
   ['another shape', '[]'],
   ['an older set without places', JSON.stringify({ sets: [{ id: 'old' }], shown: [] })],
   ['a place without a position', JSON.stringify({ sets: [{ ...set(1), places: [{ ...card(1), location: null }] }], shown: [] })],
+  ['a broken place beside the 8', JSON.stringify({ sets: [{ ...set(1), beside: { qid: 'Q7' } }], shown: [] })],
   ['a shown ID without a position', JSON.stringify({ sets: [], shown: ['Q1'] })],
 ])('broken or older data is thrown away: %s', async (_, stored) => {
   sessionStorage.setItem(KEY, stored)

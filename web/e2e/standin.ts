@@ -224,7 +224,10 @@ export async function standIn(tab: Page, { places = EVERYWHERE, pages = {}, near
 }
 
 // A marker's name starts with its number. No name in the list does.
+/** The signs on the map of the 8 places, which have numbers. */
 export const markers = (page: Page) => page.getByRole('button', { name: /^\d+ / })
+/** Every sign on a map, also the one of a dot that was clicked. */
+export const allSigns = (page: Page) => page.locator('.mark')
 export const chosen = (page: Page) => page.getByRole('region', { name: 'The chosen place' })
 export const heading = (page: Page) => page.getByRole('heading', { level: 1 })
 export const list = (page: Page) => page.getByRole('region', { name: 'The places' }).getByRole('listitem')

@@ -14,6 +14,8 @@ export type PlaceSet = {
   id: string
   places: PlaceCard[]
   selected: string
+  /** The place of a dot, as long as it is the chosen one. */
+  beside?: PlaceCard
   section: Section | null
   view: View | null
   notice: Notice
@@ -22,6 +24,10 @@ export type PlaceSet = {
   /** The set around the reader: the map goes to it. */
   around?: boolean
 }
+
+/** The places of a set that have a sign on the map: those with a number, then the one of a dot. */
+export const onMap = ({ places, beside }: PlaceSet): PlaceCard[] => (beside ? [...places, beside] : places)
+export const chosenIn = (set: PlaceSet): PlaceCard | null => onMap(set).find((place) => place.qid === set.selected) ?? null
 
 const KEY = 'curiosity.sets.1'
 const MOST_SETS = 20
@@ -64,6 +70,7 @@ const placeSet = shape({
   id: text,
   places: listOf(card),
   selected: text,
+  beside: orMissing(card),
   section: orNull(shape({ west: number, south: number, east: number, north: number })),
   view: orNull(
     shape({
@@ -114,7 +121,17 @@ export const sets = {
     ]
     keep({ sets: [...all().sets, set].slice(-MOST_SETS), shown: shown.slice(-MOST_SHOWN), last: set.id })
   },
-  select: (id: string, qid: string) => change(id, { selected: qid }),
+  select(id: string, qid: string) {
+    const beside = sets.get(id)?.beside
+    change(id, { selected: qid, beside: beside?.qid === qid ? beside : undefined })
+  },
+  /** Chooses a place that is none of the set's. It was shown then, so it does not come again at once. */
+  preview(id: string, place: PlaceCard) {
+    change(id, { selected: place.qid, beside: place })
+    const { lat, lon } = place.location
+    const others = all().shown.filter((one) => one.qid !== place.qid)
+    keep({ ...all(), shown: [...others, { qid: place.qid, at: { lat, lon } }].slice(-MOST_SHOWN) })
+  },
   look: (id: string, view: View) => change(id, { view }),
   /** The IDs of the places that were shown, the newest last. */
   shown: () => all().shown.map((one) => one.qid),

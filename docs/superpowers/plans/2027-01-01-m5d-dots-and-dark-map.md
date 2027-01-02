@@ -40,8 +40,8 @@ on the light map `#16425a` with the rim `#fbf8ef`.
   The plan had it beside "Search this area": it broke that row on many windows, and the map had 76 to 92% of its scale there. On a phone
   the plan had the top left corner: in 38 of 60 sets of the live data a sign lay there, and keeping it clear cost a quarter of the map.)*
 - It stays on in this tab, also after opening a place and going back. A new tab starts with it off, and so does "Reset all settings" **(my call)**.
-- A click opens the page of the place, and "back" returns to the same map. The dot nearest to the click wins, within about 12 px. A tap with a finger gets
-  more room.
+- A click shows the place beside the map, like one of the 8, and "Open" leads to its page. The dot nearest to the click wins, within about 12 px. A tap with
+  a finger gets more room. *(At first a click opened the page. Dylan tried it and asked for the preview; see step 7.)*
 - The 8 places of the set have no dot under their sign.
 - On the dark map the signs are cream and not navy, because navy sinks into it. The chosen one stays peach. The signs of the list below the map do not change; number
   and shape tie them together.
@@ -86,6 +86,9 @@ One commit each, test first. Nothing is pushed without Dylan's yes.
   its rim does it, with at least 3:1 against the dot. At every zoom a dot with its rim is less than half as wide as a sign.
 - [x] **6. In the browser, and the documents.** Playwright: dots and dark map at 1,440 and 360 px, with the accessibility check. Then the documents below, and a look at the
   app with the live data.
+- [x] **7. A click on a dot shows its place beside the map** (asked for and approved by Dylan after step 6). The app asks for the page of the place, as it holds all
+  that the panel shows, so the API does not change. `usePreview.ts` asks for it, the set keeps it (`beside` in `sets.ts`), and the map gives it a sign without a
+  number.
 
 ## Documents
 

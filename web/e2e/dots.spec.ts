@@ -2,7 +2,7 @@
 import { expect, type Page } from '@playwright/test'
 import type { PlaceCard } from '../src/api/client.ts'
 import { ratio } from '../src/styles/contrast.ts'
-import { allPlaces, grid, heading, itemPage, markers, neighbors, newPlaces, rest, standIn, tabTo, test } from './standin.ts'
+import { allPlaces, allSigns, grid, heading, inList, itemPage, markers, neighbors, newPlaces, rest, standIn, tabTo, test } from './standin.ts'
 
 // So far apart that each dot stands alone, and all of them in the part that the map opens with.
 const WORLD = grid(9, 9, { step: 0.02 })
@@ -19,8 +19,9 @@ async function open(page: Page): Promise<void> {
   await rest(page)
 }
 
+/** All of them, also the one of a dot, which has no number. */
 const signs = (page: Page) =>
-  markers(page).evaluateAll((all) =>
+  allSigns(page).evaluateAll((all) =>
     all.map((mark) => {
       const { x, y, width, height } = mark.getBoundingClientRect()
       return { label: mark.getAttribute('aria-label')!.replace(/^\d+ /, '').replace(/,.*/, ''), x: x + width / 2, y: y + height / 2 }
@@ -96,7 +97,7 @@ for (const [what, use] of [
     test.use(use)
 
     for (const colorScheme of ['light', 'dark'] as const) {
-      test(`${colorScheme}: a dot is clearly visible and smaller than a sign, opens its page, and back is as before`, async ({ page }) => {
+      test(`${colorScheme}: a dot is clearly visible and smaller than a sign, shows its place, and is the same dot afterwards`, async ({ page }) => {
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
         const { asked } = await standIn(page, { places: WORLD, pages: PAGES })
         await open(page)
@@ -117,18 +118,35 @@ for (const [what, use] of [
         const atFirst = await signs(page)
         if (what.includes('finger')) await page.touchscreen.tap(spot.x, spot.y)
         else await page.mouse.click(spot.x, spot.y)
+        // Beside the map, which has not moved, with a sign where the dot was.
         await expect(heading(page)).toHaveText(place.label)
-        await expect(page).toHaveURL(new RegExp(`/items/${place.qid}$`))
-
-        await page.goBack()
-        await expect(markers(page)).toHaveCount(8)
-        await rest(page)
-        await expect(allPlaces(page)).toBeChecked()
-        expect((await signs(page)).map((one) => one.label)).toEqual(atFirst.map((one) => one.label))
-        for (const [index, now] of (await signs(page)).entries()) {
-          expect(Math.hypot(now.x - atFirst[index]!.x, now.y - atFirst[index]!.y)).toBeLessThan(1.5)
+        await expect(page).toHaveURL(/\/$/)
+        const asShown = async () => {
+          await expect(allSigns(page)).toHaveCount(9)
+          await rest(page)
+          const scrolled = await page.evaluate(() => scrollY)
+          const now = (await signs(page)).map((one) => ({ ...one, y: one.y + scrolled }))
+          expect(now.map((one) => one.label)).toEqual([...atFirst.map((one) => one.label), place.label])
+          for (const [index, one] of [...atFirst, { ...spot }].entries()) {
+            expect(Math.hypot(now[index]!.x - one.x, now[index]!.y - one.y), now[index]!.label).toBeLessThan(1.5)
+          }
+          await expect(allSigns(page).last()).toHaveAttribute('aria-pressed', 'true')
+          await expect(page.locator(".legend [aria-pressed='true']")).toHaveCount(0)
         }
-        // The one that was opened looks as it did.
+        await asShown()
+
+        await page.getByRole('link', { name: 'Open', exact: true }).click()
+        await expect(page).toHaveURL(new RegExp(`/items/${place.qid}$`))
+        await page.goBack()
+        await expect(heading(page)).toHaveText(place.label)
+        await asShown()
+        await expect(allPlaces(page)).toBeChecked()
+
+        // With another choice it looks as it did.
+        await inList(page, atFirst[0]!.label).click()
+        await expect(allSigns(page)).toHaveCount(8)
+        await page.mouse.move(0, 0)
+        await page.evaluate(() => scrollTo(0, 0))
         await expect.poll(async () => ratio(middle(await picture(page, spot)), middle(before))).toBeGreaterThanOrEqual(3)
         expect(positionsAsked(asked)).toBe(1)
       })
@@ -186,7 +204,8 @@ test('a click on the name over the chosen sign opens no dot that lies under it',
   await page.mouse.click(name.x + name.width / 2, name.y + name.height / 2)
 
   await page.waitForTimeout(300)
-  await expect(page).toHaveURL(/\/$/)
+  await expect(heading(page)).toHaveText((await page.locator(".mark[aria-pressed='true'] + .tag").textContent())!)
+  await expect(allSigns(page)).toHaveCount(8)
 })
 
 test('the map follows the theme while it is open, and keeps its signs and dots where they are', async ({ page }) => {
