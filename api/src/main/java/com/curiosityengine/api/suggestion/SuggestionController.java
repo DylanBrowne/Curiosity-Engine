@@ -82,4 +82,18 @@ class SuggestionController {
                 .cacheControl(CacheControl.noStore())
                 .body(suggestions.inSection(section, wanted, shown));
     }
+
+    /**
+     * All of them and not those of a part of the map, so that the reader can move the map without telling us where they
+     * look (ADR 0014).
+     */
+    @Operation(summary = "Where all places worth suggesting are",
+            description = "The ID and the position of every suggested place, for the points of a map. Nothing is picked and "
+                    + "nothing is left out.")
+    @ApiResponse(responseCode = "200", description = "The places with their positions.")
+    @ProblemAnswers
+    @GetMapping("/api/v1/suggestions/positions")
+    ResponseEntity<PlacePositions> positions() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(suggestions.positions());
+    }
 }

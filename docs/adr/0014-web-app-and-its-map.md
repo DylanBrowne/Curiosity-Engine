@@ -1,13 +1,14 @@
 # ADR 0014: The web app uses a free map service, and tells the API what it has shown
 
 - Status: Accepted, 2027-01-01. Dylan chose the map and approved the design with the rest. Built: the requests of the API, and
-  the app with its map, its pages, your location, settings and the About page.
+  the app with its map, its pages, your location, settings and the About page. Since 2027-01-01 also the dark map and the dots.
 - Date: 2026-12-27
 - Builds on [ADR 0008](0008-separate-read-only-api.md) (the API only reads, and a position is private) and
   [ADR 0012](0012-nearby-and-little-known-places.md) (which places the app leads to, and in which mix)
 - Answers open question 3 of [ADR 0004](0004-osm-odbl-boundary.md): the map does not come from OpenStreetMap's own servers
 - Spec: `docs/superpowers/specs/2026-12-27-m5-interface-design.md`
-- Plans: `docs/superpowers/plans/2026-12-27-m5a-look-and-api.md`, `docs/superpowers/plans/2026-12-28-m5b-web-app.md`
+- Plans: `docs/superpowers/plans/2026-12-27-m5a-look-and-api.md`, `docs/superpowers/plans/2026-12-28-m5b-web-app.md`,
+  `docs/superpowers/plans/2027-01-01-m5d-dots-and-dark-map.md`
 
 ## Decision
 
@@ -21,9 +22,10 @@ The look of the app is not decided here.
 
 ## What was built differently from this text
 
-- **The map has one look, by day and by night.** Option A counts light and dark styles of OpenFreeMap among its merits. The app
-  takes the shapes of the style Bright and colors them itself, the same in both themes (`web/src/map/style.ts`). The map also shows
-  fewer names than the style does: no road names and no places of business.
+- **The colors of the map are our own.** Option A counts light and dark styles of OpenFreeMap among its merits. The app takes the
+  shapes of the style Bright and colors them itself (`web/src/map/style.ts`): one set of colors for the light theme, and since
+  2027-01-01 a second one for the dark theme. So both maps show the same things. They also show fewer names than the style does: no
+  road names and no places of business.
 - **A page that is not suggested leaves out more than the map and directions:** also the address and the website.
 - **The app's own pictures of paper and shore** lie under and over the map. The shore is cut from public-domain terrain data, and
   the About page names it.
@@ -59,6 +61,12 @@ A and B use the same library. So moving from A to B later changes the source of 
 | **A (chosen)** | The app sends the IDs it has shown, and the API leaves them out | The API stores nothing about anybody, and how a place is picked stays in the API. But the address gets longer, so the list has a limit |
 | B | The app loads all 1,736 places once and picks by itself | The fewest requests. But the rule for picking moves into every copy of the app, where it is harder to change, and the list grows with each region |
 | C | The API remembers what it has shown | The shortest requests. But the API would have to store something about each reader |
+
+**Later, for the dots (2027-01-01):** a switch on the map shows all other suggested places as small dots. For them the app does
+load all positions at once, `GET /api/v1/suggestions/positions`, when the switch is first on. That is not option B: the dots
+pick nothing, so no rule moves into the app, and the 8 places still come as in option A. The other way was to ask for the dots of
+each part of the map at each move. Those answers would always be small. But there would be many requests, and each would tell
+the API roughly where the reader looks.
 
 ### How the types stay right
 
@@ -110,9 +118,12 @@ order the last fields would hardly ever get a turn.
   | The whole region, 400 places left out | 21 ms |
   | Other places nearby | 10 ms |
   | Other places nearby, 400 places left out | 15 ms |
+  | The positions of all suggested places (2027-01-01, 1,000 requests) | 15 ms |
 
   A request for a part of the map looks at every suggested place, as the random one does. So with many more of them both are
   worth another look (ADR 0008).
+- **The positions grow with each region.** For 1,736 places the answer has 87 KB, or 18 KB compressed, which the API does not do
+  yet. With about ten times as many places, a request for each part of the map becomes the better way.
 - **OpenFreeMap promises nothing.** If it is away, the 8 places are still there as a list, so no screen may need the map to
   work. If it goes for good, option B is the way out. Its terms ask whoever builds with it to be at least 18.
 - **The map carries its credit in the corner, always visible,** as rule 8 of ADR 0004 asks: "OpenFreeMap © OpenMapTiles Data

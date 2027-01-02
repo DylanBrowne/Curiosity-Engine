@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { StyleSpecification } from './create.ts'
-import { mapColors, recolor, waterTextStrong } from './style.ts'
+import { dotColors, mapColors, mapVariables, recolor, withDots } from './style.ts'
 
 const source = 'openmaptiles'
 // A small copy of the layers of the style Bright, one for each kind that is treated on its own.
@@ -39,9 +39,36 @@ const bright: StyleSpecification = {
   ],
 }
 
-const made = recolor(bright, '/national-park.woff2')
+const made = recolor(bright, '/national-park.woff2', 'light')
 const layer = (id: string) => made.layers.find((one) => one.id === id)
 const paint = (id: string) => layer(id)?.paint
+
+// Dylan picked this map and wants it to stay exactly so. Each value is written out, so that the dark map
+// beside it can't change one of them unseen.
+test('the light map is the picked one, value by value', () => {
+  expect(mapColors.light).toEqual({
+    land: '#f4f5ec', water: '#9fcbdc', green: '#c3daa9', building: '#e3e2d4', minor: '#ffffff', major: '#dcb878', casing: '#d5d6c6',
+    path: '#b98d5c', ferry: '#5c93a9', text: '#4a4437', cityText: '#2a1a10', waterText: '#1f4f63', waterTextStrong: '#113445',
+  })
+  expect(mapVariables.light).toMatchObject({
+    '--map-water': '#9fcbdc', '--map-ink': '#14222b', '--map-focus': '#0a2233', '--map-credit-ground': 'rgb(244 245 236 / .92)',
+    '--mark': '#16425a', '--mark-ink': '#eef2f1', '--mark-edge': '#fbf8ef', '--mark-chosen': '#f0b392',
+    '--mark-shadow': 'rgb(20 39 47 / .38)', '--mark-shadow-chosen': 'rgb(20 39 47 / .4)',
+  })
+})
+
+test('the dark map has the same layers with the same shapes, and other colors', () => {
+  const dark = recolor(bright, '/national-park.woff2', 'dark')
+  const shapes = (style: StyleSpecification) =>
+    style.layers.map((one) => ({ ...one, paint: Object.entries(one.paint ?? {}).filter(([key]) => !key.endsWith('color')) }))
+
+  expect(shapes(dark)).toEqual(shapes(made))
+  expect(dark.layers.find((one) => one.id === 'background')?.paint).toEqual({ 'background-color': mapColors.dark.land })
+  for (const [name, color] of Object.entries(mapColors.dark)) {
+    expect([name, color]).not.toEqual([name, mapColors.light[name as keyof typeof mapColors.light]])
+  }
+  expect(Object.keys(mapVariables.dark)).toEqual(Object.keys(mapVariables.light))
+})
 
 test('land, water, parks and roads get the colors of the look', () => {
   expect(paint('background')).toEqual({ 'background-color': '#f4f5ec' })
@@ -57,8 +84,8 @@ test('land, water, parks and roads get the colors of the look', () => {
 
 test('names are in National Park, without icons and capitals', () => {
   expect(layer('label-city')?.layout).toEqual({ 'text-field': 'x', 'text-font': ['National Park'], 'text-size': 17 })
-  expect(paint('label-city')).toEqual({ 'text-color': '#2a1a10', 'text-halo-color': mapColors.land, 'text-halo-width': 1.4 })
-  expect(paint('water-name')).toEqual({ 'text-color': '#1f4f63', 'text-halo-color': mapColors.water, 'text-halo-width': 1.4 })
+  expect(paint('label-city')).toEqual({ 'text-color': '#2a1a10', 'text-halo-color': mapColors.light.land, 'text-halo-width': 1.4 })
+  expect(paint('water-name')).toEqual({ 'text-color': '#1f4f63', 'text-halo-color': mapColors.light.water, 'text-halo-width': 1.4 })
   expect(made['font-faces']).toEqual({ 'National Park': '/national-park.woff2' })
 })
 
@@ -78,9 +105,27 @@ test('no icons are loaded, since the look has none', () => {
 })
 
 test('with high contrast only the names on the water are darker', () => {
-  const strong = recolor(bright, '/national-park.woff2', true)
+  const strong = recolor(bright, '/national-park.woff2', 'light', true)
   const rest = (style: StyleSpecification) => style.layers.filter((one) => one.id !== 'water-name')
 
-  expect(strong.layers.find((one) => one.id === 'water-name')?.paint).toEqual({ 'text-color': waterTextStrong, 'text-halo-color': mapColors.water, 'text-halo-width': 1.4 })
+  expect(strong.layers.find((one) => one.id === 'water-name')?.paint).toEqual({ 'text-color': mapColors.light.waterTextStrong, 'text-halo-color': mapColors.light.water, 'text-halo-width': 1.4 })
   expect(rest(strong)).toEqual(rest(made))
+})
+
+test('the dots lie over everything but the names, each at its place and in the colors of the map', () => {
+  const dots = [{ qid: 'Q1', lat: 47.6, lon: -122.3 }, { qid: 'Q2', lat: 48.5, lon: -123.2 }]
+
+  for (const theme of ['light', 'dark'] as const) {
+    const plain = recolor(bright, '/national-park.woff2', theme)
+    const dotted = withDots(plain, dots, theme)
+
+    const ids = dotted.layers.map((one) => one.id)
+    expect(ids.slice(-3)).toEqual(['dots', 'water-name', 'label-city'])
+    expect(dotted.layers.filter((one) => one.id !== 'dots')).toEqual(plain.layers)
+    expect(dotted.layers.find((one) => one.id === 'dots')?.paint).toMatchObject({
+      'circle-color': dotColors[theme].fill, 'circle-stroke-color': dotColors[theme].rim,
+    })
+    expect(dotted.sources.openmaptiles).toEqual(plain.sources.openmaptiles)
+    expect(JSON.stringify(dotted.sources.dots)).toContain('[[-122.3,47.6],[-123.2,48.5]]')
+  }
 })

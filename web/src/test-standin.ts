@@ -4,13 +4,13 @@ import { createElement, StrictMode } from 'react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { vi } from 'vitest'
-import type { Book, Link, NearbyPlaces, Neighbor, Page, PlaceCard, Places, Source, Trail } from './api/client.ts'
+import type { Book, Link, NearbyPlaces, Neighbor, Page, PlaceCard, PlacePositions, Places, Source, Trail } from './api/client.ts'
 import { announcements, subscribe } from './frame/announce.ts'
 import { routes } from './routes.tsx'
 import { stillOpen } from './test-open-requests.ts'
 import { words } from './words.ts'
 
-type Reply = Places | Page | NearbyPlaces | number
+type Reply = Places | Page | NearbyPlaces | PlacePositions | number
 
 export type Call = { url: URL; signal: AbortSignal; answer(reply: Reply): void }
 

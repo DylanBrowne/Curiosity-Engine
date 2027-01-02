@@ -7,7 +7,8 @@
 .reading .hook { max-width: 40rem; margin-top: .875rem; font-size: 1.4375rem; line-height: 1.42; text-wrap: pretty; }
 .reading.bare .hook { font-size: 1.75rem; line-height: 1.38; }
 .reading .small { margin-top: .625rem; }
-.reading .notice { margin: 0 0 .625rem; }
+/* What stands above the name: a sentence, or the sign of loading, which comes first. */
+.reading .notice, .reading .words > .small:first-child { margin: 0 0 .625rem; }
 .reading .button { margin-top: 1.375rem; text-decoration: none; }
 .photo { display: block; width: 100%; aspect-ratio: 420 / 252; margin-top: 1.625rem; overflow: hidden; background: var(--s0); box-shadow: var(--lie-far); }
 .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
@@ -59,7 +60,7 @@
 .mapped .map-wait { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
 .mapped .map-wait p { padding: .625rem .875rem; border-radius: 3px; background: var(--piece); color: var(--ink); box-shadow: var(--lie); }
 /* The app's ring can hardly be seen on the light map. A light and a dark line together show on land, water and shore. */
-.mapped .controls .button:focus-visible { outline: 2px solid var(--ring-dark); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ring-light), var(--lie); }
+.mapped .controls .button:focus-visible, .stage > .all-places:focus-visible { outline: 2px solid var(--ring-dark); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ring-light), var(--lie); }
 /* Words on the map lie on a piece of paper. */
 .mapped .controls p { padding: .625rem .875rem; border-radius: 3px; background: var(--piece); color: var(--ink); box-shadow: var(--lie); }
 .mapped .controls .offer-note { padding: .3125rem .625rem .375rem; }
@@ -87,4 +88,5 @@
   /* Right below the map, which is above everything else. */
   .below { order: -1; display: flex; flex-direction: column; align-items: flex-start; gap: .625rem; padding-top: .75rem; }
   .below:empty { display: none; }
+  .below .all-places { min-height: 2.75rem; padding-inline: .8125rem; font-size: .9375rem; }
 }

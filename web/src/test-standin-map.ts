@@ -19,6 +19,7 @@ export function mapStandIn(part: Section = { west: -122.4, south: 47.55, east: -
         for (const one of next) if (!one.element.isConnected) box.append(one.element)
         marks = next
       }),
+      dots: vi.fn<MapHandle['dots']>(),
       fit: vi.fn<MapHandle['fit']>(),
       show: vi.fn<MapHandle['show']>(),
       view: vi.fn<MapHandle['view']>(() => ({ center: { lat: 47.6, lon: -122.35 }, zoom: 11, size: { ...screenSize } })),

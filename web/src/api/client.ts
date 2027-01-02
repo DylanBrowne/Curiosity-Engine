@@ -14,6 +14,8 @@ export type NearbyPlaces = Schemas['NearbyPlaces']
 export type Neighbor = Schemas['Neighbor']
 export type Page = Schemas['Page']
 export type PlaceCard = Schemas['PlaceCard']
+export type PlacePosition = Schemas['PlacePosition']
+export type PlacePositions = Schemas['PlacePositions']
 export type Places = Schemas['Places']
 export type SmallItem = Schemas['SmallItem']
 export type Source = Schemas['Source']
@@ -47,6 +49,11 @@ export function getPlaces(
   if (ask.include) query.push(`include=${encodeURIComponent(ask.include)}`)
   query.push(...excluded(ask.exclude))
   return get<Places>('/suggestions', query, signal)
+}
+
+/** Where all suggested places are. It takes no part of the map, so the API does not learn where the reader looks. */
+export function getPositions(signal?: AbortSignal): Promise<PlacePositions> {
+  return get<PlacePositions>('/suggestions/positions', [], signal)
 }
 
 export function getPage(qid: string, signal?: AbortSignal): Promise<Page> {

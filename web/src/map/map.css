@@ -10,6 +10,7 @@
 .mark { display: grid; place-items: center; width: 2.25rem; height: 2.5rem; }
 .mark .plate { width: 1.5625rem; height: 1.8125rem; transition: scale .14s ease-out; }
 .mark .plate.lesser { width: 1.8125rem; }
+.mark .plate:not(.chosen) { color: var(--mark-ink); }
 .mark .plate::before { background: var(--mark); box-shadow: 0 0 0 2px var(--mark-edge), -1px 3px 5px 2px var(--mark-shadow); }
 .mark:hover .plate { scale: 1.1; }
 .mark[aria-pressed='true'] .plate, .mark.here .plate { scale: 1.3; }
@@ -39,7 +40,7 @@ html[data-contrast='more'] .zoom button:hover { background: var(--pressed); }
 @media (forced-colors: active) {
   .zoom { border: 1px solid ButtonText; }
   .zoom button + button { border-top-color: ButtonText; }
-  /* The map keeps its own light colors, so the ring of a marker keeps the color made for them. Only
+  /* The map keeps its own colors, so the ring of a marker keeps the color made for them. Only
      the button: the sign in it still takes the colors of the theme. */
   .mark:focus-visible { forced-color-adjust: none; outline-color: var(--map-focus); }
   .mark:focus-visible > .plate { forced-color-adjust: auto; }

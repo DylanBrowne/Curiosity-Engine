@@ -192,6 +192,9 @@ export async function standIn(tab: Page, { places = EVERYWHERE, pages = {}, near
       const number = asked.push(url.pathname + url.search) - 1
       if (fail.api?.includes(number)) return fails(route, 503)
       if (url.pathname === '/api/v1/suggestions') return json(route, suggest(places, url.searchParams))
+      if (url.pathname === '/api/v1/suggestions/positions') {
+        return json(route, { places: places.map(({ qid, location }) => ({ qid, ...location })) })
+      }
       const [qid = '', part] = url.pathname.replace('/api/v1/items/', '').split('/')
       if (part === 'nearby') {
         const all = nearby[qid]
@@ -221,11 +224,15 @@ export async function standIn(tab: Page, { places = EVERYWHERE, pages = {}, near
 }
 
 // A marker's name starts with its number. No name in the list does.
+/** The signs on the map of the 8 places, which have numbers. */
 export const markers = (page: Page) => page.getByRole('button', { name: /^\d+ / })
+/** Every sign on a map, also the one of a dot that was clicked. */
+export const allSigns = (page: Page) => page.locator('.mark')
 export const chosen = (page: Page) => page.getByRole('region', { name: 'The chosen place' })
 export const heading = (page: Page) => page.getByRole('heading', { level: 1 })
 export const list = (page: Page) => page.getByRole('region', { name: 'The places' }).getByRole('listitem')
 export const newPlaces = (page: Page) => page.getByRole('button', { name: 'Search this area' })
+export const allPlaces = (page: Page) => page.getByRole('switch', { name: 'All places' })
 export const inList = (page: Page, place: string) =>
   page.getByRole('region', { name: 'The places' }).getByRole('button', { name: new RegExp(`^${place}( ?,|$)`) })
 export const onMap = (page: Page, place: string) => page.getByRole('button', { name: new RegExp(`^\\d+ ${place}(,|$)`) })

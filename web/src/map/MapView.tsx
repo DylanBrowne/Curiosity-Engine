@@ -2,7 +2,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { contains, outward, type Point, type Section } from '../geo.ts'
-import type { PlaceSet, Size, View } from '../explore/sets.ts'
+import { chosenIn, type PlaceSet, type Size, type View } from '../explore/sets.ts'
 import { PHONE } from '../parts/phone.ts'
 import { Plate } from '../parts/Plate.tsx'
 import { words } from '../words.ts'
@@ -12,7 +12,8 @@ import { createMap, type MapHandle, type PaddingOptions } from './create.ts'
 import { MapCredit } from './MapCredit.tsx'
 import { covered } from './padding.ts'
 import { Shore, type Reach } from './Shore.tsx'
-import { mapVariables } from './style.ts'
+import { mapVariables, type Dot } from './style.ts'
+import { useMapTheme } from './theme.ts'
 import { ZoomButtons } from './ZoomButtons.tsx'
 import './map.css'
 import './MapView.css'
@@ -39,9 +40,14 @@ function reveal(map: MapHandle, point: Point) {
 
 /** For a screen of another size: what the set was asked for again, or, once the reader moved the map, only the chosen one. */
 function adapt(map: MapHandle, set: PlaceSet, moved: boolean) {
-  // The part that was asked for. Without one, the whole region was, and the places say how far that is.
-  if (!moved) return map.fit(set.section ?? boundsOf(set.places.map((place) => place.location)))
-  const chosen = set.places.find((place) => place.qid === set.selected)
+  if (!moved) {
+    // The part that was asked for. Without one, the whole region was, and the places say how far that is.
+    const { west, south, east, north } = set.section ?? boundsOf(set.places.map((place) => place.location))
+    // The place of a dot can lie outside of it.
+    const beside = set.beside ? [set.beside.location] : []
+    return map.fit(boundsOf([{ lat: south, lon: west }, { lat: north, lon: east }, ...beside]))
+  }
+  const chosen = chosenIn(set)
   if (chosen) reveal(map, chosen.location)
 }
 
@@ -51,6 +57,9 @@ export type MapViewProps = {
   opening: Section
   onSelect: (qid: string) => void
   onView: (view: View) => void
+  /** The places for the quiet dots, those of the set among them. Null for no dots. */
+  dots: readonly Dot[] | null
+  onDot: (qid: string) => void
   handle: Ref<MapHandle | null>
   onMissing: () => void
   /** The map is there. */
@@ -59,8 +68,9 @@ export type MapViewProps = {
   creditPlace: HTMLElement | null
 }
 
-export default function MapView({ set, opening, onSelect, onView, handle, onMissing, onReady, creditPlace }: MapViewProps) {
+export default function MapView({ set, opening, onSelect, onView, dots, onDot, handle, onMissing, onReady, creditPlace }: MapViewProps) {
   const [map, setMap] = useState<MapHandle | null>(null)
+  const theme = useMapTheme()
   const [lying, setLying] = useState(() => window.matchMedia(PHONE).matches)
   const box = useRef<HTMLDivElement>(null)
   const padding = useRef<PaddingOptions>({ top: 0, bottom: 0, left: 0, right: 0 })
@@ -73,10 +83,10 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
   // The screen the view was made for, and whether the reader has moved the map since the set came.
   const sized = useRef<{ size: Size; lying: boolean } | null>(null)
   const moved = useRef(false)
-  const latest = useRef({ set, opening, onView, onMissing, onReady })
+  const latest = useRef({ set, opening, onView, onDot, onMissing, onReady })
 
   useLayoutEffect(() => {
-    latest.current = { set, opening, onView, onMissing, onReady }
+    latest.current = { set, opening, onView, onDot, onMissing, onReady }
   })
 
   const keep = (view: View) => latest.current.onView({ ...view, moved: moved.current })
@@ -153,6 +163,7 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
       onMoved: () => {
         moved.current = true
       },
+      onDot: (qid) => latest.current.onDot(qid),
       onFail: () => latest.current.onMissing(),
       signal: stop.signal,
     }).then((ready) => {
@@ -195,15 +206,34 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
     [set?.id],
   )
 
+  // One of its own for each place of a dot, so that the signs of the others stay as they are.
+  const besides = useMemo(
+    () => document.createElement('div'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [set?.id, set?.beside?.qid],
+  )
+
+  // The places with their numbers, and the one of a dot, which has none. Not for another view or choice.
+  const places = set?.places
+  const beside = set?.beside
+  const signs = useMemo(() => {
+    const numbered = (places ?? []).flatMap((place, index) => {
+      const element = elements.get(place.qid)
+      return element ? [{ place, element, number: index + 1 }] : []
+    })
+    return beside ? [...numbered, { place: beside, element: besides, number: null }] : numbered
+  }, [places, beside, elements, besides])
+
+  useEffect(() => {
+    map?.put(signs.map(({ place, element }) => ({ point: place.location, element, above: place.qid === set?.selected })))
+  }, [map, signs, set?.selected])
+
+  // A place with a sign has no dot under it.
   useEffect(() => {
     if (!map) return
-    map.put(
-      (set?.places ?? []).flatMap((place) => {
-        const element = elements.get(place.qid)
-        return element ? [{ point: place.location, element, above: place.qid === set?.selected }] : []
-      }),
-    )
-  }, [map, elements, set?.places, set?.selected])
+    const signed = new Set(signs.map(({ place }) => place.qid))
+    map.dots((dots ?? []).filter((dot) => !signed.has(dot.qid)))
+  }, [map, dots, signs])
 
   // The map moves by itself for a new set only if it has to: see each case. A layout effect, so that
   // it sees the map before anyone hears that the new list made its box lower.
@@ -263,6 +293,7 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
   useEffect(() => {
     if (!map || !set || chosen.current === set.selected) return
     chosen.current = set.selected
+    // Not for the place of a dot: the reader has just clicked it, so it is in sight.
     const place = set.places.find((one) => one.qid === set.selected)
     if (place) reveal(map, place.location)
   }, [map, set])
@@ -277,25 +308,23 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
           else makeRoom()
         }}
       >
-        <div ref={box} className="map-ground" style={mapVariables} />
+        <div ref={box} className="map-ground" style={mapVariables[theme]} />
       </Shore>
-      {set?.places.map((place, index) => {
-        const element = elements.get(place.qid)
-        if (!element) return null
-        return createPortal(
+      {set && signs.map(({ place, element, number }) =>
+        createPortal(
           <>
             <button
               type="button"
               className="mark"
               aria-pressed={place.qid === set.selected}
-              aria-label={words.map.mark(index + 1, place.label, !place.hook)}
+              aria-label={words.map.mark(number, place.label, !place.hook)}
               onClick={() => onSelect(place.qid)}
               // By keyboard one can reach a marker that is out of sight.
               onFocus={(event) => {
                 if (map && event.currentTarget.matches(':focus-visible')) reveal(map, place.location)
               }}
             >
-              <Plate number={index + 1} lesser={!place.hook} chosen={place.qid === set.selected} />
+              <Plate number={number ?? undefined} lesser={!place.hook} chosen={place.qid === set.selected} />
             </button>
             {/* Beside the button: inside, a checker reads it as one word with the number. */}
             <span className="tag" aria-hidden="true">
@@ -304,8 +333,8 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
           </>,
           element,
           `${set.id} ${place.qid}`,
-        )
-      })}
+        ),
+      )}
       {map && <ZoomButtons map={map} />}
       {creditPlace && createPortal(<MapCredit />, creditPlace)}
     </>

@@ -1,7 +1,7 @@
 // Is every text of the app easy enough to read? Calculated from the colors themselves, so that a
 // later change of one fails here.
 import { expect, test } from 'vitest'
-import { mapColors, mapVariables, waterTextStrong } from '../map/style.ts'
+import { DOT_SIZES, dotColors, mapColors, mapVariables } from '../map/style.ts'
 import { onPaper, PAPER, PAPER_STRENGTH, ratio, themes, type Theme } from './contrast.ts'
 import css from './tokens.css?raw'
 
@@ -82,40 +82,36 @@ test.each(high)('%s: high contrast keeps the color of the page and shows no pape
   expect(all[theme]['--rough']).toBe('0')
 })
 
-// The map is the same by day and by night.
-const onMap = [
-  ['names of streets and parts of town', mapColors.text, mapColors.land],
-  ['names of cities', mapColors.cityText, mapColors.land],
-  ['names on the water', mapColors.waterText, mapColors.water],
-] as const
+// There are two maps, and what holds for one holds for the other.
+const maps = ['light', 'dark'] as const
 
-test.each(onMap)('the map: %s have at least 4.5:1', (_, text, ground) => {
-  expect(ratio(text, ground)).toBeGreaterThanOrEqual(4.5)
+test.each(maps)('the %s map: names have at least 4.5:1, and with high contrast 7:1', (which) => {
+  const { text, cityText, waterText, waterTextStrong, land, water } = mapColors[which]
+  expect(ratio(waterText, water)).toBeGreaterThanOrEqual(4.5)
+  expect(ratio(text, land)).toBeGreaterThanOrEqual(7)
+  expect(ratio(cityText, land)).toBeGreaterThanOrEqual(7)
+  expect(ratio(waterTextStrong, water)).toBeGreaterThanOrEqual(7)
 })
 
-test('the map: with high contrast every name has at least 7:1', () => {
-  expect(ratio(mapColors.text, mapColors.land)).toBeGreaterThanOrEqual(7)
-  expect(ratio(mapColors.cityText, mapColors.land)).toBeGreaterThanOrEqual(7)
-  expect(ratio(waterTextStrong, mapColors.water)).toBeGreaterThanOrEqual(7)
-})
-
-test('the map: the credit has at least 7:1 over whatever lies under its ground', () => {
-  const ground = mapVariables['--map-credit-ground']!
-  for (const under of [mapColors.land, mapColors.water, mapColors.green, mapColors.major, mapColors.path, mapColors.ferry]) {
-    expect(ratio(mapVariables['--map-focus']!, under, ground)).toBeGreaterThanOrEqual(7)
+test.each(maps)('the %s map: the credit has at least 7:1 over whatever lies under its ground', (which) => {
+  const { land, water, green, major, path, ferry } = mapColors[which]
+  const ground = mapVariables[which]['--map-credit-ground']!
+  for (const under of [land, water, green, major, path, ferry]) {
+    expect(ratio(mapVariables[which]['--map-focus']!, under, ground)).toBeGreaterThanOrEqual(7)
   }
 })
 
 // What can be pressed on the map is seen by its own color or by its border.
 test.each(high)('%s: with high contrast a button on the map has an edge of at least 3:1', (theme) => {
-  for (const ground of [mapColors.land, mapColors.water, mapColors.green]) {
+  const { land, water, green } = mapColors[theme === 'darkHigh' ? 'dark' : 'light']
+  for (const ground of [land, water, green]) {
     const edges = [all[theme]['--piece']!, all[theme]['--line']!].map((edge) => ratio(edge, ground))
     expect(Math.max(...edges)).toBeGreaterThanOrEqual(3)
   }
 })
 
 // The paper. Behind the page it shows as strongly as --rough says, on the buttons fully, and over the
-// canvas of the map by half. Each color is held against the darkest and the lightest point of the scan.
+// canvas of the map as --map-rough says. Each color is held against the darkest and the lightest point of the scan.
 // With high contrast no paper is drawn: the text is held by the tests further up, and the marks below.
 
 /** What a ground is made of with the paper on it, at one point of the scan. */
@@ -169,30 +165,63 @@ test.each(high)('%s: with high contrast every ring and border that marks somethi
 // The numbers in the signs on a map, which no paper lies over.
 test.each([...usual, ...high])('%s: the number of a sign on the map has the contrast of text', (theme) => {
   const least = theme === 'dark' || theme === 'light' ? 4.5 : 7
-  expect(ratio(all[theme]['--plate-ink']!, mapVariables['--mark']!)).toBeGreaterThanOrEqual(least)
-  expect(ratio(all[theme]['--on-plate-chosen']!, mapVariables['--mark-chosen']!)).toBeGreaterThanOrEqual(least)
+  const signs = mapVariables[theme === 'dark' || theme === 'darkHigh' ? 'dark' : 'light']
+  expect(ratio(signs['--mark-ink']!, signs['--mark']!)).toBeGreaterThanOrEqual(least)
+  expect(ratio(all[theme]['--on-plate-chosen']!, signs['--mark-chosen']!)).toBeGreaterThanOrEqual(least)
 })
 
-/** A color of the map against its ground, both under the paper that lies over the canvas. */
-const underPaper = (color: string, ground: string) =>
-  Math.min(...PAPER.map.map((grey) => ratio(onPaper(color, grey, PAPER_STRENGTH.map), onPaper(ground, grey, PAPER_STRENGTH.map))))
+/** A color of a map against its ground, both under the paper that lies over the canvas. */
+const underPaper = (which: (typeof maps)[number], color: string, ground: string) => {
+  const rough = Number(all[which]['--map-rough'])
+  return Math.min(...PAPER.map.map((grey) => ratio(onPaper(color, grey, rough), onPaper(ground, grey, rough))))
+}
 
-test('the map: under its paper the names on land have at least 4.5:1', () => {
-  expect(underPaper(mapColors.text, mapColors.land)).toBeGreaterThanOrEqual(4.5)
-  expect(underPaper(mapColors.cityText, mapColors.land)).toBeGreaterThanOrEqual(4.5)
+test.each(maps)('the %s map: under its paper the names on land have at least 4.5:1', (which) => {
+  const { text, cityText, land } = mapColors[which]
+  expect(underPaper(which, text, land)).toBeGreaterThanOrEqual(4.5)
+  expect(underPaper(which, cityText, land)).toBeGreaterThanOrEqual(4.5)
 })
 
-test('the map: its signs and rings have at least 3:1 on land, water and green', () => {
-  for (const ground of [mapColors.land, mapColors.water, mapColors.green]) {
+test('the dark map: under its paper the names on the water have it too', () => {
+  expect(underPaper('dark', mapColors.dark.waterText, mapColors.dark.water)).toBeGreaterThanOrEqual(4.5)
+})
+
+test.each(maps)('the %s map: its signs and rings have at least 3:1 on land, water and green', (which) => {
+  const { land, water, green } = mapColors[which]
+  const of = (name: string) => mapVariables[which][name as '--mark']!
+  for (const ground of [land, water, green]) {
     // The ring of the canvas lies under the paper.
-    expect(underPaper(mapVariables['--map-focus']!, ground)).toBeGreaterThanOrEqual(3)
-    // Markers and buttons lie over it. The chosen sign is told by its dark rim.
-    for (const mark of ['--map-focus', '--mark', '--map-ink'] as const) {
-      expect(ratio(mapVariables[mark]!, ground)).toBeGreaterThanOrEqual(3)
-    }
+    expect(underPaper(which, of('--map-focus'), ground)).toBeGreaterThanOrEqual(3)
+    // Markers and buttons lie over it.
+    expect(ratio(of('--map-focus'), ground)).toBeGreaterThanOrEqual(3)
+    expect(ratio(of('--mark'), ground)).toBeGreaterThanOrEqual(3)
+    // The chosen sign is told by its dark rim on the light map, and by its own color on the dark one.
+    expect(Math.max(ratio(of('--map-ink'), ground), ratio(of('--mark-chosen'), ground))).toBeGreaterThanOrEqual(3)
     // A button on the map has a dark and a light line around it.
     expect(Math.max(ratio(all.dark['--ring-dark']!, ground), ratio(all.dark['--ring-light']!, ground))).toBeGreaterThanOrEqual(3)
   }
+})
+
+// Dylan's condition for the dots: clearly visible on both maps, and smaller than the signs.
+test.each(maps)('the %s map: a dot has at least 3:1 on all that fills an area, and on small streets', (which) => {
+  const { land, water, green, building, minor } = mapColors[which]
+  for (const ground of [land, water, green, building, minor]) {
+    expect(underPaper(which, dotColors[which].fill, ground)).toBeGreaterThanOrEqual(3)
+    expect(ratio(dotColors[which].fill, ground)).toBeGreaterThanOrEqual(3)
+  }
+})
+
+// A main road, a path and a ferry line are thin, and some are about as light as the dot.
+test.each(maps)('the %s map: where a dot lies on a line it is told by its rim, with at least 3:1', (which) => {
+  expect(underPaper(which, dotColors[which].rim, dotColors[which].fill)).toBeGreaterThanOrEqual(3)
+})
+
+test('a dot with its rim is less than half as wide as a sign, at every zoom', () => {
+  // The sign of map.css, 1.5625rem, with an edge of 2px at each side.
+  const sign = 1.5625 * 16 + 2 * 2
+  // Between two of these it grows evenly, and before the first and after the last it stays.
+  for (const { radius, rim } of DOT_SIZES) expect(2 * (radius + rim)).toBeLessThan(sign / 2)
+  expect(DOT_SIZES.length).toBeGreaterThan(1)
 })
 
 // Too faint by calculation, in the normal look. These are colors of the picked look, so they stay until
@@ -203,7 +232,7 @@ test('known to be too faint', () => {
   const pressed = (theme: Theme) =>
     Math.min(...PAPER.calm.map((grey) => ratio(papered(theme, 'page', grey)[0], ...papered(theme, 'pressed', grey))))
   const found = {
-    'names on the water, under the paper of the map (4.5)': underPaper(mapColors.waterText, mapColors.water),
+    'names on the water, under the paper of the light map (4.5)': underPaper('light', mapColors.light.waterText, mapColors.light.water),
     'dark: the sign of the list on the page (3)': onBoth('dark', '--plate', 'page'),
     'light: the chosen sign of the list on the page (3)': onBoth('light', '--plate-chosen', 'page'),
     'light: the chosen sign of the list on its pressed row (3)': onBoth('light', '--plate-chosen', 'pressed'),
@@ -212,7 +241,7 @@ test('known to be too faint', () => {
   }
 
   expect(Object.fromEntries(Object.entries(found).map(([what, value]) => [what, Number(value.toFixed(2))]))).toEqual({
-    'names on the water, under the paper of the map (4.5)': 3.62,
+    'names on the water, under the paper of the light map (4.5)': 3.62,
     'dark: the sign of the list on the page (3)': 1.54,
     'light: the chosen sign of the list on the page (3)': 1.23,
     'light: the chosen sign of the list on its pressed row (3)': 1.02,

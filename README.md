@@ -31,9 +31,9 @@ PostgreSQL through layered `raw` → `staging` → `curated` storage.
   and wheelchair access, and reports where OpenStreetMap and Wikidata disagree. It also checks that a
   linked feature has the place's name: in doubt, its address and website are not to be shown. That data
   stays in its own tables because of its license.
-- A read-only web API answers four requests: the page of a place or topic, other places near a place, places worth
-  suggesting in a part of the map, and a random one, within a distance if asked. It runs on this computer only, there is
-  no hosting yet.
+- A read-only web API answers five requests: the page of a place or topic, other places near a place, places worth
+  suggesting in a part of the map, where all of those are, and a random one, within a distance if asked. It runs on this
+  computer only, there is no hosting yet.
 - A web app in `web/`: a map with up to 8 places and the reason to go to the chosen one, a page for every place and
   topic, your location if you want it, settings, and an About page with the sources and what happens to your data. It runs
   on this computer only, see [The web app](#the-web-app).
@@ -647,13 +647,14 @@ It never comes back by itself.
 
 ### The API
 
-The API is a program of its own in `api/`. It reads the graph and answers four requests, as JSON:
+The API is a program of its own in `api/`. It reads the graph and answers five requests, as JSON:
 
 | Request | Answer |
 |---|---|
 | `GET /api/v1/items/{qid}` | The page of a place or topic, by its Wikidata ID. Its places nearby are picked anew at each request. |
 | `GET /api/v1/items/{qid}/nearby` | Other places near a place, picked like those on its page, without the ones in `exclude`. |
 | `GET /api/v1/suggestions` | Up to 8 suggested places in a part of the map, or from everywhere, without the ones in `exclude`. How they are picked may change. |
+| `GET /api/v1/suggestions/positions` | Where all suggested places are, for the dots of the map: `{ "places": [ { "qid", "lat", "lon" } ] }`. |
 | `GET /api/v1/suggestions/random` | A random place from `curated.suggestion`, with its page. One in five is a lesser-known one, without a hook. If the range has none of the wanted kind, the other kind answers. How it is picked may change. |
 
 It can only read: its database user, `curiosity_api`, may read 13 tables of `curated` and change nothing. It answers
@@ -836,6 +837,8 @@ Open <http://127.0.0.1:5173>. The app sends its requests to `/api` there, and th
 **What you can do:**
 
 - On the map: choose one of the places, move the map anywhere and ask for "Search this area", and go back to earlier ones.
+- "All places" on the map shows every other suggested place as a small dot. It is off at first. A click on a dot shows
+  its place beside the map, like one of the 8.
 - "See what's around you" shows places near you and how far each is, after your browser has asked you. From your first
   yes on the app opens there, if your browser allows it; "Settings" can change that. The exact position stays in your
   browser.
@@ -844,8 +847,9 @@ Open <http://127.0.0.1:5173>. The app sends its requests to `/api` there, and th
   there if there is something for it, and each names its source.
 - "Directions" opens Google Maps, Apple Maps or Waze, and can remember the choice.
 - "Show on the map" shows the place again among up to 7 others within about 10 km.
-- By keyboard one reaches everything. A screen reader hears when new places have come. High contrast, less motion
-  and light or dark follow the device until you choose otherwise, and the text follows the size set in the browser.
+- By keyboard one reaches everything but the small dots; "Search this area" leads to the same places. A screen reader hears
+  when new places have come. High contrast, less motion and light or dark, the map included, follow the device until you
+  choose otherwise, and the text follows the size set in the browser.
 - On a phone, and wherever the map is as high as the window, one finger scrolls the page and two move the map.
 - "Settings" has light or dark, the size of the text, high contrast, less motion, the app for directions (also to change a
   remembered one), miles or kilometers, and a way to start over.

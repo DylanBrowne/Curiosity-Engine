@@ -36,6 +36,17 @@ class SuggestionRepository {
             )
             """;
 
+    /** In a fixed order, so that two answers from the same graph are the same. */
+    private static final String POSITIONS = """
+            select g.qid, st_y(i.geog::geometry) as lat, st_x(i.geog::geometry) as lon
+            from curated.suggestion g
+            join curated.item i using (qid)
+            order by g.qid
+            """;
+
+    /** 5 decimals of a degree, about a meter. */
+    private static final double DECIMALS = 1e5;
+
     private final JdbcClient jdbc;
 
     SuggestionRepository(JdbcClient jdbc) {
@@ -82,6 +93,18 @@ class SuggestionRepository {
         return query(DISTANCES + "select km from d order by greatest(" + String.join(", ", misses) + ") limit 1", range)
                 .query(Double.class)
                 .optional();
+    }
+
+    /** Where every place is that may be suggested. Empty if there is none. */
+    List<PlacePosition> positions() {
+        return jdbc.sql(POSITIONS)
+                .query((row, number) -> new PlacePosition(
+                        row.getString("qid"), rounded(row.getDouble("lat")), rounded(row.getDouble("lon"))))
+                .list();
+    }
+
+    private static double rounded(double degrees) {
+        return Math.round(degrees * DECIMALS) / DECIMALS;
     }
 
     /** A parameter that the statement does not name is left unused. */

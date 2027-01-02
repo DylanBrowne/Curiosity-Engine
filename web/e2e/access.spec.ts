@@ -5,7 +5,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page } from '@playwright/test'
 import { PAPER, PAPER_STRENGTH } from '../src/styles/contrast.ts'
 import {
-  chosen, cutOff, grid, heading, inList, itemPage, link, markers, names, neighbor, neighbors, rest, scriptedLocation, sideways,
+  allPlaces, allSigns, chosen, cutOff, grid, heading, inList, itemPage, link, markers, names, neighbor, neighbors, rest, scriptedLocation, sideways,
   standIn, test, translate, type StandInOptions,
 } from './standin.ts'
 
@@ -49,6 +49,33 @@ async function explore(page: Page): Promise<void> {
   await page.goto('/')
   await expect(markers(page)).toHaveCount(8)
   await rest(page)
+}
+
+/** Clicks a dot between the signs, as far from each of them as can be: close to one it would cover it. */
+async function clickSomeDot(page: Page): Promise<void> {
+  // On a low window the switch below the map was scrolled to.
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+  const spots = await allSigns(page).evaluateAll((all) => {
+    const at = all.map((one) => one.getBoundingClientRect()).map(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))
+    const between = (side: 'x' | 'y') => {
+      const values = at.map((one) => one[side])
+      const from = Math.min(...values)
+      return Array.from({ length: 21 }, (_, step) => from + ((Math.max(...values) - from) * step) / 20)
+    }
+    const alone = ({ x, y }: { x: number; y: number }) => Math.min(...at.map((one) => Math.hypot(one.x - x, one.y - y)))
+    return between('x')
+      .flatMap((x) => between('y').map((y) => ({ x, y })))
+      .filter(({ x, y }) => document.elementFromPoint(x, y)?.tagName === 'CANVAS')
+      .sort((a, b) => alone(b) - alone(a))
+  })
+  const spot = spots[0]!
+  // The map says so once the dots are there.
+  await expect.poll(async () => {
+    await page.mouse.move(spot.x + 1, spot.y)
+    await page.mouse.move(spot.x, spot.y)
+    return page.locator('.maplibregl-canvas').evaluate((one) => one.style.cursor)
+  }).toBe('pointer')
+  await page.mouse.click(spot.x, spot.y)
 }
 
 async function fullPage(page: Page): Promise<void> {
@@ -103,6 +130,39 @@ const SCREENS: Screen[] = [
       await page.goto('/')
       await expect(text(page, 'The map is missing. The places are in the list.')).toBeVisible()
       await names(page)
+    },
+  },
+  {
+    name: 'Explore with all places',
+    open: async (page) => {
+      await explore(page)
+      await allPlaces(page).click()
+      await expect(allPlaces(page)).toBeChecked()
+      await expect(allPlaces(page)).toHaveAttribute('aria-busy', 'false')
+    },
+  },
+  {
+    name: 'Explore with the place of a dot',
+    open: async (page) => {
+      const all = grid(25, 25)
+      await page.route(/\/api\/v1\/items\/Q\d+$/, (route) => {
+        const number = Number(route.request().url().split('Q').at(-1))
+        return route.fulfill({ json: itemPage(number, { location: all[number - 1]!.location }) })
+      })
+      await explore(page)
+      await allPlaces(page).click()
+      await clickSomeDot(page)
+      await expect(allSigns(page)).toHaveCount(9)
+      await rest(page)
+    },
+  },
+  {
+    name: 'Explore where the other places could not be loaded',
+    options: { fail: { api: [1] } },
+    open: async (page) => {
+      await explore(page)
+      await allPlaces(page).click()
+      await expect(text(page, 'The other places could not be loaded')).toBeVisible()
     },
   },
   { name: 'a page with everything', open: fullPage },
@@ -432,7 +492,7 @@ const laid = (of: Locator, part: string | null = null) =>
   of.evaluate((element, pseudo) => {
     const style = getComputedStyle(element, pseudo)
     const blend = pseudo === '::after' ? style.mixBlendMode : style.backgroundBlendMode.split(', ')[0]
-    return { blend, strength: Number(style.opacity), rough: Number(style.getPropertyValue('--rough')) }
+    return { blend, strength: Number(style.opacity), rough: Number(style.getPropertyValue(pseudo === '::after' ? '--map-rough' : '--rough')) }
   }, part)
 
 test('the paper is laid on as strongly as the calculation of the contrast takes it', async ({ page }) => {
@@ -447,6 +507,8 @@ test('the paper is laid on as strongly as the calculation of the contrast takes 
     for (const piece of [page.locator('.mapped .controls .button').first(), page.locator('.zoom')]) {
       expect(await laid(piece)).toMatchObject({ blend: 'hard-light', strength: PAPER_STRENGTH.buttons })
     }
-    expect(await laid(page.locator('.map-paper'), '::after')).toMatchObject({ blend: 'hard-light', strength: PAPER_STRENGTH.map })
+    const over = await laid(page.locator('.map-paper'), '::after')
+    expect(over).toMatchObject({ blend: 'hard-light', strength: colorScheme === 'dark' ? 0.3 : 0.5 })
+    expect(over.strength).toBe(over.rough)
   }
 })

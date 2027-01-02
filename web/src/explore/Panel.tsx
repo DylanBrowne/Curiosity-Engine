@@ -2,6 +2,7 @@ import type { Ref } from 'react'
 import { Link } from 'react-router'
 import type { PlaceCard } from '../api/client.ts'
 import { distance, meters, type Point } from '../geo.ts'
+import { Wait } from '../frame/Wait.tsx'
 import { Credits } from '../parts/Credits.tsx'
 import { Picture } from '../parts/Picture.tsx'
 import { sentence } from '../parts/sentence.ts'
@@ -11,10 +12,13 @@ import { words } from '../words.ts'
 import type { Notice } from './sets.ts'
 
 /** The chosen place: its name, the reason to go and the way to its page, then its picture. */
-export function Panel({ heading, place, notices, position }: {
+export function Panel({ heading, place, waiting, notices, position }: {
   heading: Ref<HTMLHeadingElement>
   place: PlaceCard | null
-  notices: Exclude<Notice, null>[]
+  /** The place of a dot is on its way. Until it comes, the one before stays. */
+  waiting: boolean
+  /** What came with the places, and what became of the others. */
+  notices: (Exclude<Notice, null> | 'othersNotLoaded' | 'placeNotLoaded')[]
   /** Where the reader is, if that is known. */
   position: Point | null
 }) {
@@ -26,6 +30,7 @@ export function Panel({ heading, place, notices, position }: {
   return (
     <section className={image ? 'reading' : 'reading bare'} aria-label={words.places.chosen}>
       <div className="words">
+        {waiting && <Wait what={words.places.loadingPlace} />}
         {notices.map((notice) => <p key={notice} className="small notice">{words.places[notice]}</p>)}
         {/* Always the same element, so that the focus stays on it while the places come. */}
         <h1 ref={heading} tabIndex={-1}>

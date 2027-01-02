@@ -59,6 +59,20 @@ class SuggestionService {
         return new Places(pages.cards(picks.qids()), picks.total(), picks.open() - picks.qids().size());
     }
 
+    /**
+     * Where all places are that may be suggested.
+     *
+     * @throws NoSuggestionsException if there is no place to suggest at all
+     */
+    @ReadsOneGraph
+    PlacePositions positions() {
+        List<PlacePosition> positions = suggestions.positions();
+        if (positions.isEmpty()) {
+            throw new NoSuggestionsException();
+        }
+        return new PlacePositions(positions);
+    }
+
     /** Why nothing was picked. Without ends every place counts, so then there is none. */
     private RuntimeException nothingFor(Range range) {
         if (range.hasEnds()) {

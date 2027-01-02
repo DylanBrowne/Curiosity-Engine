@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest'
-import { measure } from './covers.ts'
+import { coversIn, measure } from './covers.ts'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -34,6 +34,15 @@ test('buttons in two rows ask for the room of both', () => {
   at(find('button:last-child'), 20, 532, 200, 48)
 
   expect(measure(at(find('#map'), 0, 0, 360, 600), find('#stage')).covers.bottom).toBe(126)
+})
+
+test('a switch at the top of the map asks for the room that it takes', () => {
+  document.body.innerHTML = '<div id="stage" class="stage"><div id="map"></div><button class="all-places"></button><div class="controls"></div></div>'
+  const find = (selector: string) => document.querySelector(selector)!
+  at(find('.all-places'), 380, 20, 150, 42)
+
+  expect(measure(at(find('#map'), 0, 0, 600, 600), find('#stage')).covers).toEqual({ top: 62, bottom: 0, right: 0 })
+  expect(coversIn(find('#stage'))).toEqual([find('.all-places')])
 })
 
 test('the buttons count as covering the foot, also where a high shore lifts them into the upper half', () => {

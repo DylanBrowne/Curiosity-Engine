@@ -17,7 +17,7 @@
   --piece-hover: #1f455a;
   --pressed: rgb(2 12 20 / .3);
   --plate: #1f4a5f;
-  /* The signs keep these by day and by night, like the map. */
+  /* The signs of a list keep these by day and by night. Those on a map have the map's (map/style.ts). */
   --plate-ink: #eef2f1;
   --plate-chosen: #efc3a9;
   --on-plate-chosen: #14222b;
@@ -34,7 +34,7 @@
   --lie-up: 0 -6px 18px rgb(2 10 16 / .35);
   /* Over the page while a question is open. */
   --behind: rgb(4 16 25 / .6);
-  /* The two lines of the focus ring of a button on the map, the same by day and by night like the map. */
+  /* The two lines of the focus ring of a button on a map: one of them shows on each of the two maps. */
   --ring-dark: #0a2233;
   --ring-light: #fbf8ef;
   /* The shadows of the sheets of the shore: a wide soft one and a close one. */
@@ -42,6 +42,8 @@
   --shore-shadow-close: rgb(2 12 20 / .42);
   /* How strongly the paper shows. */
   --rough: .75;
+  /* The same over a map. Less on the dark one, where the light points of the scan show more. */
+  --map-rough: .3;
   color-scheme: dark;
 }
 
@@ -73,6 +75,7 @@
   --shore-shadow: rgb(2 12 20 / .187);
   --shore-shadow-close: rgb(2 12 20 / .231);
   --rough: .65;
+  --map-rough: .5;
   color-scheme: light;
 }
 

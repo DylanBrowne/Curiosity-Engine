@@ -40,7 +40,6 @@ hook stands next to it, because points alone give no reason to go.
 | Sending places, reports or photos | After accounts, see "What visitors send and keep" |
 | Terms of service, the full privacy policy, hosting, rate limits, the license notices of what the app ships (MapLibre, React, React Router and the text of the OFL for the fonts) | Before the app goes public |
 | 2FA, notifications, data collection preferences | Only if a need appears |
-| The other suggested places as quiet dots on the map, off at first | Its own step after the merge of M5 (Dylan, 2027-01-01). The 8 signs stay the main thing: no names, no counting, and a dot does not change once it was opened |
 | Search, a filter, a list of all places | Not planned |
 
 ## Anti-goals
@@ -151,6 +150,27 @@ then nothing hints at them.
   are visible.
 - What has been shown is remembered for the browser tab, not for longer (my call). Tomorrow a place may come again.
 
+**All other places, as quiet dots** (Dylan, 2027-01-01, built after the merge of M5; plan `2027-01-01-m5d-dots-and-dark-map.md`):
+
+- A switch, "All places", is off at first. Turned on, every suggested place that has no sign gets a small dot. It stands at the
+  top right of the map, beside the zoom, where the map keeps room anyway. In the row of the other buttons it broke that row on many
+  windows, and the map became up to a quarter smaller. On a phone it stands right below the map: in a corner of a phone's map it hid a
+  sign in 38 of 60 sets of the live data, or made the map a quarter smaller. Who never turns it on has the map as it was.
+- The 8 signs stay the main thing. A dot has no name and no number, is less than half as wide as a sign, and lies under the signs and the
+  names of the map. It has to be clearly visible on both maps (Dylan's condition): at least 3:1 against land, water, parks, buildings and
+  small streets, and a rim sets it apart from the lines it lies on.
+- **A click on a dot shows its place beside the map, like one of the 8** (Dylan, 2027-01-01; at first it opened the page): name, hook,
+  picture and "Open". The dot becomes a chosen sign with its name and without a number, as it is none of the 8. They stay, and in their
+  list none is chosen. The map does not move. With another choice the sign is the same dot again. "Back" from the page returns to the same
+  map with that place beside it. The nearest dot within 12 px counts, for a finger within 22 px.
+- The app asks for the page of the place, which holds all that is shown. Until the answer is there, the place before stays, after 0.3
+  seconds with a sign of loading. The newest choice wins, but new places that come, also those
+  that were asked for before, take its place. If the answer does not come, a sentence above the name says so.
+- "Search this area" takes that place away with the 8, and it counts as shown.
+- **A dot does not change once it was opened.** Nothing is counted and nothing is uncovered.
+- The switch stays as it is in the browser tab. "Reset all settings" turns it off. Without a map there is none.
+- If the dots cannot be loaded, the switch goes back to off, and a sentence above the name of the chosen place says so.
+
 **Your location:**
 
 - **The first time** the app opens on downtown Seattle and offers "See what's around you", a button on the map next to "Search this
@@ -239,9 +259,11 @@ lower case; four would not make a sentence that way and read "of the genre" (`ge
 
 | What | Where | How long |
 |---|---|---|
-| The sets of places, with selection and part of the map | the tab's `sessionStorage`, up to 20 sets | until the tab closes |
+| The sets of places, with selection, the place of a dot if that is chosen, and part of the map | the tab's `sessionStorage`, up to 20 sets | until the tab closes |
 | The IDs already shown | the same, up to 400 | the same |
 | Pages already opened, with their places nearby | memory, up to 30 | until a reload |
+| Whether "All places" is on | the tab's `sessionStorage` | until the tab closes, or "Reset" |
+| The positions of all places, once the switch was on | memory | until a reload, or "Reset" |
 | Settings | `localStorage` | until "Reset" |
 
 - Each set of places is a step in the browser's history, so "back" brings the previous set. Selecting a place or moving the map is no step.
@@ -251,7 +273,7 @@ lower case; four would not make a sentence that way and read "of the genre" (`ge
 
 ### 5. What the API gains
 
-Two new requests and three new fields. Nothing that exists changes its meaning, and the database does not change.
+Two new requests and three new fields, and since 2027-01-01 a third request, for the dots. Nothing that exists changes its meaning, and the database does not change.
 
 **`GET /api/v1/suggestions?west=&south=&east=&north=&include=&exclude=`**, places in a part of the map:
 
@@ -278,6 +300,10 @@ Two new requests and three new fields. Nothing that exists changes its meaning, 
 
 **`GET /api/v1/items/{qid}/nearby?exclude=`**, other places nearby: `{ "places": [ ], "total": 63, "remaining": 47 }`, with the entries and the
 rule of `nearby` on the page. An unknown item is a 404, a topic gets an empty list.
+
+**`GET /api/v1/suggestions/positions`**, where all suggested places are, for the dots: `{ "places": [ { "qid": "Q1", "lat": 47.6, "lon": -122.3 } ] }`.
+It takes no parameters, so the API does not learn which part of the map the reader looks at. The positions have 5 decimals, about a meter.
+No suggested place at all is a 503.
 
 **Three fields:** on the page `suggested` (may the app suggest this place?) and `nearbyTotal` (how many suggested places lie within 5 km), and
 `location` on each place nearby, which the small map needs.
@@ -322,7 +348,7 @@ each, as in the table, and not the switch of the look page, which cannot say "li
 A change shows at once, also on the map. Keyboard, screen reader and colors are no settings, they always work:
 
 - WCAG 2.2, level AA. With high contrast, text has at least 7:1.
-- Everything can be reached and used by keyboard, in a sensible order, with a visible focus. The markers on the map are real buttons.
+- Everything but the quiet dots (see Known limits) can be reached and used by keyboard, in a sensible order, with a visible focus. The markers on the map are real buttons.
 - After a change of screen the focus is on its heading. "8 new places" is announced.
 - Nothing is said by color alone.
 
@@ -395,7 +421,8 @@ and not generated, so it is made of real material:
 | Paper | A scan, calm and without grain. Buttons are pieces of the same paper; what is chosen is pressed into it. No gradients, no shine, few boxes |
 | Colors, dark | Page `#0c2536`, text `#e9eae4`, main button `#efc9b3`. Layers from navy over green to `#d9b8a2` |
 | Colors, light | Page `#e4e6e0`, text `#14272f`, main button `#1d4a5e` |
-| Map | The style Bright in our own colors (land `#f4f5ec`, water `#9fcbdc`, roads `#dcb878`), the same in dark and light. **Dylan wants it to stay exactly so** |
+| Map | The style Bright in our own colors (land `#f4f5ec`, water `#9fcbdc`, roads `#dcb878`). **Dylan wants it to stay exactly so** |
+| Map, dark | The same shapes in the colors of the evening (land `#1f4152`, water `#071c29`, roads `#94734a`), with cream signs, as navy ones would sink into the land. Dylan picked it on 2027-01-01 out of three and asked for more contrast between the colors of the land. It follows the theme at once, without a setting of its own |
 | Type | Mona Sans, large: text 18 px, the hook on Explore 23 px, the name 46 px. National Park for the names on the map. Both are under the OFL |
 | Settings | Two columns over the whole width, each setting with one line that explains it |
 
@@ -506,8 +533,8 @@ Ticked where a test shows it. The tests use a stand-in for the API and the map s
   The check does not measure contrast on the paper: see Known limits.
 - [x] The app without the map library is at most 150 KB of script, compressed.
   `scripts/size.mjs` (`npm run size`), which GitHub runs.
-- [ ] All tests, the type check and the production build pass on GitHub.
-  Shown by GitHub on the pull request.
+- [x] All tests, the type check and the production build pass on GitHub.
+  Both jobs, "web" and "build", succeeded on the last pull request of M5 (#17, 2027-01-01).
 
 ## Known limits
 
@@ -516,7 +543,16 @@ Ticked where a test shows it. The tests use a stand-in for the API and the map s
 - **No test on a real phone and with no real screen reader yet,** because the API answers this computer only. Narrow screens are tested in
   the browser of the computer, and what a screen reader would hear only by the names and roles in the page.
 - **Pages in English only,** until the step after M5. The browser's translation is a stopgap.
-- **Two places can lie on the same point** (11 points in the data). Then one marker hides the other, and the list shows both.
+- **Two places can lie on the same point** (11 points in the data). Then one marker hides the other, and the list shows both. Of two dots
+  on the same point only one can be clicked.
+- **The dots cannot be reached by keyboard or with a screen reader.** Several hundred stops for the Tab key would bury everything else. The
+  same places can be reached by moving the map with the arrow keys and using "Search this area".
+- **Downtown the dots lie close together** at the zoom the app opens with, and some cover each other. Zooming in separates them. A double click
+  zooms too, but its first click also chooses the dot under it, if there is one.
+- **The sign of a clicked dot can cover a sign beside it,** as the chosen one of two places that lie close together always does. The list
+  below the map has all 8.
+- **The name over the chosen sign can lie partly under the switch "All places",** if that sign is right below it (at 1,180 px in 3 of 24
+  sets of the live data, at 1,440 px in none). The name also stands beside the map.
 - **Many harmless places have no map on their page,** because nobody has read about them yet and the app cannot tell them from a private home.
 - **A place that closed last month can still be suggested** (ADR 0009). Sending a report comes after accounts.
 - **A map whose script did not load is tried again on the next screen with a map,** as Chromium allows it. Only Chromium was
@@ -528,10 +564,11 @@ Ticked where a test shows it. The tests use a stand-in for the API and the map s
   by hand in their own browser on 2027-01-01 and it worked. A yes for one visit only was not tried in Firefox or Safari.
 - **A position is not looked for again by itself.** Who travels with an open tab reads distances from the old spot until the next click on
   "See what's around you".
+- **A message on the map lifts the buttons** while it is there, as after a failed "Search this area". Then they can cover 1 or 2 signs.
 - **Some colors of the picked look are too faint by calculation, in the normal look** (`web/src/styles/contrast.test.ts`, "known to be
   too faint"). High contrast repairs them: no paper, darker names on the water, and a border around each sign of a list and around what
   is pressed in or chosen. On the
-  map, names on the water have 3.62:1 against the lightest point of the paper and 4.27:1 against the darkest (4.5:1 asked; 5.11:1
+  light map, names on the water have 3.62:1 against the lightest point of the paper and 4.27:1 against the darkest (4.5:1 asked; 5.11:1
   without paper). Against 3:1 for a mark: the sign of the list on the page in the dark theme (1.54), the chosen sign on the page and on
   its row in the light theme (1.23 and 1.02), and what is pressed in, as the chosen menu entry, against the page (1.08 dark, 1.20
   light). The number in the sign and the color of the words still differ. The shape that says "lesser known" is the sign itself, so in
