@@ -530,6 +530,45 @@
         ],
         "type" : "object"
       },
+      "PlacePosition" : {
+        "properties" : {
+          "lat" : {
+            "description" : "Latitude in degrees (WGS 84), with 5 decimals, which is about a meter.",
+            "format" : "double",
+            "type" : "number"
+          },
+          "lon" : {
+            "description" : "Longitude in degrees (WGS 84), with 5 decimals.",
+            "format" : "double",
+            "type" : "number"
+          },
+          "qid" : {
+            "description" : "The Wikidata ID, a Q and a number. `GET /api/v1/items/{qid}` answers with its page.",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "lat",
+          "lon",
+          "qid"
+        ],
+        "type" : "object"
+      },
+      "PlacePositions" : {
+        "properties" : {
+          "places" : {
+            "description" : "Every suggested place, with a hook or without. The positions come from Wikidata (CC0-1.0).",
+            "items" : {
+              "$ref" : "#/components/schemas/PlacePosition"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "places"
+        ],
+        "type" : "object"
+      },
       "Places" : {
         "properties" : {
           "places" : {
@@ -1006,6 +1045,48 @@
           }
         },
         "summary" : "Places worth suggesting in a part of the map",
+        "tags" : [
+          "suggestion-controller"
+        ]
+      }
+    },
+    "/api/v1/suggestions/positions" : {
+      "get" : {
+        "description" : "The ID and the position of every suggested place, for the points of a map. Nothing is picked and nothing is left out.",
+        "operationId" : "positions",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlacePositions"
+                }
+              }
+            },
+            "description" : "The places with their positions."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The request cannot be used. `detail` says why."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No answer can be given at the moment. Try again later."
+          }
+        },
+        "summary" : "Where all places worth suggesting are",
         "tags" : [
           "suggestion-controller"
         ]

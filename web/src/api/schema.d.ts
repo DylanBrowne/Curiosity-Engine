@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/suggestions/positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where all places worth suggesting are
+         * @description The ID and the position of every suggested place, for the points of a map. Nothing is picked and nothing is left out.
+         */
+        get: operations["positions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/suggestions/random": {
         parameters: {
             query?: never;
@@ -263,6 +283,24 @@ export interface components {
             qid: string;
             /** @description Covers what comes from Wikidata: the name, the description and the location. */
             source: components["schemas"]["Source"];
+        };
+        PlacePosition: {
+            /**
+             * Format: double
+             * @description Latitude in degrees (WGS 84), with 5 decimals, which is about a meter.
+             */
+            lat: number;
+            /**
+             * Format: double
+             * @description Longitude in degrees (WGS 84), with 5 decimals.
+             */
+            lon: number;
+            /** @description The Wikidata ID, a Q and a number. `GET /api/v1/items/{qid}` answers with its page. */
+            qid: string;
+        };
+        PlacePositions: {
+            /** @description Every suggested place, with a hook or without. The positions come from Wikidata (CC0-1.0). */
+            places: components["schemas"]["PlacePosition"][];
         };
         Places: {
             /** @description Up to 8 of the suggested places in the part of the map, spread over it. Some of them may be lesser known; then their `hook` is null. Empty if there are none, or if all of them are excluded. */
@@ -516,6 +554,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Places"];
+                };
+            };
+            /** @description The request cannot be used. `detail` says why. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No answer can be given at the moment. Try again later. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    positions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The places with their positions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacePositions"];
                 };
             };
             /** @description The request cannot be used. `detail` says why. */

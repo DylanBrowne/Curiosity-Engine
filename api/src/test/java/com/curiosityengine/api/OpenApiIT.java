@@ -29,6 +29,8 @@ class OpenApiIT extends ApiTestBase {
 
     private static final String SECTION = "/api/v1/suggestions";
 
+    private static final String POSITIONS = "/api/v1/suggestions/positions";
+
     /** Every record that a request answers with, and the problem answer of an error. */
     private static final Map<String, String> RECORDS = Map.ofEntries(
             Map.entry("Page", "page.Page"),
@@ -47,6 +49,8 @@ class OpenApiIT extends ApiTestBase {
             Map.entry("Trail", "page.Trail"),
             Map.entry("Visit", "page.Visit"),
             Map.entry("PlaceCard", "page.PlaceCard"),
+            Map.entry("PlacePosition", "suggestion.PlacePosition"),
+            Map.entry("PlacePositions", "suggestion.PlacePositions"),
             Map.entry("Places", "suggestion.Places"),
             Map.entry("Suggestion", "suggestion.Suggestion"));
 
@@ -59,10 +63,12 @@ class OpenApiIT extends ApiTestBase {
     void holdsEveryRequest() throws Exception {
         JsonNode paths = apiDocs().path("paths");
 
-        assertThat(paths.propertyNames()).containsExactlyInAnyOrder(ITEM, NEARBY, RANDOM, SECTION);
-        for (String path : List.of(ITEM, NEARBY, RANDOM, SECTION)) {
-            // A part of the map without places is an empty list, so that request has nothing to answer 404 with.
-            List<String> errors = path.equals(SECTION) ? List.of("400", "503") : List.of("400", "404", "503");
+        assertThat(paths.propertyNames()).containsExactlyInAnyOrder(ITEM, NEARBY, RANDOM, SECTION, POSITIONS);
+        for (String path : List.of(ITEM, NEARBY, RANDOM, SECTION, POSITIONS)) {
+            // A part of the map without places is an empty list, and all positions are asked for without a parameter,
+            // so those two have nothing to answer 404 with.
+            List<String> errors = path.equals(SECTION) || path.equals(POSITIONS)
+                    ? List.of("400", "503") : List.of("400", "404", "503");
             assertThat(paths.path(path).propertyNames()).containsExactly("get");
             JsonNode request = paths.path(path).path("get");
             assertThat(request.path("summary").asString("")).isNotBlank();
@@ -87,6 +93,7 @@ class OpenApiIT extends ApiTestBase {
         assertThat(parameterNames(paths.path(RANDOM))).containsExactly("lat", "lon", "minKm", "maxKm");
         assertThat(parameterNames(paths.path(SECTION))).containsExactly("west", "south", "east", "north",
                 "include", "exclude");
+        assertThat(parameterNames(paths.path(POSITIONS))).isEmpty();
     }
 
     @Test

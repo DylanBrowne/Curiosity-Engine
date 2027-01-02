@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { DOWNTOWN, around } from '../geo.ts'
-import { ApiError, getNearby, getPage, getPlaces } from './client.ts'
+import { ApiError, getNearby, getPage, getPlaces, getPositions } from './client.ts'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -56,6 +56,15 @@ describe('addresses', () => {
     await getPlaces({ section: { west: -122.40012, south: 47.50019, east: -122.20011, north: 47.70012 } })
 
     expect(fetch.mock.calls[0]?.[0]).toBe('/api/v1/suggestions?west=-122.401&south=47.5&east=-122.2&north=47.701')
+  })
+
+  test('all positions are asked for without a word about where the reader looks', async () => {
+    const answer = { places: [{ qid: 'Q1', lat: 47.6, lon: -122.3 }] }
+    const fetch = standIn(json(answer))
+
+    await expect(getPositions()).resolves.toEqual(answer)
+
+    expect(fetch.mock.calls.map((call) => call[0])).toEqual(['/api/v1/suggestions/positions'])
   })
 
   test('what is empty or missing is left out', async () => {
