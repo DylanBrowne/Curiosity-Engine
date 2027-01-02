@@ -1,7 +1,8 @@
 // The look of the two maps: the shapes of the style Bright in our own colors, one for the light theme and one
 // for the dark. All colors of a map are here and nowhere else.
 import type { CSSProperties } from 'react'
-import type { LayerSpecification, StyleSpecification } from './create.ts'
+import type { Point } from '../geo.ts'
+import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from './create.ts'
 
 export type MapTheme = 'light' | 'dark'
 
@@ -46,6 +47,19 @@ export const mapColors: Record<MapTheme, Colors> = {
     waterTextStrong: '#8fb9ca',
   },
 }
+
+/** The quiet dots. The rim sets one apart from a line it lies on, and from the next dot. */
+export const dotColors: Record<MapTheme, { fill: string; rim: string }> = {
+  light: { fill: '#16425a', rim: '#fbf8ef' },
+  dark: { fill: '#b9d0d6', rim: '#0b1f2b' },
+}
+
+/** How large a dot is at a zoom, in px. Between two of these it grows evenly. */
+export const DOT_SIZES = [
+  { zoom: 7, radius: 2.75, rim: 1 },
+  { zoom: 10.5, radius: 3.5, rim: 1.25 },
+  { zoom: 14, radius: 5, rim: 1.75 },
+]
 
 /** What lies on each map, for its style sheet. */
 export const mapVariables: Record<MapTheme, CSSProperties & Record<`--${string}`, string>> = {
@@ -150,4 +164,32 @@ export function recolor(style: StyleSpecification, font: string, theme: MapTheme
   // The icons of the style, which the look never shows.
   delete made.sprite
   return made
+}
+
+export type Dot = Point & { qid: string }
+
+/** A style of `recolor` with the quiet dots, which lie over everything but the names. */
+export function withDots(style: StyleSpecification, dots: readonly Dot[], theme: MapTheme): StyleSpecification {
+  const grows = (size: 'radius' | 'rim'): ExpressionSpecification =>
+    ['interpolate', ['linear'], ['zoom'], ...DOT_SIZES.flatMap((one) => [one.zoom, one[size]])]
+  const names = style.layers.findIndex((layer) => layer.type === 'symbol')
+  const at = names < 0 ? style.layers.length : names
+  const layer: LayerSpecification = {
+    id: 'dots',
+    type: 'circle',
+    source: 'dots',
+    paint: {
+      'circle-color': dotColors[theme].fill,
+      'circle-radius': grows('radius'),
+      'circle-stroke-color': dotColors[theme].rim,
+      'circle-stroke-width': grows('rim'),
+    },
+  }
+  // All in one shape: which dot was clicked is found by its place.
+  const geometry = { type: 'MultiPoint' as const, coordinates: dots.map(({ lon, lat }) => [lon, lat]) }
+  return {
+    ...style,
+    sources: { ...style.sources, dots: { type: 'geojson', data: { type: 'Feature', properties: {}, geometry } } },
+    layers: [...style.layers.slice(0, at), layer, ...style.layers.slice(at)],
+  }
 }

@@ -12,7 +12,7 @@ import { createMap, type MapHandle, type PaddingOptions } from './create.ts'
 import { MapCredit } from './MapCredit.tsx'
 import { covered } from './padding.ts'
 import { Shore, type Reach } from './Shore.tsx'
-import { mapVariables } from './style.ts'
+import { mapVariables, type Dot } from './style.ts'
 import { useMapTheme } from './theme.ts'
 import { ZoomButtons } from './ZoomButtons.tsx'
 import './map.css'
@@ -52,6 +52,9 @@ export type MapViewProps = {
   opening: Section
   onSelect: (qid: string) => void
   onView: (view: View) => void
+  /** The places for the quiet dots, those of the set among them. Null for no dots. */
+  dots: readonly Dot[] | null
+  onDot: (qid: string) => void
   handle: Ref<MapHandle | null>
   onMissing: () => void
   /** The map is there. */
@@ -60,7 +63,7 @@ export type MapViewProps = {
   creditPlace: HTMLElement | null
 }
 
-export default function MapView({ set, opening, onSelect, onView, handle, onMissing, onReady, creditPlace }: MapViewProps) {
+export default function MapView({ set, opening, onSelect, onView, dots, onDot, handle, onMissing, onReady, creditPlace }: MapViewProps) {
   const [map, setMap] = useState<MapHandle | null>(null)
   const theme = useMapTheme()
   const [lying, setLying] = useState(() => window.matchMedia(PHONE).matches)
@@ -75,10 +78,10 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
   // The screen the view was made for, and whether the reader has moved the map since the set came.
   const sized = useRef<{ size: Size; lying: boolean } | null>(null)
   const moved = useRef(false)
-  const latest = useRef({ set, opening, onView, onMissing, onReady })
+  const latest = useRef({ set, opening, onView, onDot, onMissing, onReady })
 
   useLayoutEffect(() => {
-    latest.current = { set, opening, onView, onMissing, onReady }
+    latest.current = { set, opening, onView, onDot, onMissing, onReady }
   })
 
   const keep = (view: View) => latest.current.onView({ ...view, moved: moved.current })
@@ -155,6 +158,7 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
       onMoved: () => {
         moved.current = true
       },
+      onDot: (qid) => latest.current.onDot(qid),
       onFail: () => latest.current.onMissing(),
       signal: stop.signal,
     }).then((ready) => {
@@ -206,6 +210,13 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
       }),
     )
   }, [map, elements, set?.places, set?.selected])
+
+  // A place with a sign has no dot under it.
+  useEffect(() => {
+    if (!map) return
+    const signs = new Set(set?.places.map((place) => place.qid))
+    map.dots((dots ?? []).filter((dot) => !signs.has(dot.qid)))
+  }, [map, dots, set?.places])
 
   // The map moves by itself for a new set only if it has to: see each case. A layout effect, so that
   // it sees the map before anyone hears that the new list made its box lower.

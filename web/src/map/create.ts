@@ -1,5 +1,5 @@
 // The only file that knows MapLibre. It loads after the first screen.
-import { Map as MapLibre, Marker, setWorkerUrl, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
+import { Map as MapLibre, Marker, setWorkerUrl, type MapMouseEvent, type PaddingOptions, type StyleSpecification } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import font from '@fontsource/national-park/files/national-park-latin-600-normal.woff2?url'
@@ -7,10 +7,10 @@ import type { Point, Section } from '../geo.ts'
 import type { Size, View } from '../explore/sets.ts'
 import { words } from '../words.ts'
 import { free, onEarth } from './padding.ts'
-import { recolor } from './style.ts'
+import { recolor, withDots, type Dot } from './style.ts'
 import { mapTheme, onMapTheme } from './theme.ts'
 
-export type { LayerSpecification, PaddingOptions, StyleSpecification } from 'maplibre-gl'
+export type { ExpressionSpecification, LayerSpecification, PaddingOptions, StyleSpecification } from 'maplibre-gl'
 
 setWorkerUrl(workerUrl)
 
@@ -22,10 +22,15 @@ const MIN_ZOOM = 5
 // The app marks its own moves and its changes of size. Every other move is the reader's.
 const APP = { app: true }
 const SIZED = { sized: true }
+// How far from the middle of a dot a click still counts, in px. A finger is less exact than a mouse.
+const REACH = 12
+const REACH_OF_FINGER = 22
 
 export type MapHandle = {
   /** The markers on the map, in the order of the Tab key. One that is there already stays, with its focus. */
   put(marks: { point: Point; element: HTMLElement; above: boolean }[]): void
+  /** The quiet dots, which take the place of those before. None if it is empty. */
+  dots(dots: readonly Dot[]): void
   /** Brings the section into the part that nothing covers. */
   fit(section: Section): void
   /** Goes to a view that was kept, gliding there unless `jump`. */
@@ -45,6 +50,9 @@ export type MapHandle = {
 
 const still = () => document.documentElement.dataset.motion === 'less'
 const strong = () => document.documentElement.dataset.contrast === 'more'
+/** Not every browser says what a click was made with. Then the device's usual pointer counts. */
+const byFinger = (event: MouseEvent) =>
+  'pointerType' in event && event.pointerType ? event.pointerType === 'touch' : window.matchMedia('(pointer: coarse)').matches
 const bounds = (s: Section): [[number, number], [number, number]] => [[s.west, s.south], [s.east, s.north]]
 
 /** The style, once the worker is there too: without it the map would stay empty and nobody would be told. */
@@ -84,6 +92,8 @@ export async function createMap(
     onView?(view: View): void
     /** The reader has moved the map, also if the app cut that move short. */
     onMoved?(): void
+    /** A dot was clicked. */
+    onDot?(qid: string): void
     /** The map that was made has to be given up: its data cannot be loaded at all. */
     onFail?(): void
     signal?: AbortSignal
@@ -94,7 +104,12 @@ export async function createMap(
 
   let map: MapLibre
   let read: StyleSpecification
-  const styled = () => recolor(read, font, mapTheme(), strong())
+  let dots: readonly Dot[] = []
+  const styled = () => {
+    const theme = mapTheme()
+    const style = recolor(read, font, theme, strong())
+    return dots.length ? withDots(style, dots, theme) : style
+  }
   try {
     read = await loadStyle(options.signal)
     const { view, section } = options
@@ -151,6 +166,28 @@ export async function createMap(
     if (waiting) restyle()
   })
   const stopFollowing = onMapTheme(restyle)
+
+  /** The dot nearest to where the pointer is, if it is near enough and no sign lies there. */
+  const dotAt = ({ point, originalEvent }: MapMouseEvent): Dot | undefined => {
+    // A sign is an element over the canvas, and the map hears of a click on it too.
+    if (originalEvent.target !== map.getCanvas()) return undefined
+    let nearest: Dot | undefined
+    let reach = byFinger(originalEvent) ? REACH_OF_FINGER : REACH
+    for (const dot of dots) {
+      const { x, y } = map.project([dot.lon, dot.lat])
+      const far = Math.hypot(x - point.x, y - point.y)
+      if (far <= reach) [nearest, reach] = [dot, far]
+    }
+    return nearest
+  }
+  map.on('click', (event) => {
+    const dot = dotAt(event)
+    if (dot) options.onDot?.(dot.qid)
+  })
+  map.on('mousemove', (event) => {
+    map.getCanvas().style.cursor = dotAt(event) ? 'pointer' : ''
+  })
+
   map.touchZoomRotate.disableRotation()
   map.keyboard.disableRotation()
 
@@ -203,6 +240,13 @@ export async function createMap(
         if (markers.has(element)) continue
         markers.set(element, new Marker({ element }).setLngLat([point.lon, point.lat]).addTo(map))
       }
+    },
+    dots(next) {
+      if (!next.length && !dots.length) return
+      dots = next
+      // The pointer may rest where a dot was.
+      map.getCanvas().style.cursor = ''
+      restyle()
     },
     fit(section) {
       stop()

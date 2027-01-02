@@ -1,7 +1,7 @@
 // Is every text of the app easy enough to read? Calculated from the colors themselves, so that a
 // later change of one fails here.
 import { expect, test } from 'vitest'
-import { mapColors, mapVariables } from '../map/style.ts'
+import { DOT_SIZES, dotColors, mapColors, mapVariables } from '../map/style.ts'
 import { onPaper, PAPER, PAPER_STRENGTH, ratio, themes, type Theme } from './contrast.ts'
 import css from './tokens.css?raw'
 
@@ -200,6 +200,28 @@ test.each(maps)('the %s map: its signs and rings have at least 3:1 on land, wate
     // A button on the map has a dark and a light line around it.
     expect(Math.max(ratio(all.dark['--ring-dark']!, ground), ratio(all.dark['--ring-light']!, ground))).toBeGreaterThanOrEqual(3)
   }
+})
+
+// Dylan's condition for the dots: clearly visible on both maps, and smaller than the signs.
+test.each(maps)('the %s map: a dot has at least 3:1 on all that fills an area, and on small streets', (which) => {
+  const { land, water, green, building, minor } = mapColors[which]
+  for (const ground of [land, water, green, building, minor]) {
+    expect(underPaper(which, dotColors[which].fill, ground)).toBeGreaterThanOrEqual(3)
+    expect(ratio(dotColors[which].fill, ground)).toBeGreaterThanOrEqual(3)
+  }
+})
+
+// A main road, a path and a ferry line are thin, and some are about as light as the dot.
+test.each(maps)('the %s map: where a dot lies on a line it is told by its rim, with at least 3:1', (which) => {
+  expect(underPaper(which, dotColors[which].rim, dotColors[which].fill)).toBeGreaterThanOrEqual(3)
+})
+
+test('a dot with its rim is less than half as wide as a sign, at every zoom', () => {
+  // The sign of map.css, 1.5625rem, with an edge of 2px at each side.
+  const sign = 1.5625 * 16 + 2 * 2
+  // Between two of these it grows evenly, and before the first and after the last it stays.
+  for (const { radius, rim } of DOT_SIZES) expect(2 * (radius + rim)).toBeLessThan(sign / 2)
+  expect(DOT_SIZES.length).toBeGreaterThan(1)
 })
 
 // Too faint by calculation, in the normal look. These are colors of the picked look, so they stay until

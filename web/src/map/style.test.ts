@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { StyleSpecification } from './create.ts'
-import { mapColors, mapVariables, recolor } from './style.ts'
+import { dotColors, mapColors, mapVariables, recolor, withDots } from './style.ts'
 
 const source = 'openmaptiles'
 // A small copy of the layers of the style Bright, one for each kind that is treated on its own.
@@ -110,4 +110,22 @@ test('with high contrast only the names on the water are darker', () => {
 
   expect(strong.layers.find((one) => one.id === 'water-name')?.paint).toEqual({ 'text-color': mapColors.light.waterTextStrong, 'text-halo-color': mapColors.light.water, 'text-halo-width': 1.4 })
   expect(rest(strong)).toEqual(rest(made))
+})
+
+test('the dots lie over everything but the names, each at its place and in the colors of the map', () => {
+  const dots = [{ qid: 'Q1', lat: 47.6, lon: -122.3 }, { qid: 'Q2', lat: 48.5, lon: -123.2 }]
+
+  for (const theme of ['light', 'dark'] as const) {
+    const plain = recolor(bright, '/national-park.woff2', theme)
+    const dotted = withDots(plain, dots, theme)
+
+    const ids = dotted.layers.map((one) => one.id)
+    expect(ids.slice(-3)).toEqual(['dots', 'water-name', 'label-city'])
+    expect(dotted.layers.filter((one) => one.id !== 'dots')).toEqual(plain.layers)
+    expect(dotted.layers.find((one) => one.id === 'dots')?.paint).toMatchObject({
+      'circle-color': dotColors[theme].fill, 'circle-stroke-color': dotColors[theme].rim,
+    })
+    expect(dotted.sources.openmaptiles).toEqual(plain.sources.openmaptiles)
+    expect(JSON.stringify(dotted.sources.dots)).toContain('[[-122.3,47.6],[-123.2,48.5]]')
+  }
 })

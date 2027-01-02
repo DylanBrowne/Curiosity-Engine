@@ -3,7 +3,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { View } from '../explore/sets.ts'
 import { createMap, type MapHandle } from './create.ts'
-import { mapColors } from './style.ts'
+import { dotColors, mapColors } from './style.ts'
 
 vi.unmock('./create.ts')
 
@@ -61,7 +61,10 @@ const library = vi.hoisted(() => {
     boxHeight = 600
     asked: [number, number][] = []
     getContainer = () => ({ clientWidth: 800, clientHeight: this.boxHeight })
-    getCanvas = () => ({ clientWidth: 800, clientHeight: 600, width: 1600, height: 1200 })
+    canvas = { clientWidth: 800, clientHeight: 600, width: 1600, height: 1200, style: { cursor: '' } }
+    getCanvas = () => this.canvas
+    // A thousandth of a degree is a pixel, counted from the corner at the top left.
+    project = ([lon, lat]: [number, number]) => ({ x: (lon + 122.4) * 1000, y: (47.7 - lat) * 1000 })
     unproject = ([x, y]: [number, number]) => {
       this.asked.push([x, y])
       return x < 400 ? this.corners[0]! : this.corners[1]!
@@ -93,6 +96,7 @@ beforeEach(() => {
 const options = (onView: (view: View) => void = () => undefined, signal = new AbortController().signal) => ({
   onMoved: vi.fn<() => void>(),
   onFail: vi.fn<() => void>(),
+  onDot: vi.fn<(qid: string) => void>(),
   section: { west: -122.4, south: 47.5, east: -122.2, north: 47.7 },
   view: null,
   label: 'Map',
@@ -109,7 +113,7 @@ async function open(styled = true) {
   const handle = (await createMap(document.createElement('div'), given))!
   const map = library.maps[0]!
   if (styled) map.fire('style.load')
-  return { handle, onView, onMoved: given.onMoved, onFail: given.onFail, map }
+  return { handle, onView, onMoved: given.onMoved, onFail: given.onFail, onDot: given.onDot, map }
 }
 
 const at = (lat: number): View => ({ center: { lat, lon: -122.3 }, zoom: 12 })
@@ -385,4 +389,104 @@ test('the same theme set again changes nothing, and neither does any theme once 
   document.documentElement.dataset.theme = 'dark'
   await heard()
   expect(map.styles).toEqual([])
+})
+
+// At 100 and 120 px from the left and 100 px from the top.
+const DOTS = [{ qid: 'Q1', lat: 47.6, lon: -122.3 }, { qid: 'Q2', lat: 47.6, lon: -122.28 }]
+type Made = { layers: { id: string; paint: Record<string, unknown> }[] }
+const dotLayer = (style: unknown) => (style as Made).layers.find((one) => one.id === 'dots')
+
+test('dots come onto the map below its names, and go again', async () => {
+  const { handle, map } = await open()
+  expect(dotLayer(map.options.style)).toBeUndefined()
+
+  handle.dots(DOTS)
+  expect((map.styles[0] as Made).layers.map((one) => one.id)).toEqual(['dots', 'water-name'])
+
+  handle.dots([])
+  expect((map.styles[1] as Made).layers.map((one) => one.id)).toEqual(['water-name'])
+})
+
+test('a map that has no dots is not touched to take them away', async () => {
+  const { handle, map } = await open()
+
+  handle.dots([])
+
+  expect(map.styles).toEqual([])
+})
+
+test('dots given before the style is taken in wait for it', async () => {
+  const { handle, map } = await open(false)
+
+  handle.dots(DOTS)
+  expect(map.styles).toEqual([])
+  map.fire('style.load')
+
+  expect(map.styles.map((style) => dotLayer(style) !== undefined)).toEqual([true])
+})
+
+test('with another theme the dots stay, in the colors of the other map', async () => {
+  const { handle, map } = await open()
+  handle.dots(DOTS)
+  expect(dotLayer(map.styles[0])?.paint['circle-color']).toBe(dotColors.light.fill)
+
+  document.documentElement.dataset.theme = 'dark'
+  await heard()
+
+  expect(dotLayer(map.styles[1])?.paint['circle-color']).toBe(dotColors.dark.fill)
+})
+
+/** A click or a move of the pointer on the canvas, or on a sign that lies over it. */
+const pointAt = (map: (typeof library.maps)[number], name: 'click' | 'mousemove', x: number, y: number, { by = 'mouse', onSign = false } = {}) =>
+  map.fire(name, { point: { x, y }, originalEvent: { target: onSign ? {} : map.canvas, pointerType: by } })
+
+test.each([
+  ['on a dot', 100, 100, 'mouse', ['Q1']],
+  ['between two, nearer to the second', 111, 100, 'mouse', ['Q2']],
+  ['just beside one', 100, 112, 'mouse', ['Q1']],
+  ['farther away', 100, 113, 'mouse', []],
+  ['with a finger, which is less exact', 100, 122, 'touch', ['Q1']],
+  ['with a finger, farther away', 100, 123, 'touch', []],
+])('a click %s', async (_, x, y, by, opened) => {
+  const { handle, map, onDot } = await open()
+  handle.dots(DOTS)
+
+  pointAt(map, 'click', x, y, { by })
+
+  expect(onDot.mock.calls.flat()).toEqual(opened)
+})
+
+test('a browser that does not say what clicked is asked for its usual pointer', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }))
+  const { handle, map, onDot } = await open()
+  handle.dots(DOTS)
+
+  map.fire('click', { point: { x: 100, y: 122 }, originalEvent: { target: map.canvas } })
+
+  expect(onDot).toHaveBeenCalledWith('Q1')
+})
+
+test('a click on a sign over a dot is not one on the dot, nor is one where the dots were', async () => {
+  const { handle, map, onDot } = await open()
+  handle.dots(DOTS)
+  pointAt(map, 'click', 100, 100, { onSign: true })
+
+  handle.dots([])
+  pointAt(map, 'click', 100, 100)
+
+  expect(onDot).not.toHaveBeenCalled()
+})
+
+test('the pointer says where a dot can be clicked, and no longer once the dots are gone', async () => {
+  const { handle, map } = await open()
+  handle.dots(DOTS)
+
+  pointAt(map, 'mousemove', 100, 100)
+  expect(map.canvas.style.cursor).toBe('pointer')
+  pointAt(map, 'mousemove', 300, 300)
+  expect(map.canvas.style.cursor).toBe('')
+
+  pointAt(map, 'mousemove', 100, 100)
+  handle.dots([])
+  expect(map.canvas.style.cursor).toBe('')
 })

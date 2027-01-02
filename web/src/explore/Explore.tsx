@@ -13,6 +13,8 @@ import { PHONE } from '../parts/phone.ts'
 import { useMediaQuery } from '../parts/useMediaQuery.ts'
 import { settings, useSettings } from '../settings/settings.ts'
 import { words } from '../words.ts'
+import { AllPlaces } from './AllPlaces.tsx'
+import { useDots } from './dots.ts'
 import { usePermission, usePosition } from './locate.ts'
 import { Messages } from './Messages.tsx'
 import { Panel } from './Panel.tsx'
@@ -48,9 +50,10 @@ export function Explore() {
   const [mapReady, setMapReady] = useState(false)
   const [creditPlace, setCreditPlace] = useState<HTMLDivElement | null>(null)
   const narrow = useMediaQuery(PHONE)
-  // On a phone with the map, no sentence stands on the map.
+  // On a phone with the map, no sentence stands on the map, and neither does the switch for the dots.
   const below = narrow && !missing
   const { answerCame, onScreen } = useKeptFocus(below)
+  const dots = useDots(!missing)
 
   const id = setIn(location.state)
   const own = id === null ? null : sets.get(id)
@@ -88,7 +91,13 @@ export function Explore() {
     (set?.notice === 'askAgain' && (chosenSettings.location !== 'always' || answered))
   const notices = [broken ? null : set?.notice, set?.also].flatMap((one) => one ?? [])
   // With the map still held back, its sign of loading says that the reader is looked for.
-  const messages = openingAt ? <Messages now={now} ask={ask} /> : null
+  const messages = (
+    <>
+      {openingAt && <Messages now={now} ask={ask} />}
+      {!missing && dots.failed && <p>{words.places.othersNotLoaded}</p>}
+    </>
+  )
+  const allPlaces = set && !missing && <AllPlaces on={dots.on} busy={dots.busy} turn={dots.turn} />
   // Until then the heading has not got the place's name, which a screen reader should hear only once.
   const heading = useHeading(words.name, !toShow || now?.trouble != null)
 
@@ -133,6 +142,10 @@ export function Explore() {
     title.scrollIntoView({ block: 'nearest', behavior })
   })
 
+  useEffect(() => {
+    if (!missing && dots.failed) announce(words.places.othersNotLoaded)
+  }, [missing, dots.failed])
+
   // Back or forward brought another set: nothing else says so.
   function toldWhatChanged() {
     const before = stepShowed.current
@@ -172,6 +185,8 @@ export function Explore() {
                 onView={(view) => {
                   if (set) sets.look(set.id, view)
                 }}
+                dots={dots.places}
+                onDot={(qid) => void navigate(`/items/${qid}`)}
                 onReady={onReady}
                 onMissing={noMap}
                 creditPlace={creditPlace}
@@ -206,6 +221,7 @@ export function Explore() {
                 {words.places.around}
               </button>
             )}
+            {!below && allPlaces}
             {!below && note}
           </div>
           {!below && messages}
@@ -214,6 +230,8 @@ export function Explore() {
       </div>
       {below && (
         <div className="below">
+          {/* A phone's map has no corner to spare: the switch would hide signs, or make the map smaller. */}
+          {allPlaces}
           {note}
           {messages}
         </div>

@@ -63,6 +63,9 @@ export const words = {
     // Without a map there is no area to see.
     newWithoutMap: 'New places',
     around: 'See what\u2019s around you',
+    // The switch for the dots on the map, and what is said if they cannot come.
+    others: 'All places',
+    othersNotLoaded: 'The other places could not be loaded',
     offer: 'Your browser asks first. Our server gets the area around you, never the exact spot.',
     looking: 'Looking for your location',
     denied: 'This app may not use your location. You can allow it in your browser\u2019s settings for this site',

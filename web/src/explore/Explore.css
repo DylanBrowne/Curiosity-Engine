@@ -87,4 +87,5 @@
   /* Right below the map, which is above everything else. */
   .below { order: -1; display: flex; flex-direction: column; align-items: flex-start; gap: .625rem; padding-top: .75rem; }
   .below:empty { display: none; }
+  .below .all-places { min-height: 2.75rem; padding-inline: .8125rem; font-size: .9375rem; }
 }

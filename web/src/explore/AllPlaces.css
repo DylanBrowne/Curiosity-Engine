@@ -1,0 +1,13 @@
+.all-places { gap: .625rem; }
+.all-places .track { position: relative; flex: none; width: 2.125rem; height: 1.125rem; border: 1px solid var(--quiet); border-radius: .5625rem; }
+.all-places .track::after { content: ""; position: absolute; top: calc(.1875rem - 1px); left: calc(.1875rem - 1px); width: .75rem; height: .75rem; border-radius: 50%; background: var(--quiet); transition: translate .15s; }
+.all-places[aria-checked='true'] .track { border-color: var(--glow); background: var(--glow); }
+.all-places[aria-checked='true'] .track::after { translate: 1rem 0; background: var(--on-glow); }
+
+/* A color theme of the device paints every ground of a button alike, so the knob is a border there. */
+@media (forced-colors: active) {
+  .all-places .track { border-color: ButtonText; }
+  .all-places .track::after { width: 0; height: 0; border: .375rem solid ButtonText; }
+  .all-places[aria-checked='true'] .track { forced-color-adjust: none; border-color: Highlight; background: Highlight; }
+  .all-places[aria-checked='true'] .track::after { border-color: HighlightText; }
+}
