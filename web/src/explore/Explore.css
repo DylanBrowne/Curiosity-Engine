@@ -59,7 +59,7 @@
 .mapped .map-wait { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
 .mapped .map-wait p { padding: .625rem .875rem; border-radius: 3px; background: var(--piece); color: var(--ink); box-shadow: var(--lie); }
 /* The app's ring can hardly be seen on the light map. A light and a dark line together show on land, water and shore. */
-.mapped .controls .button:focus-visible { outline: 2px solid var(--ring-dark); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ring-light), var(--lie); }
+.mapped .controls .button:focus-visible, .stage > .all-places:focus-visible { outline: 2px solid var(--ring-dark); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ring-light), var(--lie); }
 /* Words on the map lie on a piece of paper. */
 .mapped .controls p { padding: .625rem .875rem; border-radius: 3px; background: var(--piece); color: var(--ink); box-shadow: var(--lie); }
 .mapped .controls .offer-note { padding: .3125rem .625rem .375rem; }

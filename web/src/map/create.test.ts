@@ -75,10 +75,15 @@ const library = vi.hoisted(() => {
     }
     remove() {}
   }
-  return { maps, FakeMap }
+  class FakeMarker {
+    setLngLat = () => this
+    addTo = () => this
+    remove() {}
+  }
+  return { maps, FakeMap, FakeMarker }
 })
 
-vi.mock('maplibre-gl', () => ({ Map: library.FakeMap, Marker: class {}, setWorkerUrl: () => undefined }))
+vi.mock('maplibre-gl', () => ({ Map: library.FakeMap, Marker: library.FakeMarker, setWorkerUrl: () => undefined }))
 
 const style = {
   version: 8,
@@ -263,6 +268,26 @@ test.each([
   expect(onFail).not.toHaveBeenCalled()
 })
 
+// The dots are data too, which is always there: it must not pass for that of the map.
+test('dots that are there do not hide that the data of the map cannot be loaded', async () => {
+  const { handle, onFail, map } = await open()
+  handle.dots(DOTS)
+  map.fire('sourcedata', { sourceId: 'dots', sourceDataType: 'metadata' })
+
+  map.fire('error', source)
+
+  expect(onFail).toHaveBeenCalledTimes(1)
+})
+
+test('dots that cannot be drawn are no reason to give the map up', async () => {
+  const { handle, onFail, map } = await open()
+  handle.dots(DOTS)
+
+  map.fire('error', { sourceId: 'dots' })
+
+  expect(onFail).not.toHaveBeenCalled()
+})
+
 test('the free part is measured on the map as it is drawn, not on a box that has just changed', async () => {
   const { handle, map } = await open()
   handle.pad({ top: 50, bottom: 100, left: 10, right: 20 }, false)
@@ -438,7 +463,7 @@ test('with another theme the dots stay, in the colors of the other map', async (
 
 /** A click or a move of the pointer on the canvas, or on a sign that lies over it. */
 const pointAt = (map: (typeof library.maps)[number], name: 'click' | 'mousemove', x: number, y: number, { by = 'mouse', onSign = false } = {}) =>
-  map.fire(name, { point: { x, y }, originalEvent: { target: onSign ? {} : map.canvas, pointerType: by } })
+  map.fire(name, { point: { x, y }, originalEvent: { target: onSign ? {} : map.canvas, pointerType: by, clientX: x, clientY: y } })
 
 test.each([
   ['on a dot', 100, 100, 'mouse', ['Q1']],
@@ -475,6 +500,26 @@ test('a click on a sign over a dot is not one on the dot, nor is one where the d
   pointAt(map, 'click', 100, 100)
 
   expect(onDot).not.toHaveBeenCalled()
+})
+
+// The name over a sign lets the pointer through, so the canvas hears of a click on it.
+test.each([
+  ['that can be seen', '1', []],
+  ['that is hidden', '0', ['Q1']],
+])('a click on the name of a place %s, over a dot', async (_, opacity, opened) => {
+  const { handle, map, onDot } = await open()
+  handle.dots(DOTS)
+  const element = document.createElement('div')
+  element.innerHTML = `<button class="mark"></button><span class="tag" style="opacity: ${opacity}">Place 1</span>`
+  element.querySelector('.tag')!.getBoundingClientRect = () => new DOMRect(60, 85, 80, 30)
+  document.body.append(element)
+  handle.put([{ point: { lat: 47.6, lon: -122.3 }, element, above: true }])
+
+  pointAt(map, 'mousemove', 100, 100)
+  expect(map.canvas.style.cursor).toBe(opened.length ? 'pointer' : '')
+  pointAt(map, 'click', 100, 100)
+  expect(onDot.mock.calls.flat()).toEqual(opened)
+  element.remove()
 })
 
 test('the pointer says where a dot can be clicked, and no longer once the dots are gone', async () => {

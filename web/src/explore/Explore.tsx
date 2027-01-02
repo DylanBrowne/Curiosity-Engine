@@ -198,6 +198,8 @@ export function Explore() {
             )}
           </div>
         )}
+        {/* Not among the buttons at the foot: there it breaks their row, and the map would have to be smaller. */}
+        {!below && allPlaces}
         <div className="controls">
           {/* What always lies on the map, which therefore keeps room for it. */}
           <div className="offers">
@@ -216,7 +218,6 @@ export function Explore() {
                 {words.places.around}
               </button>
             )}
-            {!below && allPlaces}
             {!below && note}
           </div>
           {!below && messages}

@@ -144,13 +144,14 @@ test('without a map there is no switch, and nothing is asked for it even if it i
   expect(asked(calls)).toBe(1)
 })
 
-test('on a wide screen the switch stands beside the other buttons', async () => {
+test('on a wide screen the switch stands on the map, but not in the row of the other buttons, which would break', async () => {
   mapStandIn()
   api()
   await openApp('/')
-  const offers = () => document.querySelector<HTMLElement>('.offers')!
-  expect(within(offers()).getAllByRole('button').map((one) => one.textContent)).toEqual(['Search this area', 'See what\u2019s around you'])
-  expect(within(offers()).getByRole('switch')).toBe(allPlaces())
+  const offers = document.querySelector<HTMLElement>('.offers')!
+  expect(within(offers).getAllByRole('button').map((one) => one.textContent)).toEqual(['Search this area', 'See what\u2019s around you'])
+  expect(within(offers).queryByRole('switch')).toBeNull()
+  expect(allPlaces().parentElement).toBe(document.querySelector('.stage'))
   expect(document.querySelector('.below')).toBeNull()
 })
 

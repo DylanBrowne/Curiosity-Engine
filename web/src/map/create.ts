@@ -7,7 +7,7 @@ import type { Point, Section } from '../geo.ts'
 import type { Size, View } from '../explore/sets.ts'
 import { words } from '../words.ts'
 import { free, onEarth } from './padding.ts'
-import { recolor, withDots, type Dot } from './style.ts'
+import { DOTS, recolor, withDots, type Dot } from './style.ts'
 import { mapTheme, onMapTheme } from './theme.ts'
 
 export type { ExpressionSpecification, LayerSpecification, PaddingOptions, StyleSpecification } from 'maplibre-gl'
@@ -145,13 +145,13 @@ export async function createMap(
 
   // Without a listener MapLibre writes each error to the console, with the address of a tile, which
   // tells where the reader is looking. One tile less is nothing to report.
-  // Only the data as a whole matters, and only until it was there once.
+  // Only the data as a whole matters, and only until it was there once. The dots are not of the map.
   let loaded = false
   map.on('sourcedata', (event) => {
-    loaded ||= event.sourceDataType === 'metadata'
+    loaded ||= event.sourceDataType === 'metadata' && event.sourceId !== DOTS
   })
   map.on('error', (event) => {
-    if (!loaded && 'sourceId' in event && !('tile' in event)) options.onFail?.()
+    if (!loaded && 'sourceId' in event && event.sourceId !== DOTS && !('tile' in event)) options.onFail?.()
   })
   // The library changes only what differs, so the map keeps its view and the data it has. Before it has
   // taken in the first style it would begin anew instead, so a change that early waits.
@@ -166,8 +166,18 @@ export async function createMap(
     if (waiting) restyle()
   })
   const stopFollowing = onMapTheme(restyle)
+  const markers = new Map<HTMLElement, Marker>()
 
-  /** The dot nearest to where the pointer is, if it is near enough and no sign lies there. */
+  /** Whether the pointer is on the name over a sign. A name lets it through to what lies below. */
+  const onName = ({ clientX: x, clientY: y }: MouseEvent) =>
+    [...markers.keys()].some((element) => {
+      const name = element.querySelector('.tag')
+      if (!name || getComputedStyle(name).opacity === '0') return false
+      const { left, right, top, bottom } = name.getBoundingClientRect()
+      return x >= left && x <= right && y >= top && y <= bottom
+    })
+
+  /** The dot nearest to where the pointer is, if it is near enough and no sign or name lies there. */
   const dotAt = ({ point, originalEvent }: MapMouseEvent): Dot | undefined => {
     // A sign is an element over the canvas, and the map hears of a click on it too.
     if (originalEvent.target !== map.getCanvas()) return undefined
@@ -178,7 +188,7 @@ export async function createMap(
       const far = Math.hypot(x - point.x, y - point.y)
       if (far <= reach) [nearest, reach] = [dot, far]
     }
-    return nearest
+    return nearest && !onName(originalEvent) ? nearest : undefined
   }
   map.on('click', (event) => {
     const dot = dotAt(event)
@@ -225,7 +235,6 @@ export async function createMap(
 
   // The reader's setting decides, not only the device's.
   const motion = (duration: number) => ({ duration: still() ? 0 : duration, essential: !still() })
-  const markers = new Map<HTMLElement, Marker>()
 
   return {
     put(marks) {

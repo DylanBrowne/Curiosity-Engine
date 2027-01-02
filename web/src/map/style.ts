@@ -168,6 +168,9 @@ export function recolor(style: StyleSpecification, font: string, theme: MapTheme
 
 export type Dot = Point & { qid: string }
 
+/** The name of their data in the style. */
+export const DOTS = 'dots'
+
 /** A style of `recolor` with the quiet dots, which lie over everything but the names. */
 export function withDots(style: StyleSpecification, dots: readonly Dot[], theme: MapTheme): StyleSpecification {
   const grows = (size: 'radius' | 'rim'): ExpressionSpecification =>
@@ -175,9 +178,9 @@ export function withDots(style: StyleSpecification, dots: readonly Dot[], theme:
   const names = style.layers.findIndex((layer) => layer.type === 'symbol')
   const at = names < 0 ? style.layers.length : names
   const layer: LayerSpecification = {
-    id: 'dots',
+    id: DOTS,
     type: 'circle',
-    source: 'dots',
+    source: DOTS,
     paint: {
       'circle-color': dotColors[theme].fill,
       'circle-radius': grows('radius'),
@@ -189,7 +192,7 @@ export function withDots(style: StyleSpecification, dots: readonly Dot[], theme:
   const geometry = { type: 'MultiPoint' as const, coordinates: dots.map(({ lon, lat }) => [lon, lat]) }
   return {
     ...style,
-    sources: { ...style.sources, dots: { type: 'geojson', data: { type: 'Feature', properties: {}, geometry } } },
+    sources: { ...style.sources, [DOTS]: { type: 'geojson', data: { type: 'Feature', properties: {}, geometry } } },
     layers: [...style.layers.slice(0, at), layer, ...style.layers.slice(at)],
   }
 }

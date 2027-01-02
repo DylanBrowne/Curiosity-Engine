@@ -152,9 +152,10 @@ then nothing hints at them.
 
 **All other places, as quiet dots** (Dylan, 2027-01-01, built after the merge of M5; plan `2027-01-01-m5d-dots-and-dark-map.md`):
 
-- A switch, "All places", is off at first. Turned on, every suggested place that has no sign gets a small dot. It stands beside the other
-  buttons on the map, and on a phone right below the map: in a corner of a phone's map it hid a sign in 38 of 60 sets of the live data, or
-  made the map a quarter smaller.
+- A switch, "All places", is off at first. Turned on, every suggested place that has no sign gets a small dot. It stands at the
+  top right of the map, beside the zoom, where the map keeps room anyway. In the row of the other buttons it broke that row on many
+  windows, and the map became up to a quarter smaller. On a phone it stands right below the map: in a corner of a phone's map it hid a
+  sign in 38 of 60 sets of the live data, or made the map a quarter smaller. Who never turns it on has the map as it was.
 - The 8 signs stay the main thing. A dot has no name and no number, is less than half as wide as a sign, and lies under the signs and the
   names of the map. It has to be clearly visible on both maps (Dylan's condition): at least 3:1 against land, water, parks, buildings and
   small streets, and a rim sets it apart from the lines it lies on.
@@ -265,7 +266,7 @@ lower case; four would not make a sentence that way and read "of the genre" (`ge
 
 ### 5. What the API gains
 
-Two new requests and three new fields. Nothing that exists changes its meaning, and the database does not change.
+Two new requests and three new fields, and since 2027-01-01 a third request, for the dots. Nothing that exists changes its meaning, and the database does not change.
 
 **`GET /api/v1/suggestions?west=&south=&east=&north=&include=&exclude=`**, places in a part of the map:
 
@@ -340,7 +341,7 @@ each, as in the table, and not the switch of the look page, which cannot say "li
 A change shows at once, also on the map. Keyboard, screen reader and colors are no settings, they always work:
 
 - WCAG 2.2, level AA. With high contrast, text has at least 7:1.
-- Everything can be reached and used by keyboard, in a sensible order, with a visible focus. The markers on the map are real buttons.
+- Everything but the quiet dots (see Known limits) can be reached and used by keyboard, in a sensible order, with a visible focus. The markers on the map are real buttons.
 - After a change of screen the focus is on its heading. "8 new places" is announced.
 - Nothing is said by color alone.
 
@@ -539,7 +540,10 @@ Ticked where a test shows it. The tests use a stand-in for the API and the map s
   on the same point only one can be clicked.
 - **The dots cannot be reached by keyboard or with a screen reader.** Several hundred stops for the Tab key would bury everything else. The
   same places can be reached by moving the map with the arrow keys and using "Search this area".
-- **Downtown the dots lie close together** at the zoom the app opens with, and some cover each other. Zooming in separates them.
+- **Downtown the dots lie close together** at the zoom the app opens with, and some cover each other. Zooming in separates them. The buttons and the
+  wheel do that; the first click of a double click opens the dot under it, if there is one.
+- **The name over the chosen sign can lie partly under the switch "All places",** if that sign is right below it (at 1,180 px in 3 of 24
+  sets of the live data, at 1,440 px in none). The name also stands beside the map.
 - **Many harmless places have no map on their page,** because nobody has read about them yet and the app cannot tell them from a private home.
 - **A place that closed last month can still be suggested** (ADR 0009). Sending a report comes after accounts.
 - **A map whose script did not load is tried again on the next screen with a map,** as Chromium allows it. Only Chromium was

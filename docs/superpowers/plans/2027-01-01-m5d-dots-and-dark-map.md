@@ -35,9 +35,10 @@ on the light map `#16425a` with the rim `#fbf8ef`.
 
 **What people see**
 
-- The switch is called "All places" **(my call)** and stands beside "Search this area". On a phone it stands right below the map. Without a map
-  there is no switch. *(Changed while building: the plan had the top left corner of the phone's map. In 38 of 60 sets of the live data a sign
-  lay there, and keeping it clear would have made the phone's map a quarter smaller, also with the switch off.)*
+- The switch is called "All places" **(my call)** and stands at the top right of the map, beside the zoom. On a phone it stands right below the
+  map. Without a map there is no switch. *(Changed while building, both times because the switch made the map smaller, also while it was off.
+  The plan had it beside "Search this area": it broke that row on many windows, and the map had 76 to 92% of its scale there. On a phone
+  the plan had the top left corner: in 38 of 60 sets of the live data a sign lay there, and keeping it clear cost a quarter of the map.)*
 - It stays on in this tab, also after opening a place and going back. A new tab starts with it off, and so does "Reset all settings" **(my call)**.
 - A click opens the page of the place, and "back" returns to the same map. The dot nearest to the click wins, within about 12 px. A tap with a finger gets
   more room.

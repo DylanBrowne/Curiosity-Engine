@@ -136,6 +136,59 @@ for (const [what, use] of [
   })
 }
 
+// The switch came later. Whoever never turns it on has the map as it was without it.
+for (const [what, permissions] of [['before the reader gave their location', []], ['after it', ['geolocation']]] as const) {
+  test(`the switch takes no room from the map, and nothing lies over it: ${what}`, async ({ page, context }) => {
+    await context.grantPermissions([...permissions])
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await standIn(page, { places: WORLD })
+    const without = await context.newPage()
+    await standIn(without, { places: WORLD })
+    await without.emulateMedia({ reducedMotion: 'reduce' })
+    await without.addInitScript(() => {
+      const style = new CSSStyleSheet()
+      style.replaceSync('.all-places { display: none !important }')
+      document.adoptedStyleSheets = [style]
+    })
+    for (const width of [768, 1000, 1180, 1280, 1440, 1536]) {
+      for (const one of [page, without]) {
+        await one.bringToFront()
+        await one.setViewportSize({ width, height: 800 })
+        await open(one)
+      }
+      const places = (all: Awaited<ReturnType<typeof signs>>) => all.map(({ label, x, y }) => `${label} ${Math.round(x)} ${Math.round(y)}`)
+      expect(places(await signs(page)), `${width} px`).toEqual(places(await signs(without)))
+      const over = await allPlaces(page).evaluate((one) => {
+        const { left, right, top, bottom } = one.getBoundingClientRect()
+        const spots = [[left + 4, top + 2], [right - 4, top + 2], [left + 4, bottom - 2], [right - 4, bottom - 2]] as const
+        return spots.map(([x, y]) => document.elementFromPoint(x, y)).filter((top) => !one.contains(top)).map((top) => top?.className)
+      })
+      expect(over, `${width} px: what lies over the switch`).toEqual([])
+    }
+  })
+}
+
+test('a click on the name over the chosen sign opens no dot that lies under it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  // So close together that there is a dot under every name.
+  await standIn(page, { places: grid(40, 40, { step: 0.004 }) })
+  await open(page)
+  await allPlaces(page).click()
+  const name = (await page.locator(".mark[aria-pressed='true'] + .tag").boundingBox())!
+  // The first sign is at the corner in the south west, so there are dots on its right. The map says so once it is pointed at.
+  await expect.poll(async () => {
+    await page.mouse.move(name.x + name.width + 30, name.y)
+    await page.mouse.move(name.x + name.width + 31, name.y)
+    return page.locator('.maplibregl-canvas').evaluate((canvas) => canvas.style.cursor)
+  }).toBe('pointer')
+
+  await page.mouse.click(name.x + name.width / 2, name.y + name.height / 2)
+
+  await page.waitForTimeout(300)
+  await expect(page).toHaveURL(/\/$/)
+})
+
 test('the map follows the theme while it is open, and keeps its signs and dots where they are', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
   await standIn(page, { places: WORLD })
