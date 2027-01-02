@@ -432,7 +432,7 @@ const laid = (of: Locator, part: string | null = null) =>
   of.evaluate((element, pseudo) => {
     const style = getComputedStyle(element, pseudo)
     const blend = pseudo === '::after' ? style.mixBlendMode : style.backgroundBlendMode.split(', ')[0]
-    return { blend, strength: Number(style.opacity), rough: Number(style.getPropertyValue('--rough')) }
+    return { blend, strength: Number(style.opacity), rough: Number(style.getPropertyValue(pseudo === '::after' ? '--map-rough' : '--rough')) }
   }, part)
 
 test('the paper is laid on as strongly as the calculation of the contrast takes it', async ({ page }) => {
@@ -447,6 +447,8 @@ test('the paper is laid on as strongly as the calculation of the contrast takes 
     for (const piece of [page.locator('.mapped .controls .button').first(), page.locator('.zoom')]) {
       expect(await laid(piece)).toMatchObject({ blend: 'hard-light', strength: PAPER_STRENGTH.buttons })
     }
-    expect(await laid(page.locator('.map-paper'), '::after')).toMatchObject({ blend: 'hard-light', strength: PAPER_STRENGTH.map })
+    const over = await laid(page.locator('.map-paper'), '::after')
+    expect(over).toMatchObject({ blend: 'hard-light', strength: colorScheme === 'dark' ? 0.3 : 0.5 })
+    expect(over.strength).toBe(over.rough)
   }
 })

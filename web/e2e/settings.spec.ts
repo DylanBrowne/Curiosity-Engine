@@ -471,9 +471,9 @@ test('with high contrast no paper lies over the map, so that its names keep thei
   await expect.poll(paper).toBe('none')
 })
 
-// The map keeps its own light colors with a contrast theme, so a color of the theme, which may be made
-// for a dark ground, could hardly be seen on it.
-for (const colorScheme of ['dark', 'light'] as const) {
+// The map keeps its own colors with a contrast theme, so a color of that theme, which may be made for
+// another ground, could hardly be seen on it.
+for (const [colorScheme, ring] of [['dark', 'rgb(251, 248, 239)'], ['light', 'rgb(10, 34, 51)']] as const) {
   test(`with forced colors, ${colorScheme}, the ring of a marker keeps the map's own color`, async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active', colorScheme })
     await standIn(page)
@@ -484,7 +484,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await tabTo(page, marker)
       expect(await style(marker, 'outline-style')).toBe('solid')
       // --map-focus of map/style.ts.
-      expect(await style(marker, 'outline-color')).toBe('rgb(10, 34, 51)')
+      expect(await style(marker, 'outline-color')).toBe(ring)
     }
     // The sign itself still takes the colors of the theme.
     expect(await style(markers(page).nth(1).locator('.plate'), 'forced-color-adjust')).toBe('auto')

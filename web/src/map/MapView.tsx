@@ -13,6 +13,7 @@ import { MapCredit } from './MapCredit.tsx'
 import { covered } from './padding.ts'
 import { Shore, type Reach } from './Shore.tsx'
 import { mapVariables } from './style.ts'
+import { useMapTheme } from './theme.ts'
 import { ZoomButtons } from './ZoomButtons.tsx'
 import './map.css'
 import './MapView.css'
@@ -61,6 +62,7 @@ export type MapViewProps = {
 
 export default function MapView({ set, opening, onSelect, onView, handle, onMissing, onReady, creditPlace }: MapViewProps) {
   const [map, setMap] = useState<MapHandle | null>(null)
+  const theme = useMapTheme()
   const [lying, setLying] = useState(() => window.matchMedia(PHONE).matches)
   const box = useRef<HTMLDivElement>(null)
   const padding = useRef<PaddingOptions>({ top: 0, bottom: 0, left: 0, right: 0 })
@@ -277,7 +279,7 @@ export default function MapView({ set, opening, onSelect, onView, handle, onMiss
           else makeRoom()
         }}
       >
-        <div ref={box} className="map-ground" style={mapVariables} />
+        <div ref={box} className="map-ground" style={mapVariables[theme]} />
       </Shore>
       {set?.places.map((place, index) => {
         const element = elements.get(place.qid)

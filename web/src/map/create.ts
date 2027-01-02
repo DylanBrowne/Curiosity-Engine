@@ -8,6 +8,7 @@ import type { Size, View } from '../explore/sets.ts'
 import { words } from '../words.ts'
 import { free, onEarth } from './padding.ts'
 import { recolor } from './style.ts'
+import { mapTheme, onMapTheme } from './theme.ts'
 
 export type { LayerSpecification, PaddingOptions, StyleSpecification } from 'maplibre-gl'
 
@@ -92,12 +93,14 @@ export async function createMap(
   const covered = () => free(padding, box.clientWidth, box.clientHeight)
 
   let map: MapLibre
+  let read: StyleSpecification
+  const styled = () => recolor(read, font, mapTheme(), strong())
   try {
-    const read = await loadStyle(options.signal)
+    read = await loadStyle(options.signal)
     const { view, section } = options
     map = new MapLibre({
       container: box,
-      style: recolor(read, font, strong()),
+      style: styled(),
       ...(view
         ? { center: [view.center.lon, view.center.lat], zoom: view.zoom }
         : { bounds: bounds(section), fitBoundsOptions: { padding: covered() } }),
@@ -135,6 +138,19 @@ export async function createMap(
   map.on('error', (event) => {
     if (!loaded && 'sourceId' in event && !('tile' in event)) options.onFail?.()
   })
+  // The library changes only what differs, so the map keeps its view and the data it has. Before it has
+  // taken in the first style it would begin anew instead, so a change that early waits.
+  let taken = false
+  let waiting = false
+  const restyle = () => {
+    waiting = !taken
+    if (taken) map.setStyle(styled())
+  }
+  map.on('style.load', () => {
+    taken = true
+    if (waiting) restyle()
+  })
+  const stopFollowing = onMapTheme(restyle)
   map.touchZoomRotate.disableRotation()
   map.keyboard.disableRotation()
 
@@ -218,6 +234,9 @@ export async function createMap(
       if (cooperative) map.cooperativeGestures.enable()
       else map.cooperativeGestures.disable()
     },
-    remove: () => map.remove(),
+    remove() {
+      stopFollowing()
+      map.remove()
+    },
   }
 }

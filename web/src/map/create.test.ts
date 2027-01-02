@@ -3,7 +3,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { View } from '../explore/sets.ts'
 import { createMap, type MapHandle } from './create.ts'
-import { mapColors, waterTextStrong } from './style.ts'
+import { mapColors } from './style.ts'
 
 vi.unmock('./create.ts')
 
@@ -66,6 +66,10 @@ const library = vi.hoisted(() => {
       this.asked.push([x, y])
       return x < 400 ? this.corners[0]! : this.corners[1]!
     }
+    styles: unknown[] = []
+    setStyle(style: unknown) {
+      this.styles.push(style)
+    }
     remove() {}
   }
   return { maps, FakeMap }
@@ -82,6 +86,7 @@ const answer = (ok: boolean) => Promise.resolve({ ok, json: () => Promise.resolv
 
 beforeEach(() => {
   library.maps.length = 0
+  document.documentElement.dataset.theme = 'light'
   vi.stubGlobal('fetch', () => answer(true))
 })
 
@@ -97,11 +102,14 @@ const options = (onView: (view: View) => void = () => undefined, signal = new Ab
   signal,
 })
 
-async function open() {
+/** `styled` is false for a map whose style the library has not taken in yet. */
+async function open(styled = true) {
   const onView = vi.fn<(view: View) => void>()
   const given = options(onView)
   const handle = (await createMap(document.createElement('div'), given))!
-  return { handle, onView, onMoved: given.onMoved, onFail: given.onFail, map: library.maps[0]! }
+  const map = library.maps[0]!
+  if (styled) map.fire('style.load')
+  return { handle, onView, onMoved: given.onMoved, onFail: given.onFail, map }
 }
 
 const at = (lat: number): View => ({ center: { lat, lon: -122.3 }, zoom: 12 })
@@ -312,8 +320,8 @@ test.each([
 })
 
 test.each([
-  ['normal', mapColors.waterText],
-  ['more', waterTextStrong],
+  ['normal', mapColors.light.waterText],
+  ['more', mapColors.light.waterTextStrong],
 ])('a map made with %s contrast writes the names on the water in %s', async (contrast, color) => {
   document.documentElement.dataset.contrast = contrast
 
@@ -322,4 +330,59 @@ test.each([
 
   const made = map.options.style as { layers: { paint: Record<string, unknown> }[] }
   expect(made.layers[0]!.paint['text-color']).toBe(color)
+})
+
+/** The color of the one layer, the names on the water, in a style the library got. */
+const waterNames = (style: unknown) => (style as { layers: { paint: Record<string, unknown> }[] }).layers[0]!.paint['text-color']
+// An observer hears of a change only after the code that made it.
+const heard = () => new Promise((resolve) => setTimeout(resolve))
+
+test('a map made in the dark theme is the dark one', async () => {
+  document.documentElement.dataset.theme = 'dark'
+
+  const { map } = await open()
+
+  expect(waterNames(map.options.style)).toBe(mapColors.dark.waterText)
+})
+
+test('another theme while the map is there gives it the other colors, and it does not move', async () => {
+  const { map, onView, onMoved } = await open()
+
+  document.documentElement.dataset.theme = 'dark'
+  await heard()
+  expect(map.styles.map(waterNames)).toEqual([mapColors.dark.waterText])
+
+  document.documentElement.dataset.theme = 'light'
+  await heard()
+  expect(map.styles.map(waterNames)).toEqual([mapColors.dark.waterText, mapColors.light.waterText])
+  expect(onView).not.toHaveBeenCalled()
+  expect(onMoved).not.toHaveBeenCalled()
+  expect(library.maps).toHaveLength(1)
+})
+
+// The library would throw away what it has loaded so far, and write a warning to the console.
+test('another theme before the style is taken in waits for that, and comes once', async () => {
+  const { map } = await open(false)
+
+  document.documentElement.dataset.theme = 'dark'
+  await heard()
+  expect(map.styles).toEqual([])
+
+  map.fire('style.load')
+  // The library says it again after each change.
+  map.fire('style.load')
+  expect(map.styles.map(waterNames)).toEqual([mapColors.dark.waterText])
+})
+
+test('the same theme set again changes nothing, and neither does any theme once the map is gone', async () => {
+  const { handle, map } = await open()
+
+  document.documentElement.dataset.theme = 'light'
+  await heard()
+  expect(map.styles).toEqual([])
+
+  handle.remove()
+  document.documentElement.dataset.theme = 'dark'
+  await heard()
+  expect(map.styles).toEqual([])
 })

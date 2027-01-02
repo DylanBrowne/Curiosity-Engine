@@ -13,6 +13,7 @@ import { createMap, type MapHandle } from './create.ts'
 import { MapCredit } from './MapCredit.tsx'
 import { cleared } from './padding.ts'
 import { mapVariables } from './style.ts'
+import { useMapTheme } from './theme.ts'
 import { ZoomButtons } from './ZoomButtons.tsx'
 import './map.css'
 
@@ -36,6 +37,7 @@ export type SmallMapProps = {
 
 export default function SmallMap({ place, near, onMissing, onReady }: SmallMapProps) {
   const [map, setMap] = useState<MapHandle | null>(null)
+  const theme = useMapTheme()
   const box = useRef<HTMLDivElement>(null)
   const moved = useRef(false)
   // A place alone would fill the map with one field or roof: it gets 2 km to each side.
@@ -131,7 +133,7 @@ export default function SmallMap({ place, near, onMissing, onReady }: SmallMapPr
 
   return (
     <>
-      <div ref={box} className="map-ground" style={mapVariables} />
+      <div ref={box} className="map-ground" style={mapVariables[theme]} />
       {near.map((one, index) => {
         const element = elements.near[index]
         return (
