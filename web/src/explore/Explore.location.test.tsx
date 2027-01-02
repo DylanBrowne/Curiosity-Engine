@@ -125,6 +125,61 @@ test.each(['ask', 'never'] as const)('that the browser wants to ask again goes w
   expect(has(ASKS_AGAIN)).toBe(false)
 })
 
+/** Opened with "always" where the browser wants to ask again, and "See what's around you" clicked. */
+async function askedAgain(permission: 'prompt' | 'unknown' = 'prompt') {
+  settings.set({ location: 'always' })
+  const browser = locationStandIn(permission)
+  world()
+  const router = await openApp('/')
+  expect(has(ASKS_AGAIN)).toBe(true)
+  await click(see())
+  return { browser, router }
+}
+
+test('that the browser wants to ask again goes once the reader has answered with Block', async () => {
+  const { browser } = await askedAgain()
+
+  await browser.refuse(1)
+  await settle()
+
+  expect(has(DENIED)).toBe(true)
+  expect(has(ASKS_AGAIN)).toBe(false)
+})
+
+test('the same with Allow, before the places come and after going back', async () => {
+  const { browser, router } = await askedAgain()
+
+  await browser.change('granted')
+  expect(has(ASKS_AGAIN)).toBe(false)
+
+  await browser.come(HERE.lat, HERE.lon)
+  await settle()
+  expect(heading()).not.toBe('Place 1')
+  await go(router, -1)
+  expect(heading()).toBe('Place 1')
+  expect(has(ASKS_AGAIN)).toBe(false)
+})
+
+test.each(['prompt', 'unknown'] as const)('the same where the permission stays "%s" after a yes, as one for a single visit can', async (permission) => {
+  const { browser, router } = await askedAgain(permission)
+
+  await browser.come(HERE.lat, HERE.lon)
+  await settle()
+  await go(router, -1)
+
+  expect(heading()).toBe('Place 1')
+  expect(has(ASKS_AGAIN)).toBe(false)
+})
+
+test('a question that is closed without an answer leaves it: the browser will ask again', async () => {
+  const { browser } = await askedAgain()
+
+  await browser.dismiss()
+  await settle()
+
+  expect(has(ASKS_AGAIN)).toBe(true)
+})
+
 test('"Never", chosen while the browser is asked about the permission: nothing is said', async () => {
   settings.set({ location: 'always' })
   const answers: (() => void)[] = []

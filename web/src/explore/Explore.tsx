@@ -84,8 +84,12 @@ export function Explore() {
   const asks = permission === 'prompt' || permission === 'unknown'
   const note = set && offered && !position && asks && <p className="offer-note">{words.places.offer}</p>
   // The promise to open here, and that the browser wants to ask before the app can, hold only while
-  // the setting says so.
-  const broken = (set?.notice === 'opensHere' || set?.notice === 'askAgain') && chosenSettings.location !== 'always'
+  // the setting says so. The second one only until the reader has answered: then the browser has the
+  // answer, or, after a yes for one visit, the app has the position.
+  const answered = !asks || position !== null
+  const broken =
+    (set?.notice === 'opensHere' && chosenSettings.location !== 'always') ||
+    (set?.notice === 'askAgain' && (chosenSettings.location !== 'always' || answered))
   const notices = [broken ? null : set?.notice, set?.also].flatMap((one) => one ?? [])
   // With the map still held back, its sign of loading says that the reader is looked for.
   const messages = openingAt ? <Messages now={now} ask={ask} /> : null
