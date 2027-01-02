@@ -1,0 +1,215 @@
+// The quiet dots and the two maps, as they are really drawn: read from a picture of the screen.
+import { expect, type Page } from '@playwright/test'
+import type { PlaceCard } from '../src/api/client.ts'
+import { ratio } from '../src/styles/contrast.ts'
+import { allPlaces, grid, heading, itemPage, markers, neighbors, newPlaces, rest, standIn, tabTo, test } from './standin.ts'
+
+// So far apart that each dot stands alone, and all of them in the part that the map opens with.
+const WORLD = grid(9, 9, { step: 0.02 })
+const PAGES = Object.fromEntries(WORLD.map((place, index) => [place.qid, itemPage(index + 1, { location: place.location })]))
+
+type Spot = { x: number; y: number }
+type Picture = { width: number; height: number; data: number[] }
+
+const north = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))
+
+async function open(page: Page): Promise<void> {
+  await page.goto('/')
+  await expect(markers(page)).toHaveCount(8)
+  await rest(page)
+}
+
+const signs = (page: Page) =>
+  markers(page).evaluateAll((all) =>
+    all.map((mark) => {
+      const { x, y, width, height } = mark.getBoundingClientRect()
+      return { label: mark.getAttribute('aria-label')!.replace(/^\d+ /, '').replace(/,.*/, ''), x: x + width / 2, y: y + height / 2 }
+    }),
+  )
+
+/** A place without a sign, which nothing covers, and where it lies: counted from where the signs are. */
+async function quiet(page: Page): Promise<{ place: PlaceCard; spot: Spot }> {
+  const known = (await signs(page)).map((sign) => ({ ...sign, at: WORLD.find((place) => place.label === sign.label)!.location }))
+  const by = (value: (one: (typeof known)[number]) => number) => [...known].sort((a, b) => value(a) - value(b))
+  const [west, east] = [by((one) => one.at.lon)[0]!, by((one) => one.at.lon).at(-1)!]
+  const [south, top] = [by((one) => one.at.lat)[0]!, by((one) => one.at.lat).at(-1)!]
+  const spots = WORLD.filter((place) => !known.some((one) => one.label === place.label)).map((place) => ({
+    place,
+    spot: {
+      x: west.x + ((place.location.lon - west.at.lon) / (east.at.lon - west.at.lon)) * (east.x - west.x),
+      y: south.y + ((north(place.location.lat) - north(south.at.lat)) / (north(top.at.lat) - north(south.at.lat))) * (top.y - south.y),
+    },
+  }))
+  const free = await page.evaluate(
+    (all) =>
+      all.findIndex(({ x, y }) =>
+        [[0, 0], [-20, 0], [20, 0], [0, -20], [0, 20]].every(
+          ([dx = 0, dy = 0]) => document.elementFromPoint(x + dx, y + dy)?.tagName === 'CANVAS',
+        ),
+      ),
+    spots.map(({ spot }) => spot),
+  )
+  expect(free, 'a place without a sign that nothing covers').toBeGreaterThanOrEqual(0)
+  return spots[free]!
+}
+
+/** The pixels around a spot of the screen. */
+async function picture(page: Page, { x, y }: Spot, half = 12): Promise<Picture> {
+  const clip = { x: Math.round(x) - half, y: Math.round(y) - half, width: 2 * half, height: 2 * half }
+  const png = (await page.screenshot({ clip })).toString('base64')
+  return page.evaluate(async (encoded) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(encoded), (one) => one.charCodeAt(0))]))
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    context.drawImage(image, 0, 0)
+    return { width: image.width, height: image.height, data: [...context.getImageData(0, 0, image.width, image.height).data] }
+  }, png)
+}
+
+const pixel = ({ width, data }: Picture, x: number, y: number) => {
+  const at = (y * width + x) * 4
+  return `rgb(${data[at]} ${data[at + 1]} ${data[at + 2]})`
+}
+const middle = (one: Picture) => pixel(one, one.width / 2, one.height / 2)
+const corner = (one: Picture) => pixel(one, 1, 1)
+
+/** How wide what has come is, in the row through the middle: other dots may be in the picture too. */
+function wideness(before: Picture, after: Picture): number {
+  const row = before.height / 2
+  const differs = (x: number) =>
+    [0, 1, 2].some((part) => {
+      const at = (row * before.width + x) * 4 + part
+      return Math.abs(before.data[at]! - after.data[at]!) > 12
+    })
+  let [from, to] = [before.width / 2, before.width / 2]
+  while (from > 0 && differs(from - 1)) from--
+  while (to < before.width && differs(to)) to++
+  return to - from
+}
+
+const positionsAsked = (asked: string[]) => asked.filter((path) => path.endsWith('/positions')).length
+
+for (const [what, use] of [
+  ['at 1440 px', { viewport: { width: 1440, height: 900 } }],
+  ['at 360 px with a finger', { viewport: { width: 360, height: 740 }, hasTouch: true }],
+] as const) {
+  test.describe(what, () => {
+    test.use(use)
+
+    for (const colorScheme of ['light', 'dark'] as const) {
+      test(`${colorScheme}: a dot is clearly visible and smaller than a sign, opens its page, and back is as before`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+        const { asked } = await standIn(page, { places: WORLD, pages: PAGES })
+        await open(page)
+        const { place, spot } = await quiet(page)
+        const before = await picture(page, spot)
+        await expect(allPlaces(page)).not.toBeChecked()
+        expect(positionsAsked(asked)).toBe(0)
+
+        await allPlaces(page).click()
+        await page.mouse.move(0, 0)
+        await expect.poll(async () => ratio(middle(await picture(page, spot)), middle(before))).toBeGreaterThanOrEqual(3)
+        const wide = wideness(before, await picture(page, spot))
+        const sign = await markers(page).nth(1).locator('.plate').evaluate((plate) => (plate as HTMLElement).offsetWidth)
+        expect(wide).toBeGreaterThanOrEqual(6)
+        // The sign has an edge of 2px on each side.
+        expect(wide).toBeLessThan((sign + 4) / 2)
+
+        const atFirst = await signs(page)
+        if (what.includes('finger')) await page.touchscreen.tap(spot.x, spot.y)
+        else await page.mouse.click(spot.x, spot.y)
+        await expect(heading(page)).toHaveText(place.label)
+        await expect(page).toHaveURL(new RegExp(`/items/${place.qid}$`))
+
+        await page.goBack()
+        await expect(markers(page)).toHaveCount(8)
+        await rest(page)
+        await expect(allPlaces(page)).toBeChecked()
+        expect((await signs(page)).map((one) => one.label)).toEqual(atFirst.map((one) => one.label))
+        for (const [index, now] of (await signs(page)).entries()) {
+          expect(Math.hypot(now.x - atFirst[index]!.x, now.y - atFirst[index]!.y)).toBeLessThan(1.5)
+        }
+        // The one that was opened looks as it did.
+        await expect.poll(async () => ratio(middle(await picture(page, spot)), middle(before))).toBeGreaterThanOrEqual(3)
+        expect(positionsAsked(asked)).toBe(1)
+      })
+    }
+  })
+}
+
+test('the map follows the theme while it is open, and keeps its signs and dots where they are', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  await standIn(page, { places: WORLD })
+  await open(page)
+  await allPlaces(page).click()
+  await page.mouse.move(0, 0)
+  const { spot } = await quiet(page)
+  const before = await signs(page)
+  const ground = async () => ratio(corner(await picture(page, spot)), '#000')
+  const dot = async () => {
+    const now = await picture(page, spot)
+    return ratio(middle(now), corner(now))
+  }
+  await expect.poll(dot).toBeGreaterThanOrEqual(3)
+  expect(await ground()).toBeGreaterThan(14)
+
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect.poll(ground).toBeLessThan(3)
+  await expect.poll(dot).toBeGreaterThanOrEqual(3)
+  expect(await signs(page)).toEqual(before)
+
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect.poll(ground).toBeGreaterThan(14)
+  expect(await signs(page)).toEqual(before)
+})
+
+test('the small map of a page follows the theme too', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await standIn(page, { pages: { Q41: itemPage(41, { nearby: neighbors(2, 3), nearbyTotal: 3 }) } })
+  await page.goto('/items/Q41')
+  await expect(page.locator('.small-map .mark')).toHaveCount(4)
+  await page.locator('.small-map').scrollIntoViewIfNeeded()
+  await rest(page, '.small-map .mark')
+  const box = (await page.locator('.small-map').boundingBox())!
+  const ground = async () => ratio(middle(await picture(page, { x: box.x + 30, y: box.y + 30 })), '#000')
+
+  await expect.poll(ground).toBeLessThan(3)
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect.poll(ground).toBeGreaterThan(14)
+})
+
+test('the switch is turned by keyboard, stays on over a reload, and is off in a new tab', async ({ page }) => {
+  const { asked } = await standIn(page, { places: WORLD })
+  await open(page)
+  await tabTo(page, allPlaces(page))
+  await page.keyboard.press('Space')
+  await expect(allPlaces(page)).toBeChecked()
+  await expect(allPlaces(page)).toBeFocused()
+
+  await page.reload()
+  await expect(allPlaces(page)).toBeChecked()
+  await expect.poll(() => positionsAsked(asked)).toBe(2)
+
+  const other = await page.context().newPage()
+  await other.goto('/')
+  await expect(allPlaces(other)).not.toBeChecked()
+  expect(positionsAsked(asked)).toBe(2)
+})
+
+test('"Search this area" leaves every place with either a sign or a dot', async ({ page }) => {
+  await standIn(page, { places: WORLD })
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  await open(page)
+  await allPlaces(page).click()
+  const first = (await signs(page)).map((one) => one.label)
+
+  await newPlaces(page).click()
+  await expect.poll(async () => (await signs(page)).map((one) => one.label)).not.toEqual(first)
+  await rest(page)
+  await page.mouse.move(0, 0)
+
+  const { spot } = await quiet(page)
+  await expect.poll(async () => {
+    const now = await picture(page, spot)
+    return ratio(middle(now), corner(now))
+  }).toBeGreaterThanOrEqual(3)
+})

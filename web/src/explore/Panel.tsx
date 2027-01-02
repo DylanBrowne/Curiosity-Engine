@@ -14,7 +14,8 @@ import type { Notice } from './sets.ts'
 export function Panel({ heading, place, notices, position }: {
   heading: Ref<HTMLHeadingElement>
   place: PlaceCard | null
-  notices: Exclude<Notice, null>[]
+  /** What came with the places, and what became of the switch for the others. */
+  notices: (Exclude<Notice, null> | 'othersNotLoaded')[]
   /** Where the reader is, if that is known. */
   position: Point | null
 }) {

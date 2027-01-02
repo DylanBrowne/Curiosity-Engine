@@ -89,14 +89,9 @@ export function Explore() {
   const broken =
     (set?.notice === 'opensHere' && chosenSettings.location !== 'always') ||
     (set?.notice === 'askAgain' && (chosenSettings.location !== 'always' || answered))
-  const notices = [broken ? null : set?.notice, set?.also].flatMap((one) => one ?? [])
+  const notices = [broken ? null : set?.notice, set?.also, !missing && dots.failed ? 'othersNotLoaded' as const : null].flatMap((one) => one ?? [])
   // With the map still held back, its sign of loading says that the reader is looked for.
-  const messages = (
-    <>
-      {openingAt && <Messages now={now} ask={ask} />}
-      {!missing && dots.failed && <p>{words.places.othersNotLoaded}</p>}
-    </>
-  )
+  const messages = openingAt ? <Messages now={now} ask={ask} /> : null
   const allPlaces = set && !missing && <AllPlaces on={dots.on} busy={dots.busy} turn={dots.turn} />
   // Until then the heading has not got the place's name, which a screen reader should hear only once.
   const heading = useHeading(words.name, !toShow || now?.trouble != null)

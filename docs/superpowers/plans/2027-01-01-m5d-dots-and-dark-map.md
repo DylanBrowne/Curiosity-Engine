@@ -35,15 +35,16 @@ on the light map `#16425a` with the rim `#fbf8ef`.
 
 **What people see**
 
-- The switch is called "All places" **(my call)** and stands beside "Search this area". On a phone it stands in the free corner at the top left. Without a map
-  there is no switch.
+- The switch is called "All places" **(my call)** and stands beside "Search this area". On a phone it stands right below the map. Without a map
+  there is no switch. *(Changed while building: the plan had the top left corner of the phone's map. In 38 of 60 sets of the live data a sign
+  lay there, and keeping it clear would have made the phone's map a quarter smaller, also with the switch off.)*
 - It stays on in this tab, also after opening a place and going back. A new tab starts with it off, and so does "Reset all settings" **(my call)**.
 - A click opens the page of the place, and "back" returns to the same map. The dot nearest to the click wins, within about 12 px. A tap with a finger gets
   more room.
 - The 8 places of the set have no dot under their sign.
 - On the dark map the signs are cream and not navy, because navy sinks into it. The chosen one stays peach. The signs of the list below the map do not change; number
   and shape tie them together.
-- If the dots cannot be loaded, the switch goes back to off and a sentence says so. Another click tries again.
+- If the dots cannot be loaded, the switch goes back to off and a sentence above the name of the chosen place says so. Another click tries again.
 
 **By keyboard** the dots themselves cannot be reached: about 900 stops for the Tab key would bury everything else. The same places can be reached by moving the map
 with the arrow keys and using "Search this area". This goes into "Known limits" **(my call)**.
@@ -52,7 +53,7 @@ with the arrow keys and using "Search this area". This goes into "Known limits" 
 
 | | Way | Trade-off |
 |---|---|---|
-| **A (my call)** | One request for the positions of all suggested places, sent when the switch is first turned on and kept until the tab is loaded again | 1,736 places are 64 KB, or 18 KB compressed. Moving the map asks nothing more, and the API does not learn where the reader looks. Grows with each region: with about ten times as many places, B becomes the better way |
+| **A (my call)** | One request for the positions of all suggested places, sent when the switch is first turned on and kept until the tab is loaded again | 1,736 places are 87 KB, or 18 KB compressed (measured on the finished request). Moving the map asks nothing more, and the API does not learn where the reader looks. Grows with each region: with about ten times as many places, B becomes the better way |
 | B | One request for each part of the map, at each move | Always small. But many requests, old answers to throw away, and each one tells roughly where the reader is (ADR 0008) |
 
 ADR 0014 rejected loading all places for picking the 8, because the rule for picking would then live in the app. That does not apply here: the dots pick nothing.
@@ -67,22 +68,22 @@ the app is open, and keeps its view, signs and dots. The small map on a page fol
 
 One commit each, test first. Nothing is pushed without Dylan's yes.
 
-- [ ] **1. The leftover sentence.** "Your browser wants to ask again ..." goes as soon as the reader has answered, with Allow or Block. If they close the question without
+- [x] **1. The leftover sentence.** "Your browser wants to ask again ..." goes as soon as the reader has answered, with Allow or Block. If they close the question without
   an answer it stays, because it is still true. Tests: Allow, Block, closed, and going back to the set afterwards.
   Files: `web/src/explore/Explore.tsx`, `Explore.location.test.tsx`
-- [ ] **2. The focus hook.** What `Explore.tsx` does to keep the focus moves into `web/src/explore/useKeptFocus.ts`. Nothing changes for the reader: the existing tests must
+- [x] **2. The focus hook.** What `Explore.tsx` does to keep the focus moves into `web/src/explore/useKeptFocus.ts`. Nothing changes for the reader: the existing tests must
   pass without being touched.
-- [ ] **3. The request.** Controller, service and repository in `api/.../suggestion`; `web/src/api/openapi.json` and the types made anew; a function in `client.ts`.
+- [x] **3. The request.** Controller, service and repository in `api/.../suggestion`; `web/src/api/openapi.json` and the types made anew; a function in `client.ts`.
   Tests on a real PostGIS: every suggested place once and no other one, an empty graph is a 503 as for the other requests. Measured on a copy of the live data: at most 50 ms
   for 95 of 100 answers.
-- [ ] **4. The dark map.** Colors by theme in `style.ts`, the change of theme in `create.ts`, and what lies on the map (signs, rings, credit, paper) in `map.css` and `Shore.css`.
+- [x] **4. The dark map.** Colors by theme in `style.ts`, the change of theme in `create.ts`, and what lies on the map (signs, rings, credit, paper) in `map.css` and `Shore.css`.
   Tests: the light style is the same as before, value by value; names have 4.5:1 and with high contrast 7:1 on both maps; a change of theme keeps view and signs.
-- [ ] **5. The dots and the switch.** A layer that only `create.ts` knows, below the names and the signs; the switch in `Explore.tsx`; the words in `words.ts`.
+- [x] **5. The dots and the switch.** A layer that only `create.ts` knows, below the names and the signs; the switch in `Explore.tsx`; the words in `words.ts`.
   Tests: off at first and then no request; one request for the whole tab; none of the 8 has a dot; a click opens the page and back keeps the switch and the view; an opened dot looks like
   the others; a failure; no map.
   **The condition as a test:** on both maps a dot has at least 3:1 against land, water, green, buildings and small streets. Against main roads, paths and ferry lines
   its rim does it, with at least 3:1 against the dot. At every zoom a dot with its rim is less than half as wide as a sign.
-- [ ] **6. In the browser, and the documents.** Playwright: dots and dark map at 1,440 and 360 px, with the accessibility check. Then the documents below, and a look at the
+- [x] **6. In the browser, and the documents.** Playwright: dots and dark map at 1,440 and 360 px, with the accessibility check. Then the documents below, and a look at the
   app with the live data.
 
 ## Documents

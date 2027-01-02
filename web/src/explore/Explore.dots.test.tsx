@@ -115,7 +115,8 @@ test('positions that cannot be loaded: the switch goes back, a sentence says so,
   await settle()
   expect(isOn()).toBe('false')
   expect(allPlaces().getAttribute('aria-busy')).toBe('false')
-  expect(screen.getByText(FAILED, { selector: '.explore p' })).toBeTruthy()
+  // Beside the map: on it, a sentence lifts the buttons, and they would hide signs.
+  expect(screen.getByText(FAILED, { selector: '.explore p' }).closest('.reading')).not.toBeNull()
   expect(lastSaid()?.textContent).toBe(FAILED)
 
   await press(allPlaces())

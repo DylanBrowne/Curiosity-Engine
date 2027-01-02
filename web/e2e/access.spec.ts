@@ -5,7 +5,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page } from '@playwright/test'
 import { PAPER, PAPER_STRENGTH } from '../src/styles/contrast.ts'
 import {
-  chosen, cutOff, grid, heading, inList, itemPage, link, markers, names, neighbor, neighbors, rest, scriptedLocation, sideways,
+  allPlaces, chosen, cutOff, grid, heading, inList, itemPage, link, markers, names, neighbor, neighbors, rest, scriptedLocation, sideways,
   standIn, test, translate, type StandInOptions,
 } from './standin.ts'
 
@@ -103,6 +103,24 @@ const SCREENS: Screen[] = [
       await page.goto('/')
       await expect(text(page, 'The map is missing. The places are in the list.')).toBeVisible()
       await names(page)
+    },
+  },
+  {
+    name: 'Explore with all places',
+    open: async (page) => {
+      await explore(page)
+      await allPlaces(page).click()
+      await expect(allPlaces(page)).toBeChecked()
+      await expect(allPlaces(page)).toHaveAttribute('aria-busy', 'false')
+    },
+  },
+  {
+    name: 'Explore where the other places could not be loaded',
+    options: { fail: { api: [1] } },
+    open: async (page) => {
+      await explore(page)
+      await allPlaces(page).click()
+      await expect(text(page, 'The other places could not be loaded')).toBeVisible()
     },
   },
   { name: 'a page with everything', open: fullPage },

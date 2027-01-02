@@ -20,6 +20,9 @@ near a place (`GET /api/v1/items/{qid}/nearby`). They read the same tables and s
 private like a position, so what this record says about positions and logs holds for them too. See
 [ADR 0014](0014-web-app-and-its-map.md).
 
+*Note, 2027-01-01.* One more request, `GET /api/v1/suggestions/positions`, answers where all suggested places are. It takes no
+parameters, so there is nothing private in it. Places that are not suggested stay out of it, as one may be somebody's home.
+
 ## Decision
 
 | Question | Answer |
